@@ -10,11 +10,13 @@ namespace BlockfallSkies
     public class VoxelTarget : MonoBehaviour
     {
         public bool isLatticeLinked = true;
+        public bool isBalloon = false;
         public float maxShellHp = 40f;
         public float coreHp = 25f;
         public float rebuildDuration = 5f;
         public float patrolSpeed = 14f;
         public float patrolRadius = 80f;
+        public Vector3? BomberDestination;
 
         private enum State { Intact, ShatteredRebuilding, Destroyed }
         private State _state = State.Intact;
@@ -72,7 +74,13 @@ namespace BlockfallSkies
             _coreObj.GetComponent<MeshRenderer>().sharedMaterial = coreMat;
             _coreObj.SetActive(!isLatticeLinked);
 
-            if (isLatticeLinked)
+            if (isBalloon)
+            {
+                float s = 1.6f;
+                AddShellBlock(0, 0, 0, s, accentMat);
+                AddShellBlock(0, 1, 0, s, accentMat);
+            }
+            else if (isLatticeLinked)
             {
                 float s = 1.25f;
                 for (int z = -3; z <= 3; z++)
@@ -123,14 +131,26 @@ namespace BlockfallSkies
         {
             if (_state == State.Destroyed) return;
 
-            _orbitAngle += (patrolSpeed / Mathf.Max(10f, patrolRadius)) * Time.deltaTime;
-            Vector3 nextPos = _origin + new Vector3(
-                Mathf.Cos(_orbitAngle) * patrolRadius,
-                Mathf.Sin(_orbitAngle * 2f) * 8f,
-                Mathf.Sin(_orbitAngle) * patrolRadius);
-            Vector3 dir = nextPos - transform.position;
-            if (dir.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(dir.normalized);
-            transform.position = nextPos;
+            if (BomberDestination.HasValue)
+            {
+                Vector3 dir = BomberDestination.Value - transform.position;
+                if (dir.sqrMagnitude > 0.1f)
+                {
+                    transform.rotation = Quaternion.LookRotation(dir.normalized);
+                    transform.position += dir.normalized * (patrolSpeed * Time.deltaTime);
+                }
+            }
+            else if (!isBalloon)
+            {
+                _orbitAngle += (patrolSpeed / Mathf.Max(10f, patrolRadius)) * Time.deltaTime;
+                Vector3 nextPos = _origin + new Vector3(
+                    Mathf.Cos(_orbitAngle) * patrolRadius,
+                    Mathf.Sin(_orbitAngle * 2f) * 8f,
+                    Mathf.Sin(_orbitAngle) * patrolRadius);
+                Vector3 dir = nextPos - transform.position;
+                if (dir.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(dir.normalized);
+                transform.position = nextPos;
+            }
 
             if (_state == State.ShatteredRebuilding)
             {

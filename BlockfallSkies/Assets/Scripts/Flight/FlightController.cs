@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 
 namespace BlockfallSkies
 {
+    public enum InputDeviceType { KeyboardMouse, Gamepad, Touch }
+
     /// <summary>
     /// Arcade-sim flight controller supporting Keyboard, Gamepad, and Touch input.
     /// Wing voxel loss on VoxelPlane introduces asymmetric roll drift and reduced turn authority.
@@ -12,12 +14,13 @@ namespace BlockfallSkies
     public class FlightController : MonoBehaviour
     {
         [Header("Flight Tuning")]
-        public float minSpeed = 28f;
-        public float cruiseSpeed = 52f;
-        public float maxSpeed = 95f;
-        public float pitchSpeed = 68f;
-        public float rollSpeed = 125f;
+        public float minSpeed = 26f;
+        public float cruiseSpeed = 48f;
+        public float maxSpeed = 78f;
+        public float pitchSpeed = 52f;
+        public float rollSpeed = 95f;
         public float yawFromRoll = 26f;
+        public float rudderYawSpeed = 28f;
 
         [Header("Weapons")]
         public float gunCooldown = 0.11f;
@@ -30,10 +33,13 @@ namespace BlockfallSkies
         private float _missileTimer;
         private float _flareTimer;
 
-        // Touch overrides
+        // Touch & smoothing state
         private Vector2 _touchStick;
         private float _touchThrottleDelta;
         private bool _touchFire;
+        private float _smoothPitch;
+        private float _smoothRoll;
+        private float _smoothYaw;
 
         public VoxelTarget CurrentTarget { get; private set; }
         public float Speed => _speed;
@@ -44,7 +50,40 @@ namespace BlockfallSkies
         public bool FollowTargetHeld { get; private set; }
         public bool ControlAllowed { get; private set; } = true;
         public bool WeaponsAllowed { get; private set; } = true;
+        public InputDeviceType ActiveInput { get; private set; } =
+            (Application.isMobilePlatform && !Application.isEditor) ? InputDeviceType.Touch : InputDeviceType.KeyboardMouse;
         private bool _isHeavyCargo;
+        private bool _cutsceneTakeoff;
+
+        public string Hint(string key)
+        {
+            return (ActiveInput, key) switch
+            {
+                (InputDeviceType.Gamepad, "Takeoff") => "Hold RT (Throttle) + Pull Left Stick Back to Take Off",
+                (InputDeviceType.Touch, "Takeoff")   => "Slide Throttle Up + Pull Virtual Stick Down to Take Off",
+                (_, "Takeoff")                       => "Hold SHIFT (Throttle) + Hold S (Pull Up) to Take Off",
+
+                (InputDeviceType.Gamepad, "Flight")  => "Left Stick = Pitch/Roll • LB/RB = Yaw",
+                (InputDeviceType.Touch, "Flight")    => "Virtual Stick = Steer • Slider = Speed",
+                (_, "Flight")                        => "W/S = Pitch • A/D = Roll • Q/E = Yaw",
+
+                (InputDeviceType.Gamepad, "Boost")   => "Hold RT to Boost / LT to Brake",
+                (InputDeviceType.Touch, "Boost")     => "Use Throttle Slider for Speed",
+                (_, "Boost")                         => "Hold SHIFT to Boost / CTRL to Brake",
+
+                (InputDeviceType.Gamepad, "Combat")  => "A Guns • B Missile • Y Target • LB/RB Yaw",
+                (InputDeviceType.Touch, "Combat")    => "Tap GUNS / MISSILE / FLARE Buttons",
+                (_, "Combat")                        => "SPACE Guns • F Missile • TAB Target • Q/E Yaw",
+
+                (InputDeviceType.Gamepad, "Flare")   => "X",
+                (InputDeviceType.Touch, "Flare")     => "FLARE Btn",
+                (_, "Flare")                         => "R",
+
+                _ => key
+            };
+        }
+
+        public void SetCutsceneTakeoff(bool active) => _cutsceneTakeoff = active;
 
         public void SetCargoHandling(bool isCargo)
         {
@@ -94,19 +133,29 @@ namespace BlockfallSkies
             _missileTimer -= Time.deltaTime;
             _flareTimer -= Time.deltaTime;
 
-            ReadFlightInput(out float pitchIn, out float rollIn, out float throttleIn,
+            ReadFlightInput(out float pitchIn, out float rollIn, out float yawIn, out float throttleIn,
                 out bool fireGuns, out bool fireMissile, out bool switchTarget, out bool flare, out bool followHeld);
 
             if (!ControlAllowed)
             {
-                pitchIn = rollIn = throttleIn = 0f;
+                if (_cutsceneTakeoff)
+                {
+                    pitchIn = _speed > 26f ? 0.55f : 0f;
+                    rollIn = 0f;
+                    yawIn = 0f;
+                    throttleIn = 1f;
+                }
+                else
+                {
+                    pitchIn = rollIn = yawIn = throttleIn = 0f;
+                    // Gentle level cruise during cutscenes
+                    Vector3 eul = transform.eulerAngles;
+                    float targetPitch = Mathf.DeltaAngle(eul.x, 0f) * 2f * Time.deltaTime;
+                    float targetRoll = Mathf.DeltaAngle(eul.z, 0f) * 2f * Time.deltaTime;
+                    transform.Rotate(Vector3.right, targetPitch, Space.Self);
+                    transform.Rotate(Vector3.forward, targetRoll, Space.Self);
+                }
                 fireGuns = fireMissile = switchTarget = flare = followHeld = false;
-                // Gentle level cruise during cutscenes
-                Vector3 eul = transform.eulerAngles;
-                float targetPitch = Mathf.DeltaAngle(eul.x, 0f) * 2f * Time.deltaTime;
-                float targetRoll = Mathf.DeltaAngle(eul.z, 0f) * 2f * Time.deltaTime;
-                transform.Rotate(Vector3.right, targetPitch, Space.Self);
-                transform.Rotate(Vector3.forward, targetRoll, Space.Self);
             }
             if (!WeaponsAllowed)
             {
@@ -128,16 +177,24 @@ namespace BlockfallSkies
             float basePitch = _isHeavyCargo ? 28f : pitchSpeed;
             float baseRoll = _isHeavyCargo ? 55f : rollSpeed;
             float baseYaw = _isHeavyCargo ? 20f : yawFromRoll;
+            float baseRudder = _isHeavyCargo ? 16f : rudderYawSpeed;
 
             float effectiveMax = Mathf.Lerp(baseCruise, baseMax, _plane.EngineRatio);
             _speed = Mathf.Clamp(_speed + throttleIn * (_isHeavyCargo ? 18f : 36f) * Time.deltaTime, baseMin, effectiveMax);
 
-            // Pitch, Roll, and banked Yaw
-            float pitchDelta = pitchIn * basePitch * wingHealth * Time.deltaTime;
-            float rollDelta = (-rollIn * baseRoll * wingHealth + asymmetryDrift) * Time.deltaTime;
+            // Crisp fighter response without twitchiness
+            _smoothPitch = Mathf.Lerp(_smoothPitch, pitchIn, 12f * Time.deltaTime);
+            _smoothRoll = Mathf.Lerp(_smoothRoll, rollIn, 12f * Time.deltaTime);
+            _smoothYaw = Mathf.Lerp(_smoothYaw, yawIn, 12f * Time.deltaTime);
+
+            // Pitch, Roll, Rudder Yaw (Ace Combat Q/E or LB/RB), and banked Yaw
+            float pitchDelta = _smoothPitch * basePitch * wingHealth * Time.deltaTime;
+            float rollDelta = (-_smoothRoll * baseRoll * wingHealth + asymmetryDrift) * Time.deltaTime;
+            float rudderDelta = _smoothYaw * baseRudder * Time.deltaTime;
 
             transform.Rotate(Vector3.right, pitchDelta, Space.Self);
             transform.Rotate(Vector3.forward, rollDelta, Space.Self);
+            transform.Rotate(Vector3.up, rudderDelta, Space.Self);
 
             if (_isHeavyCargo)
             {
@@ -176,11 +233,12 @@ namespace BlockfallSkies
             }
         }
 
-        private void ReadFlightInput(out float pitch, out float roll, out float throttle,
+        private void ReadFlightInput(out float pitch, out float roll, out float yaw, out float throttle,
             out bool fireGuns, out bool fireMissile, out bool switchTarget, out bool flare, out bool followHeld)
         {
             pitch = _touchStick.y;
             roll = _touchStick.x;
+            yaw = 0f;
             throttle = _touchThrottleDelta;
             fireGuns = _touchFire;
             fireMissile = false;
@@ -191,16 +249,19 @@ namespace BlockfallSkies
             var kb = Keyboard.current;
             if (kb != null)
             {
+                if (kb.anyKey.isPressed) ActiveInput = InputDeviceType.KeyboardMouse;
                 if (kb.wKey.isPressed) pitch += 1f;
                 if (kb.sKey.isPressed) pitch -= 1f;
                 if (kb.aKey.isPressed) roll -= 1f;
                 if (kb.dKey.isPressed) roll += 1f;
+                if (kb.qKey.isPressed) yaw -= 1f;
+                if (kb.eKey.isPressed) yaw += 1f;
                 if (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed) throttle += 1f;
                 if (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) throttle -= 1f;
                 if (kb.spaceKey.isPressed) fireGuns = true;
                 if (kb.fKey.wasPressedThisFrame) fireMissile = true;
                 if (kb.tabKey.wasPressedThisFrame) switchTarget = true;
-                if (kb.eKey.wasPressedThisFrame) flare = true;
+                if (kb.rKey.wasPressedThisFrame) flare = true;
                 if (kb.tabKey.isPressed) followHeld = true;
             }
 
@@ -208,11 +269,19 @@ namespace BlockfallSkies
             if (gp != null)
             {
                 Vector2 ls = gp.leftStick.ReadValue();
+                if (ls.sqrMagnitude > 0.04f || gp.rightTrigger.ReadValue() > 0.1f || gp.leftTrigger.ReadValue() > 0.1f ||
+                    gp.buttonSouth.isPressed || gp.buttonEast.isPressed || gp.buttonWest.isPressed || gp.buttonNorth.isPressed ||
+                    gp.leftShoulder.isPressed || gp.rightShoulder.isPressed)
+                {
+                    ActiveInput = InputDeviceType.Gamepad;
+                }
                 if (ls.sqrMagnitude > 0.02f)
                 {
                     roll += ls.x;
                     pitch += ls.y;
                 }
+                if (gp.leftShoulder.isPressed) yaw -= 1f;
+                if (gp.rightShoulder.isPressed) yaw += 1f;
                 throttle += gp.rightTrigger.ReadValue() - gp.leftTrigger.ReadValue();
                 if (gp.buttonSouth.isPressed) fireGuns = true;
                 if (gp.buttonEast.wasPressedThisFrame) fireMissile = true;
@@ -221,8 +290,12 @@ namespace BlockfallSkies
                 if (gp.buttonNorth.isPressed) followHeld = true;
             }
 
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+                ActiveInput = InputDeviceType.Touch;
+
             pitch = Mathf.Clamp(pitch, -1f, 1f);
             roll = Mathf.Clamp(roll, -1f, 1f);
+            yaw = Mathf.Clamp(yaw, -1f, 1f);
             throttle = Mathf.Clamp(throttle, -1f, 1f);
         }
 
@@ -259,13 +332,44 @@ namespace BlockfallSkies
             if (CurrentTarget == null || !CurrentTarget.IsAlive) return;
 
             _missileTimer = missileCooldown;
-            var missile = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            missile.transform.position = transform.position + transform.forward * 3f - transform.up * 0.6f;
+            var missile = new GameObject("PlayerMissile");
+            missile.transform.position = transform.position + transform.forward * 3.5f - transform.up * 0.8f;
             missile.transform.rotation = transform.rotation;
-            missile.transform.localScale = new Vector3(0.35f, 0.35f, 1.8f);
-            Destroy(missile.GetComponent<Collider>());
+
+            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var bodyMat = new Material(flat); bodyMat.SetColor("_BaseColor", Palette.HudText);
+            var tipMat = new Material(flat); tipMat.SetColor("_BaseColor", Palette.LatticeCore); tipMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.2f);
+            var engMat = new Material(flat); engMat.SetColor("_BaseColor", Palette.TargetAccent); engMat.SetColor("_EmissionColor", Palette.TargetAccent * 3.0f);
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.transform.SetParent(missile.transform, false);
+            body.transform.localScale = new Vector3(0.55f, 0.55f, 2.8f);
+            Destroy(body.GetComponent<Collider>());
+            body.GetComponent<MeshRenderer>().sharedMaterial = bodyMat;
+
+            var warhead = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            warhead.transform.SetParent(missile.transform, false);
+            warhead.transform.localPosition = new Vector3(0f, 0f, 1.6f);
+            warhead.transform.localScale = new Vector3(0.5f, 0.5f, 0.8f);
+            Destroy(warhead.GetComponent<Collider>());
+            warhead.GetComponent<MeshRenderer>().sharedMaterial = tipMat;
+
+            var thruster = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            thruster.transform.SetParent(missile.transform, false);
+            thruster.transform.localPosition = new Vector3(0f, 0f, -1.6f);
+            thruster.transform.localScale = new Vector3(0.45f, 0.45f, 0.6f);
+            Destroy(thruster.GetComponent<Collider>());
+            thruster.GetComponent<MeshRenderer>().sharedMaterial = engMat;
+
+            // Bright visible exhaust trail
+            var tr = missile.AddComponent<TrailRenderer>();
+            tr.time = 0.7f;
+            tr.startWidth = 0.55f;
+            tr.endWidth = 0.05f;
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            missile.GetComponent<MeshRenderer>().sharedMaterial = new Material(unlit) { color = Palette.LatticeCore };
+            tr.sharedMaterial = new Material(unlit) { color = Palette.TargetAccent };
+            tr.startColor = new Color(Palette.TargetAccent.r, Palette.TargetAccent.g, Palette.TargetAccent.b, 0.9f);
+            tr.endColor = new Color(Palette.PatchMismatched.r, Palette.PatchMismatched.g, Palette.PatchMismatched.b, 0f);
 
             var homing = missile.AddComponent<HomingMissile>();
             homing.Target = CurrentTarget;

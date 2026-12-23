@@ -145,23 +145,27 @@ namespace BlockfallSkies
 
             switch (_seq.BeatIndex)
             {
-                case 0: // World & Runway Cutscene -> Beat 1: Takeoff from Runway
-                    if (_seq.BeatElapsed >= 6.2f)
+                case 0: // World & Runway Cutscene -> Beat 1: FTUE Takeoff from Runway
+                    if (_seq.BeatElapsed >= 6.4f)
                     {
                         gm.SetIntroOverviewCamera(false);
-                        _seq.SetBeat(1, MissionMode.Play, "Hold SHIFT to throttle up & pull back (S) to take off!");
+                        _seq.SetBeat(1, MissionMode.Play, $"FTUE: {gm.Player.Hint("Takeoff")}");
                     }
                     break;
 
-                case 1: // Runway Takeoff -> Beat 2: 3 Light Rings
+                case 1: // Runway Takeoff -> Beat 2: 3 Light Rings with FTUE control prompts
+                    _seq.SetObjective($"FTUE: {gm.Player.Hint("Takeoff")}");
                     if (playerTf.position.y >= 28f)
                     {
                         SpawnLightRings();
-                        _seq.SetBeat(2, MissionMode.Play, "Fly through the 3 light rings (0/3)");
+                        _seq.SetBeat(2, MissionMode.Play, $"FTUE: {gm.Player.Hint("Flight")} | Ring (0/3)");
                     }
                     break;
 
                 case 2: // Light Rings
+                    string liveFtue = _ringsCleared == 0 ? gm.Player.Hint("Flight") :
+                                      (_ringsCleared == 1 ? gm.Player.Hint("Boost") : "Great! Fly through the final ring");
+                    _seq.SetObjective($"FTUE: {liveFtue} | Ring ({_ringsCleared}/3)");
                     for (int i = _rings.Count - 1; i >= 0; i--)
                     {
                         if (_rings[i] == null) continue;
@@ -170,7 +174,6 @@ namespace BlockfallSkies
                             Destroy(_rings[i]);
                             _rings.RemoveAt(i);
                             _ringsCleared++;
-                            _seq.SetObjective($"Fly through the 3 light rings ({_ringsCleared}/3)");
                         }
                     }
                     if (_ringsCleared >= 3)
@@ -191,7 +194,7 @@ namespace BlockfallSkies
                     if (!_blackoutLinePlayed && _seq.BeatElapsed >= 2.2f)
                     {
                         _blackoutLinePlayed = true;
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "All aircraft, we've lost... stand by. Stand by.", 4.5f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "All aircraft, we've lost the grid—District Four is dark. Stand by!", 4.5f);
                     }
 
                     int darkIdx = Mathf.FloorToInt(Mathf.Clamp01((_seq.BeatElapsed - 1.5f) / 4.0f) * _cityLights.Count);
@@ -203,33 +206,35 @@ namespace BlockfallSkies
                     if (_seq.BeatElapsed >= 6.8f)
                     {
                         gm.SetCutscenePillarFocus(null);
-                        SpawnEnemyVessel(playerTf.position + playerTf.forward * 85f + Vector3.up * 72f);
+                        SpawnEnemyVessel(playerTf.position + playerTf.forward * 130f + Vector3.up * 115f);
                         gm.SetCutsceneVesselFocus(_enemyVessel.transform);
                         _blockSpawnTimer = 0.1f;
-                        _seq.SetBeat(4, MissionMode.Cutscene, "KORRIN DREADNOUGHT DROPPING LATTICE FIRE!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Look above you—a Korrin dreadnought! It's dropping Lattice fire!", 4.5f);
+                        _seq.SetBeat(4, MissionMode.Cutscene, "KORRIN SIEGE CRUISER DROPPING INCENDIARY BOMBS!");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Look up—a Korrin Siege Cruiser! It's raining incendiary bombs over District Four!", 4.5f);
                     }
                     break;
 
-                case 4: // Enemy Vessel Cutscene: Big vessel drops fire over the city
+                case 4: // Enemy Vessel Cutscene: Massive cruiser tracks player & drops fire over the city
+                    UpdateVesselPursuit(playerTf);
+                    _blockSpawnTimer -= Time.deltaTime;
+                    if (_blockSpawnTimer <= 0f)
+                    {
+                        _blockSpawnTimer = 0.30f;
+                        SpawnFireFromVessel();
+                    }
+                    if (_seq.BeatElapsed >= 4.8f)
+                    {
+                        gm.SetCutsceneVesselFocus(null);
+                        _seq.SetBeat(5, MissionMode.Play, "Dodge the Siege Cruiser's falling incendiary bombs!");
+                    }
+                    break;
+
+                case 5: // Dodge falling fire from the big vessel following overhead
+                    UpdateVesselPursuit(playerTf);
                     _blockSpawnTimer -= Time.deltaTime;
                     if (_blockSpawnTimer <= 0f)
                     {
                         _blockSpawnTimer = 0.35f;
-                        SpawnFireFromVessel();
-                    }
-                    if (_seq.BeatElapsed >= 4.6f)
-                    {
-                        gm.SetCutsceneVesselFocus(null);
-                        _seq.SetBeat(5, MissionMode.Play, "Dodge the dreadnought's falling fire!");
-                    }
-                    break;
-
-                case 5: // Dodge falling fire from the big vessel
-                    _blockSpawnTimer -= Time.deltaTime;
-                    if (_blockSpawnTimer <= 0f)
-                    {
-                        _blockSpawnTimer = 0.42f;
                         SpawnFireFromVessel();
                     }
                     if (_seq.BeatElapsed >= 9.5f)
@@ -315,8 +320,8 @@ namespace BlockfallSkies
                         gm.SetCutsceneDroneFocus(null);
                         gm.PlayerPlane.AttachEmbeddedDrone();
                         _seq.SetBeat(9, MissionMode.Cutscene, "DEBRIEF: WHAT WE LOST — AND WHAT COMES NEXT");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Korrin seized the Lattice overnight. Valmora's grid is dark, and most of our air force is gone.", 5.0f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "We're flying patchwork wrecks off a highway strip now. Tomorrow, you fly a fighter.", 4.8f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Korrin seized the Lattice overnight. Valmora's grid is dark, and 41 of our alert pilots never made it off the ground.", 5.0f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "Wait—the drone lodged in your wing still has a live Lattice core. We're flying patchwork wrecks off a highway strip now. Tomorrow, you fly.", 5.2f);
                     }
                     break;
 
@@ -370,30 +375,43 @@ namespace BlockfallSkies
             Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
             var hullMat = new Material(flat);
             hullMat.SetColor("_BaseColor", Palette.PatchKorrin);
+            var darkMat = new Material(flat);
+            darkMat.SetColor("_BaseColor", Palette.HullSecondary);
             var fireMat = new Material(flat);
             fireMat.SetColor("_BaseColor", Palette.LatticeCore);
             fireMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.5f);
 
-            _enemyVessel = new GameObject("KorrinDreadnought");
+            _enemyVessel = new GameObject("KorrinSiegeCruiser");
             _enemyVessel.transform.position = pos;
 
-            // Huge multi-voxel dreadnought hull
+            // Massive 6x scaled Siege Cruiser (18m cubes: 7 long x 3 wide x 2 tall)
             for (int z = -3; z <= 3; z++)
             for (int x = -1; x <= 1; x++)
+            for (int y = 0; y <= 1; y++)
             {
+                if (y == 1 && (Mathf.Abs(z) == 3 || Mathf.Abs(x) == 1)) continue;
                 var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 blk.transform.SetParent(_enemyVessel.transform, false);
-                blk.transform.localPosition = new Vector3(x * 8f, 0f, z * 8f);
-                blk.transform.localScale = Vector3.one * 8f;
+                blk.transform.localPosition = new Vector3(x * 18f, y * 18f, z * 18f);
+                blk.transform.localScale = Vector3.one * 18f;
                 Destroy(blk.GetComponent<Collider>());
-                blk.GetComponent<MeshRenderer>().sharedMaterial = (x == 0 && z % 2 == 0) ? fireMat : hullMat;
+                blk.GetComponent<MeshRenderer>().sharedMaterial = (y == 0 && x == 0 && z % 2 == 0) ? fireMat : (y == 1 ? darkMat : hullMat);
             }
+        }
+
+        private void UpdateVesselPursuit(Transform playerTf)
+        {
+            if (_enemyVessel == null) return;
+            Vector3 overhead = playerTf.position + playerTf.forward * 55f + Vector3.up * 105f;
+            _enemyVessel.transform.position = Vector3.MoveTowards(_enemyVessel.transform.position, overhead, 42f * Time.deltaTime);
+            _enemyVessel.transform.rotation = Quaternion.Slerp(_enemyVessel.transform.rotation,
+                Quaternion.LookRotation(playerTf.forward, Vector3.up), 2f * Time.deltaTime);
         }
 
         private void SpawnFireFromVessel()
         {
             Vector3 dropOrigin = _enemyVessel != null
-                ? _enemyVessel.transform.position + new Vector3(Random.Range(-28f, 28f), -6f, Random.Range(-28f, 28f))
+                ? _enemyVessel.transform.position + new Vector3(Random.Range(-36f, 36f), -14f, Random.Range(-36f, 36f))
                 : GameLoopManager.Instance.Player.transform.position + Vector3.up * 80f;
 
             Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");

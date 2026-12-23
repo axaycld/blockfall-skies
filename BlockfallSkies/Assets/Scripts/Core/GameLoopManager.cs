@@ -22,39 +22,62 @@ namespace BlockfallSkies
         public string RadioLine { get; private set; } = "Varga: Clear the five contacts. Watch the rebuilders.";
         public string EndSummaryText { get; private set; } = "";
         public bool IsCampaignMode { get; private set; } = true;
+        public int CurrentMissionNumber { get; private set; } = 1;
         public MissionSequencer Sequencer { get; private set; }
         public float MissionTimer { get; private set; }
 
         private Mission1NightFreight _mission1;
+        private Mission2HighwayRunway _mission2;
+        private Mission3CandleRun _mission3;
         private float _lockCountdown = 14f;
         private float _lockImpactTimer = 0f;
         private Transform _camTf;
         private Transform _cutscenePillarFocus;
         private Transform _cutsceneDroneFocus;
         private Transform _cutsceneVesselFocus;
+        private Vector3? _customCutPos;
+        private Vector3? _customCutLook;
+        private Vector3 _cutStartPos;
+        private Quaternion _cutStartRot;
         private float _cutsceneBlend;
         private bool _introOverviewCamera;
 
+        public void SetCustomCutsceneCamera(Vector3? pos, Vector3? look)
+        {
+            if (pos.HasValue && (!_customCutPos.HasValue || Vector3.Distance(_customCutPos.Value, pos.Value) > 0.1f))
+            {
+                if (_camTf != null) { _cutStartPos = _camTf.position; _cutStartRot = _camTf.rotation; }
+                _cutsceneBlend = 0f;
+            }
+            _customCutPos = pos;
+            _customCutLook = look;
+        }
+
         public void SetCutscenePillarFocus(Transform pillar)
         {
+            if (pillar != null && _camTf != null) { _cutStartPos = _camTf.position; _cutStartRot = _camTf.rotation; }
             _cutscenePillarFocus = pillar;
-            if (pillar == null) _cutsceneBlend = 0f;
+            _cutsceneBlend = 0f;
         }
 
         public void SetCutsceneDroneFocus(Transform drone)
         {
+            if (drone != null && _camTf != null) { _cutStartPos = _camTf.position; _cutStartRot = _camTf.rotation; }
             _cutsceneDroneFocus = drone;
-            if (drone == null) _cutsceneBlend = 0f;
+            _cutsceneBlend = 0f;
         }
 
         public void SetCutsceneVesselFocus(Transform vessel)
         {
+            if (vessel != null && _camTf != null) { _cutStartPos = _camTf.position; _cutStartRot = _camTf.rotation; }
             _cutsceneVesselFocus = vessel;
-            if (vessel == null) _cutsceneBlend = 0f;
+            _cutsceneBlend = 0f;
         }
 
         public void SetIntroOverviewCamera(bool active) => _introOverviewCamera = active;
         public Mission1NightFreight Mission1 => _mission1;
+        public Mission2HighwayRunway Mission2 => _mission2;
+        public Mission3CandleRun Mission3 => _mission3;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
@@ -72,6 +95,8 @@ namespace BlockfallSkies
             if (GetComponent<DialogueSystem>() == null) gameObject.AddComponent<DialogueSystem>();
             Sequencer = GetComponent<MissionSequencer>() ?? gameObject.AddComponent<MissionSequencer>();
             _mission1 = GetComponent<Mission1NightFreight>() ?? gameObject.AddComponent<Mission1NightFreight>();
+            _mission2 = GetComponent<Mission2HighwayRunway>() ?? gameObject.AddComponent<Mission2HighwayRunway>();
+            _mission3 = GetComponent<Mission3CandleRun>() ?? gameObject.AddComponent<Mission3CandleRun>();
         }
 
         private void OnDestroy()
@@ -89,19 +114,55 @@ namespace BlockfallSkies
         public void StartMission1()
         {
             IsCampaignMode = true;
+            CurrentMissionNumber = 1;
             State = LoopState.Playing;
             MissionTimer = 0f;
             EndSummaryText = "";
+            _mission2.Cleanup();
+            _mission3.Cleanup();
             foreach (var t in Targets) if (t != null) Destroy(t.gameObject);
             Targets.Clear();
             TargetsRemaining = 0;
             _mission1.Begin(Sequencer);
         }
 
+        public void StartMission2()
+        {
+            IsCampaignMode = true;
+            CurrentMissionNumber = 2;
+            State = LoopState.Playing;
+            MissionTimer = 0f;
+            EndSummaryText = "";
+            _mission1.Cleanup();
+            _mission3.Cleanup();
+            foreach (var t in Targets) if (t != null) Destroy(t.gameObject);
+            Targets.Clear();
+            TargetsRemaining = 0;
+            _mission2.Begin(Sequencer);
+        }
+
+        public void StartMission3()
+        {
+            IsCampaignMode = true;
+            CurrentMissionNumber = 3;
+            State = LoopState.Playing;
+            MissionTimer = 0f;
+            EndSummaryText = "";
+            _mission1.Cleanup();
+            _mission2.Cleanup();
+            foreach (var t in Targets) if (t != null) Destroy(t.gameObject);
+            Targets.Clear();
+            TargetsRemaining = 0;
+            _mission3.Begin(Sequencer);
+        }
+
         public void StartSkirmish()
         {
             IsCampaignMode = false;
+            CurrentMissionNumber = 0;
             _mission1.Cleanup();
+            _mission2.Cleanup();
+            _mission3.Cleanup();
             Sequencer.StopMission();
             State = LoopState.Playing;
             MissionTimer = 0f;
@@ -118,6 +179,12 @@ namespace BlockfallSkies
         public void CompleteCampaignMission(string summary)
         {
             State = LoopState.Won;
+            EndSummaryText = summary;
+        }
+
+        public void FailCampaignMission(string summary)
+        {
+            State = LoopState.Lost;
             EndSummaryText = summary;
         }
 
@@ -327,16 +394,19 @@ namespace BlockfallSkies
         {
             SalvageBlocks += salvage;
             TargetsRemaining = Targets.FindAll(t => t != null && t.IsAlive).Count;
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip,
-                target.isLatticeLinked ? "Core hit! Rebuilder is down for good." : "Splash one! Keep moving, Kite.", 3.5f);
-
-            if (TargetsRemaining <= 0)
+            if (!IsCampaignMode)
             {
-                State = LoopState.Won;
-                EndSummaryText = "SKIRMISH CLEAR";
-                DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "Sky's clear. Bring that patchwork bird home.", 4f);
+                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip,
+                    target.isLatticeLinked ? "Core hit! Rebuilder is down for good." : "Splash one! Keep moving, Kite.", 3.5f);
+
+                if (TargetsRemaining <= 0)
+                {
+                    State = LoopState.Won;
+                    EndSummaryText = "SKIRMISH CLEAR";
+                    DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "Sky's clear. Bring that patchwork bird home.", 4f);
+                }
             }
-            else if (Player.CurrentTarget == target)
+            if (Player.CurrentTarget == target)
             {
                 Player.CycleTarget(Targets);
             }
@@ -368,7 +438,7 @@ namespace BlockfallSkies
                     Player.IsLockedOnByEnemy = true;
                     _lockImpactTimer = 4.5f;
                     _lockCountdown = 15f;
-                    RadioLine = "Anvil: Missile lock on your six! Pop flares (E / X)!";
+                    RadioLine = "Anvil: Missile lock on your six! Pop flares (R / X)!";
                 }
             }
             else
@@ -388,14 +458,24 @@ namespace BlockfallSkies
         {
             if (_camTf == null || Player == null) return;
 
+            if (_customCutPos.HasValue && _customCutLook.HasValue)
+            {
+                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 2.2f);
+                float ease = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
+                _camTf.position = Vector3.Lerp(_cutStartPos, _customCutPos.Value, ease);
+                Quaternion targetRot = Quaternion.LookRotation(_customCutLook.Value - _customCutPos.Value, Vector3.up);
+                _camTf.rotation = Quaternion.Slerp(_cutStartRot, targetRot, ease);
+                return;
+            }
+
             if (_introOverviewCamera)
             {
-                // Sweep from glowing city & Lattice overview down toward the cargo plane on the runway
-                float t = Mathf.Clamp01(Sequencer != null ? Sequencer.BeatElapsed / 6.0f : 1f);
+                float t = Mathf.Clamp01(Sequencer != null ? Sequencer.BeatElapsed / 6.2f : 1f);
+                float ease = Mathf.SmoothStep(0f, 1f, t);
                 Vector3 startPos = new Vector3(-65f, 115f, -40f);
                 Vector3 endPos = Player.transform.position - Player.transform.forward * 19f + Player.transform.up * 6f + Player.transform.right * 8f;
-                _camTf.position = Vector3.Lerp(startPos, endPos, Mathf.SmoothStep(0f, 1f, t));
-                Vector3 lookTarget = Vector3.Lerp(new Vector3(0f, 55f, 60f), Player.transform.position + Vector3.up * 2f, Mathf.SmoothStep(0f, 1f, t));
+                _camTf.position = Vector3.Lerp(startPos, endPos, ease);
+                Vector3 lookTarget = Vector3.Lerp(new Vector3(0f, 55f, 60f), Player.transform.position + Vector3.up * 2f, ease);
                 _camTf.rotation = Quaternion.LookRotation(lookTarget - _camTf.position, Vector3.up);
                 return;
             }
@@ -408,49 +488,47 @@ namespace BlockfallSkies
 
             if (_cutsceneVesselFocus != null)
             {
-                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 1.1f);
-                float smooth = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
+                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 2.0f);
+                float ease = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
 
                 Vector3 toVessel = (_cutsceneVesselFocus.position - Player.transform.position).normalized;
                 Vector3 side = Vector3.Cross(Vector3.up, toVessel).normalized;
-                Vector3 cutPos = Player.transform.position - toVessel * 34f + side * 16f - Vector3.up * 4f;
-                Vector3 cutLook = Player.transform.position + toVessel * 18f + Vector3.up * 12f;
+                Vector3 cutPos = Player.transform.position - toVessel * 48f + side * 22f - Vector3.up * 6f;
+                Vector3 cutLook = Player.transform.position + toVessel * 26f + Vector3.up * 18f;
                 Quaternion cutRot = Quaternion.LookRotation(cutLook - cutPos, Vector3.up);
 
-                _camTf.position = Vector3.Lerp(_camTf.position, Vector3.Lerp(chasePos, cutPos, smooth), 6f * Time.deltaTime);
-                _camTf.rotation = Quaternion.Slerp(_camTf.rotation, Quaternion.Slerp(chaseRot, cutRot, smooth), 6f * Time.deltaTime);
+                _camTf.position = Vector3.Lerp(_cutStartPos, cutPos, ease);
+                _camTf.rotation = Quaternion.Slerp(_cutStartRot, cutRot, ease);
                 return;
             }
 
             if (_cutsceneDroneFocus != null)
             {
-                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 0.9f);
-                float smooth = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
+                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 1.8f);
+                float ease = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
 
-                // Look past Kite's nose/wing back toward the pursuing red drone
                 Vector3 cutPos = Player.transform.position + Player.transform.forward * 22f + Player.transform.right * 12f + Vector3.up * 5f;
                 Vector3 cutLook = Vector3.Lerp(Player.transform.position, _cutsceneDroneFocus.position, 0.45f);
                 Quaternion cutRot = Quaternion.LookRotation(cutLook - cutPos, Vector3.up);
 
-                _camTf.position = Vector3.Lerp(_camTf.position, Vector3.Lerp(chasePos, cutPos, smooth), 7f * Time.deltaTime);
-                _camTf.rotation = Quaternion.Slerp(_camTf.rotation, Quaternion.Slerp(chaseRot, cutRot, smooth), 7f * Time.deltaTime);
+                _camTf.position = Vector3.Lerp(_cutStartPos, cutPos, ease);
+                _camTf.rotation = Quaternion.Slerp(_cutStartRot, cutRot, ease);
                 return;
             }
 
             if (_cutscenePillarFocus != null)
             {
-                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 1.4f);
-                float smooth = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
+                _cutsceneBlend = Mathf.MoveTowards(_cutsceneBlend, 1f, Time.deltaTime / 2.0f);
+                float ease = Mathf.SmoothStep(0f, 1f, _cutsceneBlend);
 
                 Vector3 toPillar = (_cutscenePillarFocus.position - Player.transform.position).normalized;
                 Vector3 side = Vector3.Cross(Vector3.up, toPillar).normalized;
-                // Pull further back & look mostly at the plane (+14m toward pillar) so 100% of the plane stays on screen
                 Vector3 cutPos = Player.transform.position - toPillar * 38f + side * 14f + Vector3.up * 5f;
                 Vector3 cutLook = Player.transform.position + toPillar * 12f + Vector3.up * 6f;
                 Quaternion cutRot = Quaternion.LookRotation(cutLook - cutPos, Vector3.up);
 
-                _camTf.position = Vector3.Lerp(_camTf.position, Vector3.Lerp(chasePos, cutPos, smooth), 6f * Time.deltaTime);
-                _camTf.rotation = Quaternion.Slerp(_camTf.rotation, Quaternion.Slerp(chaseRot, cutRot, smooth), 6f * Time.deltaTime);
+                _camTf.position = Vector3.Lerp(_cutStartPos, cutPos, ease);
+                _camTf.rotation = Quaternion.Slerp(_cutStartRot, cutRot, ease);
                 return;
             }
 
@@ -469,13 +547,17 @@ namespace BlockfallSkies
         {
             SalvageBlocks = 0;
             _mission1.Cleanup();
+            _mission2.Cleanup();
+            _mission3.Cleanup();
             DialogueSystem.Instance.ClearAll();
             StartMission1();
         }
 
         public void RestartMission()
         {
-            if (IsCampaignMode) StartMission1();
+            if (IsCampaignMode && CurrentMissionNumber == 3) StartMission3();
+            else if (IsCampaignMode && CurrentMissionNumber == 2) StartMission2();
+            else if (IsCampaignMode) StartMission1();
             else StartSkirmish();
         }
     }

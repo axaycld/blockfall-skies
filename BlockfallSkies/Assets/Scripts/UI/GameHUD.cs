@@ -121,21 +121,24 @@ namespace BlockfallSkies
             _endTitle = CreateLabel(_endPanel.transform, "EndTitle", new Vector2(0, 65), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 40);
             _endTitle.alignment = TextAlignmentOptions.Center;
 
-            CreateButton(_endPanel.transform, "RestartBtn", "REPLAY STORY", new Vector2(-130, -60), () =>
+            CreateButton(_endPanel.transform, "RestartBtn", "REPLAY STORY", new Vector2(-150, -70), () =>
                 GameLoopManager.Instance.ResetCampaignFromBeginning());
-            CreateButton(_endPanel.transform, "ModeBtn", "SWITCH MODE", new Vector2(130, -60), () =>
+            CreateButton(_endPanel.transform, "NextMissionBtn", "NEXT CHAPTER", new Vector2(150, -70), () =>
             {
                 var gm = GameLoopManager.Instance;
-                if (gm.IsCampaignMode) gm.StartSkirmish();
-                else gm.StartMission1();
+                if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.StartMission2();
+                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 2) gm.StartMission3();
+                else gm.StartSkirmish();
             });
             _endPanel.SetActive(false);
 
             // Quick mode switch & full story reset buttons at top-right under target info
-            CreateButton(canvasGo.transform, "QuickSwitch", "PLAY SKIRMISH / M1", new Vector2(820, 410), () =>
+            CreateButton(canvasGo.transform, "QuickSwitch", "M1 / M2 / M3 / SKIRMISH", new Vector2(820, 410), () =>
             {
                 var gm = GameLoopManager.Instance;
-                if (gm.IsCampaignMode) gm.StartSkirmish();
+                if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.StartMission2();
+                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 2) gm.StartMission3();
+                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 3) gm.StartSkirmish();
                 else gm.StartMission1();
             });
             CreateButton(canvasGo.transform, "ResetStoryBtn", "RESET STORY", new Vector2(820, 340), () =>
@@ -291,7 +294,7 @@ namespace BlockfallSkies
                 blip.rectTransform.sizeDelta = new Vector2(size, size);
             }
 
-            if (gm.IsCampaignMode && gm.Mission1 != null)
+            if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1 && gm.Mission1 != null)
             {
                 foreach (var ring in gm.Mission1.ActiveRings)
                     if (ring != null) PlotBlip(ring.transform.position, Palette.EngineGlow, 9f);
