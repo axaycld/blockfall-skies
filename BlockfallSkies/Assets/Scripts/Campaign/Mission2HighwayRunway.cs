@@ -4,10 +4,10 @@ using UnityEngine;
 namespace BlockfallSkies
 {
     /// <summary>
-    /// Mission 2: Highway Runway (First patchwork fighter).
-    /// Multi-shot setup cutscene (highway strip, team planes, fuel truck, briefing) ->
-    /// Takeoff -> 6 Balloons -> Wave 1 (8 Drones) -> Wave 2 (Fuel Truck Ambush: 6 Craft) ->
-    /// Wave 3 (5 Bombers attacking the runway) -> Debrief & Mission 3 tease.
+    /// Mission 2: Highway Runway (15-20 min target, First patchwork fighter).
+    /// Setup & Takeoff Cutscene -> 8 Balloons (+2 Sensor Buoys) -> Wave 1 (12 Scouts + 2 Jammer Drones) ->
+    /// Wave 2 (10 Fuel Truck Ambushers + Teo leak) -> Wave 3 (8 Heavy Bombers + 6 Escorts, Runway 5/5) ->
+    /// Wave 4 Mission Update (4 Lattice-Linked Rebuilders + 4 Strike Fighters + Command Craft) -> Debrief.
     /// </summary>
     public class Mission2HighwayRunway : MonoBehaviour
     {
@@ -20,7 +20,7 @@ namespace BlockfallSkies
         private int _waveStep;
 
         public IReadOnlyList<VoxelTarget> WaveTargets => _waveTargets;
-        public int RunwayHpRemaining => Mathf.Max(0, 3 - _runwayHits);
+        public int RunwayHpRemaining => Mathf.Max(0, 5 - _runwayHits);
 
         public void Begin(MissionSequencer seq)
         {
@@ -42,13 +42,38 @@ namespace BlockfallSkies
             gm.PlayerPlane.BuildPatchworkFighter();
             gm.Player.SetCargoHandling(false);
             gm.Player.ResetFlight(new Vector3(0f, 6.2f, -225f), Quaternion.identity, 0f);
-
-            // Shot A: Wide establishing shot of Highway Nine, petrol station, team jets & fuel truck
             gm.SetCustomCutsceneCamera(new Vector3(-55f, 28f, -175f), new Vector3(0f, 7f, -220f));
 
             _seq.StartMission();
             _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 2: HIGHWAY RUNWAY (PATCHWORK SQUADRON)");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Daybreak on Highway Nine. What's left of Valmora's air force is running out of a petrol station.", 4.6f);
+            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Daybreak on Highway Nine. What is left of Valmora's air force is running out of a petrol station and a stretch of asphalt.", 4.6f);
+        }
+
+        public void RestoreCheckpoint(MissionCheckpoint cp)
+        {
+            _active = true;
+            _runwayHits = Mathf.Max(0, 5 - cp.ObjectiveHp);
+            var gm = GameLoopManager.Instance;
+            gm.SetCustomCutsceneCamera(null, null);
+            gm.Player.SetCargoHandling(false);
+            gm.Player.ResetFlight(cp.PlayerPos, cp.PlayerRot, cp.PlayerSpeed);
+            gm.MissionTimer = cp.SavedTimer;
+
+            if (cp.BeatIndex <= 2)
+            {
+                SpawnWave1Drones();
+                _seq.SetBeat(3, MissionMode.Combat, "Wave 1: Destroy 12 Scouts & 2 Jammer Drones!");
+            }
+            else if (cp.BeatIndex == 4)
+            {
+                SpawnWave3Bombers();
+                _seq.SetBeat(5, MissionMode.Combat, $"Wave 3: Stop 8 Bombers & 6 Escorts! Runway HP: {RunwayHpRemaining}/5");
+            }
+            else
+            {
+                SpawnWave4Rebuilders();
+                _seq.SetBeat(6, MissionMode.Combat, "MISSION UPDATE: Destroy 4 Lattice Rebuilders & Command Craft!");
+            }
         }
 
         public void Cleanup()
@@ -75,7 +100,6 @@ namespace BlockfallSkies
             var teamMat = new Material(flat); teamMat.SetColor("_BaseColor", Palette.HullPrimary);
             var glowMat = new Material(flat); glowMat.SetColor("_BaseColor", Palette.EngineGlow); glowMat.SetColor("_EmissionColor", Palette.EngineGlow * 1.6f);
 
-            // Petrol station turned briefing shack
             var shack = new GameObject("PetrolStationBriefing");
             shack.transform.position = new Vector3(-24f, 4f, -218f);
             var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -89,7 +113,6 @@ namespace BlockfallSkies
             canopy.GetComponent<MeshRenderer>().sharedMaterial = roofMat;
             _props.Add(shack);
 
-            // Anvil's parked fuel truck at north end of strip
             var truck = new GameObject("AnvilFuelTruck");
             truck.transform.position = new Vector3(12f, 6f, -155f);
             var tank = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -98,7 +121,6 @@ namespace BlockfallSkies
             tank.GetComponent<MeshRenderer>().sharedMaterial = roofMat;
             _props.Add(truck);
 
-            // Two parked Patchwork Squadron wingman jets (Anvil & Varga)
             Vector3[] jetSpots = { new(-11f, 6.2f, -205f), new(11f, 6.2f, -205f) };
             foreach (var pos in jetSpots)
             {
@@ -133,128 +155,149 @@ namespace BlockfallSkies
 
             switch (_seq.BeatIndex)
             {
-                case 0: // Multi-shot Setup Cutscene (Where we are, our team, what we have to do)
+                case 0: // Multi-shot Setup & Takeoff Cutscene
                     if (_briefingStep == 0 && _seq.BeatElapsed >= 4.7f)
                     {
                         _briefingStep = 1;
-                        // Shot B: Close-in on Kite's patchwork fighter & petrol station
                         gm.SetCustomCutsceneCamera(new Vector3(16f, 11f, -214f), new Vector3(-4f, 6.5f, -224f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "A box hauler? In my squadron? Half these wings are bolted onto your freighter cockpit.", 4.4f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "A box hauler? In my flight? Our mechanics bolted salvaged wings onto your nose, and that 04-17 drone core is still humming inside.", 4.6f);
                     }
-                    else if (_briefingStep == 1 && _seq.BeatElapsed >= 9.3f)
+                    else if (_briefingStep == 1 && _seq.BeatElapsed >= 9.5f)
                     {
                         _briefingStep = 2;
-                        // Shot C: Look down the runway past the wingmen & fuel truck
                         gm.SetCustomCutsceneCamera(new Vector3(0f, 14f, -246f), new Vector3(0f, 8f, -160f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "My brother Teo stayed on a Lattice platform for a civilian crew and never came back, so don't waste this seat.", 4.8f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "My brother Teo stayed on Lattice Platform Two for a civilian evac crew and vanished. Do not waste this wingman seat.", 4.8f);
                     }
-                    else if (_briefingStep == 2 && _seq.BeatElapsed >= 14.3f)
+                    else if (_briefingStep == 2 && _seq.BeatElapsed >= 14.5f)
                     {
                         _briefingStep = 3;
-                        // Shot D: Takeoff cutscene — the jet accelerates down Highway Nine and lifts off before handing control!
                         gm.Player.SetCutsceneTakeoff(true);
                         gm.SetCustomCutsceneCamera(new Vector3(22f, 12f, -165f), gm.Player.transform.position);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Clear the strip, Kite. Test your guns on the balloons, then hold Highway Nine!", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Stow it, Anvil. Callsign Kite, clear the strip, test your guns on the balloons, and keep Highway Nine open!", 4.2f);
                     }
                     else if (_briefingStep == 3)
                     {
                         gm.SetCustomCutsceneCamera(new Vector3(22f, 14f, -145f), gm.Player.transform.position);
-                        if (_seq.BeatElapsed >= 18.8f || playerTf.position.y >= 32f)
+                        if (_seq.BeatElapsed >= 19.0f || playerTf.position.y >= 32f)
                         {
                             gm.Player.SetCutsceneTakeoff(false);
                             gm.SetCustomCutsceneCamera(null, null);
                             SpawnBalloons();
-                            _seq.SetBeat(2, MissionMode.Combat, $"Shoot the 6 target balloons! ({gm.Player.Hint("Combat")})");
+                            _seq.SetBeat(2, MissionMode.Combat, $"Shoot 8 Target Balloons ({gm.Player.Hint("Combat")})");
                         }
                     }
                     break;
 
-                case 2: // 6 Target Balloons
-                    int aliveBalloons = CountAliveTargets();
-                    _seq.SetObjective($"Shoot the target balloons ({6 - aliveBalloons}/6) | {gm.Player.Hint("Combat")}");
+                case 2: // 8 Balloons + 2 Side Sensor Buoys
+                    int aliveBalloons = CountPrimaryAlive();
+                    _seq.SetObjective($"Shoot calibration balloons ({8 - aliveBalloons}/8) | {gm.Player.Hint("Combat")}");
                     if (aliveBalloons == 0)
                     {
                         _waveStep = 0;
+                        _seq.SaveCheckpoint(2, playerTf.position, playerTf.rotation, gm.Player.Speed, RunwayHpRemaining, gm.MissionTimer);
+                        gm.TriggerCheckpointToast();
                         SpawnWave1Drones();
-                        _seq.SetBeat(3, MissionMode.Combat, "Wave 1: Destroy 8 Korrin scouts! (TAB target, F missile)");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Contact! Eight scouts inbound. I'm calling the lead one Gerald.", 3.6f);
+                        _seq.SetBeat(3, MissionMode.Combat, "Wave 1: Destroy 12 Korrin Scouts (+2 Jammer Drones scrambling radar)!");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Twelve Korrin scouts inbound off the ridge! Two jammer drones are scrambling our radar! I am naming the lead Gerald.", 4.2f);
                     }
                     break;
 
-                case 3: // Wave 1: 8 Drones
-                    if (_waveStep == 0 && _seq.BeatElapsed >= 3.8f)
+                case 3: // Wave 1: 12 Scouts + 2 Jammers
+                    if (_waveStep == 0 && _seq.BeatElapsed >= 4.4f)
                     {
                         _waveStep = 1;
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Stop naming them. Focus on your vector, rookie.", 3.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Stop naming targets, Pip! Wait... Kite, freight pilots do not pull high-G reversals like that. Who taught you?", 4.2f);
                     }
-                    int aliveDrones = CountAliveTargets();
-                    _seq.SetObjective($"Wave 1: Destroy Korrin scouts ({8 - aliveDrones}/8)");
-                    if (aliveDrones == 0)
+                    int aliveW1 = CountPrimaryAlive();
+                    _seq.SetObjective($"Wave 1: Destroy Korrin scouts ({12 - aliveW1}/12)");
+                    if (aliveW1 == 0)
                     {
                         _waveStep = 0;
                         SpawnWave2Ambush();
-                        _seq.SetBeat(4, MissionMode.Combat, "Wave 2: Defend Anvil's fuel truck (6 attackers)!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Watch out, six bogeys diving on my fuel truck! Wait, an unencrypted Korrin channel just leaked: 'Keep the Valmoran tech alive to fix the heaters.'", 5.0f);
+                        _seq.SetBeat(4, MissionMode.Combat, "Wave 2: Defend Anvil's fuel truck (10 attackers)!");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Ten bogeys diving on my fuel truck at the north end of the strip! Hold them off!", 4.2f);
                     }
                     break;
 
-                case 4: // Wave 2: Fuel Truck Ambush (6 attackers)
-                    int aliveAmbush = CountAliveTargets();
-                    _seq.SetObjective($"Wave 2: Protect Anvil's fuel truck ({6 - aliveAmbush}/6)");
+                case 4: // Wave 2: 10 Fuel Truck Ambushers + Teo Leak
+                    if (_waveStep == 0 && _seq.BeatElapsed >= 6.0f)
+                    {
+                        _waveStep = 1;
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Drenn, "Northern Garrison to Platform Two escort: keep the Valmoran tech alive. Nobody else can fix the town heaters.", 4.8f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Anvil, "Wait... Platform Two?! Pip, replay that burst! Did they say a Valmoran tech?!", 4.2f);
+                    }
+                    int aliveAmbush = CountPrimaryAlive();
+                    _seq.SetObjective($"Wave 2: Protect Anvil's fuel truck ({10 - aliveAmbush}/10)");
                     if (aliveAmbush == 0)
                     {
+                        _seq.SaveCheckpoint(4, playerTf.position, playerTf.rotation, gm.Player.Speed, RunwayHpRemaining, gm.MissionTimer);
+                        gm.TriggerCheckpointToast();
+                        gm.PlayerPlane.RepairMissingWithSalvage(Palette.PatchMismatched, 4);
                         SpawnWave3Bombers();
-                        _seq.SetBeat(5, MissionMode.Combat, $"Wave 3: Stop 5 heavy bombers! Runway HP: {RunwayHpRemaining}/3");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Heavy bombers on radar! Five of them. If they hit the highway three times, we're grounded!", 4.8f);
+                        _seq.SetBeat(5, MissionMode.Combat, $"Wave 3: Stop 8 Bombers & 6 Escorts! Runway HP: {RunwayHpRemaining}/5");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Eight heavy bombers lining up from North and East! Five hits craters the strip. Intercept now!", 4.8f);
                     }
                     break;
 
-                case 5: // Wave 3: 5 Bombers attacking the runway
+                case 5: // Wave 3: 8 Bombers + 6 Escorts
                     for (int i = _waveTargets.Count - 1; i >= 0; i--)
                     {
                         var b = _waveTargets[i];
-                        if (b == null || !b.IsAlive) continue;
-                        if (Vector3.Distance(b.transform.position, new Vector3(0f, 10f, -150f)) < 22f)
+                        if (b == null || !b.IsAlive || !b.BomberDestination.HasValue) continue;
+                        if (Vector3.Distance(b.transform.position, new Vector3(0f, 10f, -150f)) < 24f)
                         {
                             _runwayHits++;
                             b.gameObject.SetActive(false);
-                            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, $"Runway hit! ({_runwayHits}/3)", 2.8f);
-                            if (_runwayHits >= 3)
+                            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, $"Asphalt hit! Runway integrity {RunwayHpRemaining}/5!", 2.8f);
+                            if (_runwayHits >= 5)
                             {
                                 _active = false;
                                 _seq.StopMission();
-                                gm.FailCampaignMission("RUNWAY DESTROYED\nThe highway strip took three hits.");
+                                gm.FailCampaignMission("RUNWAY DESTROYED\nThe highway strip took five hits.");
                                 return;
                             }
                         }
                     }
 
-                    int aliveBombers = CountAliveTargets();
-                    _seq.SetObjective($"Wave 3: Intercept bombers ({5 - aliveBombers}/5) | Runway HP: {RunwayHpRemaining}/3");
-                    if (aliveBombers == 0)
+                    int aliveW3 = CountPrimaryAlive();
+                    _seq.SetObjective($"Wave 3: Stop bombers & escorts ({14 - aliveW3}/14) | Runway HP: {RunwayHpRemaining}/5");
+                    if (aliveW3 == 0)
                     {
-                        _seq.SetBeat(6, MissionMode.Cutscene, "MISSION 2 COMPLETE: HIGHWAY DEFENDED");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "You broke formation twice. And... those turns you pulled weren't cargo flying. Who taught you?", 4.4f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Anvil, "You also saved my fuel truck. Don't get used to thanks.", 3.6f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "St. Orsa's hospital generator is almost empty. Four fuel trucks roll at midnight. You're escorting them.", 4.6f);
+                        _seq.SaveCheckpoint(6, playerTf.position, playerTf.rotation, gm.Player.Speed, RunwayHpRemaining, gm.MissionTimer);
+                        gm.TriggerCheckpointToast();
+                        SpawnWave4Rebuilders();
+                        _seq.SetBeat(6, MissionMode.Combat, "MISSION UPDATE: Destroy 4 Lattice Rebuilders & Command Craft!");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Radar spike! Korrin committed Lattice-linked rebuilders! Break their hulls and hit the glowing core!", 5.0f);
                     }
                     break;
 
-                case 6: // Ending Cutscene
-                    if (_seq.BeatElapsed >= 12.6f)
+                case 6: // Wave 4: Mission Update — 4 Rebuilders + 4 Strike Fighters + Command Craft
+                    int aliveW4 = CountPrimaryAlive();
+                    _seq.SetObjective($"MISSION UPDATE: Destroy Rebuilders & Command Craft ({9 - aliveW4}/9)");
+                    if (aliveW4 == 0)
+                    {
+                        _seq.SetBeat(7, MissionMode.Cutscene, "MISSION 2 COMPLETE: HIGHWAY NINE SECURED");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "You broke formation twice. And those canyon turns were military test-pilot textbook. Who taught you?", 4.4f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Anvil, "You also kept my fuel truck intact. Do not get used to thanks.", 3.6f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "St. Orsa's hospital generator is nearly empty. Four fuel trucks roll at midnight. You are their candle.", 4.8f);
+                    }
+                    break;
+
+                case 7: // Debrief Cutscene
+                    if (_seq.BeatElapsed >= 13.0f)
                     {
                         _active = false;
                         _seq.StopMission();
-                        gm.CompleteCampaignMission("MISSION 2 COMPLETE: HIGHWAY RUNWAY\nRunway & fuel truck saved. Next: Candle Run.");
+                        gm.CompleteCampaignMission("MISSION 2 COMPLETE: HIGHWAY RUNWAY\nRunway defended. Teo's Platform Two leak uncovered.");
                     }
                     break;
             }
         }
 
-        private int CountAliveTargets()
+        private int CountPrimaryAlive()
         {
             int count = 0;
-            foreach (var t in _waveTargets) if (t != null && t.IsAlive) count++;
+            foreach (var t in _waveTargets) if (t != null && t.IsAlive && !t.isSideTarget) count++;
             return count;
         }
 
@@ -268,23 +311,27 @@ namespace BlockfallSkies
         private void SpawnBalloons()
         {
             ClearWaveTargets();
-            Vector3[] pos =
+            for (int i = 0; i < 8; i++)
             {
-                new(-45f, 45f, -50f),
-                new(45f, 50f, -30f),
-                new(-30f, 58f, 20f),
-                new(35f, 52f, 50f),
-                new(-55f, 60f, 80f),
-                new(20f, 48f, 105f)
-            };
-            for (int i = 0; i < pos.Length; i++)
-            {
+                float x = (i % 2 == 0 ? -1f : 1f) * (40f + i * 18f);
                 var go = new GameObject($"Balloon_{i + 1}");
-                go.transform.position = pos[i];
+                go.transform.position = new Vector3(x, 48f + (i % 3) * 14f, -40f + i * 48f);
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
                 vt.isBalloon = true;
-                vt.maxShellHp = 15f;
+                vt.maxShellHp = 18f;
+                _waveTargets.Add(vt);
+                GameLoopManager.Instance.Targets.Add(vt);
+            }
+            for (int s = 0; s < 2; s++)
+            {
+                var buoy = new GameObject($"SensorBuoy_Side_{s + 1}");
+                buoy.transform.position = new Vector3(s == 0 ? -160f : 160f, 155f, 140f);
+                var vt = buoy.AddComponent<VoxelTarget>();
+                vt.isLatticeLinked = false;
+                vt.isBalloon = true;
+                vt.isSideTarget = true;
+                vt.maxShellHp = 22f;
                 _waveTargets.Add(vt);
                 GameLoopManager.Instance.Targets.Add(vt);
             }
@@ -294,14 +341,26 @@ namespace BlockfallSkies
         private void SpawnWave1Drones()
         {
             ClearWaveTargets();
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < 12; i++)
             {
-                float ang = (i / 8f) * Mathf.PI * 2f;
+                float ang = (i / 12f) * Mathf.PI * 2f;
                 var go = new GameObject(i == 0 ? "Gerald" : $"KorrinScout_{i + 1}");
-                go.transform.position = new Vector3(Mathf.Cos(ang) * 120f, 62f + (i % 3) * 12f, 40f + Mathf.Sin(ang) * 100f);
+                go.transform.position = new Vector3(Mathf.Cos(ang) * 240f, 65f + (i % 3) * 16f, 160f + Mathf.Sin(ang) * 180f);
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
-                vt.maxShellHp = 32f;
+                vt.maxShellHp = 34f;
+                _waveTargets.Add(vt);
+                GameLoopManager.Instance.Targets.Add(vt);
+            }
+            for (int j = 0; j < 2; j++)
+            {
+                var jam = new GameObject($"JammerDrone_{j + 1}");
+                jam.transform.position = new Vector3(j == 0 ? -210f : 210f, 135f, 220f);
+                var vt = jam.AddComponent<VoxelTarget>();
+                vt.isLatticeLinked = false;
+                vt.isSideTarget = true;
+                vt.showRadarJam = true;
+                vt.maxShellHp = 45f;
                 _waveTargets.Add(vt);
                 GameLoopManager.Instance.Targets.Add(vt);
             }
@@ -311,15 +370,14 @@ namespace BlockfallSkies
         private void SpawnWave2Ambush()
         {
             ClearWaveTargets();
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 10; i++)
             {
-                float x = (i - 2.5f) * 38f;
-                var go = new GameObject(i < 2 ? $"KorrinGunship_{i + 1}" : $"AmbushDrone_{i - 1}");
-                go.transform.position = new Vector3(x, 60f + (i % 2) * 16f, 140f + (i % 3) * 30f);
+                var go = new GameObject(i < 4 ? $"KorrinGunship_{i + 1}" : $"AmbushDrone_{i - 3}");
+                go.transform.position = new Vector3((i - 4.5f) * 48f, 60f + (i % 2) * 18f, 240f + (i % 3) * 45f);
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
-                vt.maxShellHp = i < 2 ? 50f : 32f;
-                vt.patrolRadius = 55f;
+                vt.maxShellHp = i < 4 ? 55f : 34f;
+                vt.patrolRadius = 70f;
                 _waveTargets.Add(vt);
                 GameLoopManager.Instance.Targets.Add(vt);
             }
@@ -329,18 +387,67 @@ namespace BlockfallSkies
         private void SpawnWave3Bombers()
         {
             ClearWaveTargets();
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 8; i++)
             {
+                bool eastAxis = i >= 4;
+                Vector3 spawnPos = eastAxis
+                    ? new Vector3(440f + (i - 4) * 55f, 65f, -40f + (i - 4) * 55f)
+                    : new Vector3((i - 1.5f) * 85f, 65f, 440f + i * 45f);
                 var go = new GameObject($"KorrinBomber_{i + 1}");
-                go.transform.position = new Vector3((i - 2) * 75f, 55f + (i % 2) * 12f, 260f + i * 40f);
+                go.transform.position = spawnPos;
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
-                vt.maxShellHp = 65f;
-                vt.patrolSpeed = 11f;
+                vt.maxShellHp = 75f;
+                vt.patrolSpeed = 12f;
                 vt.BomberDestination = new Vector3(0f, 10f, -150f);
                 _waveTargets.Add(vt);
                 GameLoopManager.Instance.Targets.Add(vt);
             }
+            for (int e = 0; e < 6; e++)
+            {
+                var go = new GameObject($"BomberEscort_{e + 1}");
+                go.transform.position = new Vector3((e - 2.5f) * 65f, 80f, 360f);
+                var vt = go.AddComponent<VoxelTarget>();
+                vt.isLatticeLinked = false;
+                vt.maxShellHp = 36f;
+                _waveTargets.Add(vt);
+                GameLoopManager.Instance.Targets.Add(vt);
+            }
+            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
+        }
+
+        private void SpawnWave4Rebuilders()
+        {
+            ClearWaveTargets();
+            for (int i = 0; i < 4; i++)
+            {
+                var go = new GameObject($"LatticeRebuilder_{i + 1}");
+                go.transform.position = new Vector3((i - 1.5f) * 110f, 85f, 220f + (i % 2) * 80f);
+                var vt = go.AddComponent<VoxelTarget>();
+                vt.isLatticeLinked = true;
+                vt.maxShellHp = 55f;
+                vt.coreHp = 35f;
+                vt.rebuildDuration = 5.5f;
+                _waveTargets.Add(vt);
+                GameLoopManager.Instance.Targets.Add(vt);
+            }
+            for (int f = 0; f < 4; f++)
+            {
+                var go = new GameObject($"StrikeFighter_{f + 1}");
+                go.transform.position = new Vector3((f - 1.5f) * 75f, 75f, 170f);
+                var vt = go.AddComponent<VoxelTarget>();
+                vt.isLatticeLinked = false;
+                vt.maxShellHp = 45f;
+                _waveTargets.Add(vt);
+                GameLoopManager.Instance.Targets.Add(vt);
+            }
+            var cmd = new GameObject("KorrinCommandCraft");
+            cmd.transform.position = new Vector3(0f, 115f, 320f);
+            var cmdVt = cmd.AddComponent<VoxelTarget>();
+            cmdVt.isLatticeLinked = false;
+            cmdVt.maxShellHp = 130f;
+            _waveTargets.Add(cmdVt);
+            GameLoopManager.Instance.Targets.Add(cmdVt);
             GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
         }
     }

@@ -48,15 +48,15 @@ namespace BlockfallSkies
             var mtnMat = new Material(flat);
             mtnMat.SetColor("_BaseColor", Palette.SkyHorizon);
 
-            for (int i = 0; i < 28; i++)
+            for (int i = 0; i < 36; i++)
             {
-                float ang = (i / 28f) * Mathf.PI * 2f;
-                float r = Random.Range(460f, 560f);
-                int height = Random.Range(3, 8);
+                float ang = (i / 36f) * Mathf.PI * 2f;
+                float r = Random.Range(900f, 1120f);
+                int height = Random.Range(4, 9);
                 Vector3 basePos = new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
                 for (int y = 0; y < height; y++)
                 {
-                    float w = Mathf.Max(20f, 75f - y * 10f);
+                    float w = Mathf.Max(28f, 95f - y * 11f);
                     var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     blk.name = "HorizonPeak";
                     blk.transform.position = basePos + new Vector3(0f, y * 18f, 0f);

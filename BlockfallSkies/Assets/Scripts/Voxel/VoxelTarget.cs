@@ -11,12 +11,14 @@ namespace BlockfallSkies
     {
         public bool isLatticeLinked = true;
         public bool isBalloon = false;
+        public bool isSideTarget = false;
+        public bool showRadarJam = false;
         public float maxShellHp = 40f;
         public float coreHp = 25f;
         public float rebuildDuration = 5f;
         public float patrolSpeed = 14f;
         public float patrolRadius = 80f;
-        public Vector3? BomberDestination;
+        [System.NonSerialized] public Vector3? BomberDestination;
 
         private enum State { Intact, ShatteredRebuilding, Destroyed }
         private State _state = State.Intact;
@@ -211,7 +213,8 @@ namespace BlockfallSkies
         private void KillPermanently()
         {
             _state = State.Destroyed;
-            OnTargetDestroyed?.Invoke(this, isLatticeLinked ? 12 : 5);
+            int reward = isLatticeLinked ? 12 : (isSideTarget ? 10 : 5);
+            OnTargetDestroyed?.Invoke(this, reward);
             gameObject.SetActive(false);
         }
     }

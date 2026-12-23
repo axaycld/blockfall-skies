@@ -107,9 +107,10 @@ namespace BlockfallSkies
                 SpeakerId.Varga => Palette.EngineGlow,
                 SpeakerId.Anvil => Palette.PatchMismatched,
                 SpeakerId.Pip   => Palette.TargetAccent,
-                SpeakerId.Drenn => Palette.HudText,
+                SpeakerId.Drenn => Palette.LatticeCore,
                 SpeakerId.Vale  => Palette.PatchKorrin,
                 SpeakerId.Tower => Palette.CloudTint,
+                SpeakerId.Child => Palette.TargetAccent,
                 _               => Palette.HudText
             };
         }

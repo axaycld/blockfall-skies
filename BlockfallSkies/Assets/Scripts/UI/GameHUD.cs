@@ -21,8 +21,16 @@ namespace BlockfallSkies
         private Image _targetBoxImg;
         private GameObject _letterboxTop;
         private GameObject _letterboxBot;
+        private GameObject _briefingPanel;
+        private TextMeshProUGUI _briefingTitle;
+        private TextMeshProUGUI _briefingBody;
+        private TextMeshProUGUI _briefingSalvage;
+        private TextMeshProUGUI _checkpointToast;
+        private TextMeshProUGUI _radarWarnText;
         private GameObject _endPanel;
         private TextMeshProUGUI _endTitle;
+        private GameObject _retryCpBtn;
+        private GameObject _nextMissionBtn;
         private GameObject _touchGroup;
         private RectTransform _minimapPanel;
         private readonly List<Image> _minimapBlips = new();
@@ -109,26 +117,43 @@ namespace BlockfallSkies
             // Minimap Radar (bottom-left)
             BuildMinimap(canvasGo.transform);
 
+            // Checkpoint Toast & Radar Detection Warning
+            _checkpointToast = CreateLabel(canvasGo.transform, "CheckpointToast", new Vector2(0, -110), new Vector2(0.5f, 1), new Vector2(0.5f, 1), 26);
+            _checkpointToast.alignment = TextAlignmentOptions.Center;
+            _checkpointToast.color = Palette.EngineGlow;
+            _checkpointToast.gameObject.SetActive(false);
+
+            _radarWarnText = CreateLabel(canvasGo.transform, "RadarWarn", new Vector2(0, -155), new Vector2(0.5f, 1), new Vector2(0.5f, 1), 24);
+            _radarWarnText.alignment = TextAlignmentOptions.Center;
+            _radarWarnText.color = Palette.LatticeCore;
+            _radarWarnText.gameObject.SetActive(false);
+
+            // Pre-Sortie Briefing Panel
+            BuildBriefingPanel(canvasGo.transform);
+
             // End-of-loop panel
             _endPanel = new GameObject("EndPanel");
             _endPanel.transform.SetParent(canvasGo.transform, false);
             var bg = _endPanel.AddComponent<Image>();
-            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.9f);
+            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.92f);
             var endRt = bg.rectTransform;
             endRt.anchorMin = endRt.anchorMax = new Vector2(0.5f, 0.5f);
-            endRt.sizeDelta = new Vector2(540, 290);
+            endRt.sizeDelta = new Vector2(680, 360);
 
-            _endTitle = CreateLabel(_endPanel.transform, "EndTitle", new Vector2(0, 65), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 40);
+            _endTitle = CreateLabel(_endPanel.transform, "EndTitle", new Vector2(0, 75), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 30);
             _endTitle.alignment = TextAlignmentOptions.Center;
+            _endTitle.rectTransform.sizeDelta = new Vector2(620, 160);
 
-            CreateButton(_endPanel.transform, "RestartBtn", "REPLAY STORY", new Vector2(-150, -70), () =>
-                GameLoopManager.Instance.ResetCampaignFromBeginning());
-            CreateButton(_endPanel.transform, "NextMissionBtn", "NEXT CHAPTER", new Vector2(150, -70), () =>
+            _retryCpBtn = CreateButton(_endPanel.transform, "RetryCpBtn", "RETRY CHECKPOINT", new Vector2(-150, -90), () =>
+                GameLoopManager.Instance.RetryFromCheckpoint());
+            CreateButton(_endPanel.transform, "RestartBtn", "RESTART MISSION", new Vector2(150, -90), () =>
+                GameLoopManager.Instance.RestartMission());
+            _nextMissionBtn = CreateButton(_endPanel.transform, "NextMissionBtn", "NEXT CHAPTER", new Vector2(-150, -90), () =>
             {
                 var gm = GameLoopManager.Instance;
-                if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.StartMission2();
-                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 2) gm.StartMission3();
-                else gm.StartSkirmish();
+                if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.ShowBriefing(2);
+                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 2) gm.ShowBriefing(3);
+                else gm.ShowBriefing(0);
             });
             _endPanel.SetActive(false);
 
@@ -136,10 +161,10 @@ namespace BlockfallSkies
             CreateButton(canvasGo.transform, "QuickSwitch", "M1 / M2 / M3 / SKIRMISH", new Vector2(820, 410), () =>
             {
                 var gm = GameLoopManager.Instance;
-                if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.StartMission2();
-                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 2) gm.StartMission3();
-                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 3) gm.StartSkirmish();
-                else gm.StartMission1();
+                if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.ShowBriefing(2);
+                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 2) gm.ShowBriefing(3);
+                else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 3) gm.ShowBriefing(0);
+                else gm.ShowBriefing(1);
             });
             CreateButton(canvasGo.transform, "ResetStoryBtn", "RESET STORY", new Vector2(820, 340), () =>
                 GameLoopManager.Instance.ResetCampaignFromBeginning());
@@ -222,13 +247,43 @@ namespace BlockfallSkies
                 _toyPlaneIcon.GetComponent<Image>().color = Palette.PatchMismatched;
             }
 
+            if (gm.State == LoopState.Briefing)
+            {
+                if (!_briefingPanel.activeSelf) _briefingPanel.SetActive(true);
+                _briefingTitle.text = gm.BriefingTitle;
+                _briefingBody.text = gm.BriefingBody;
+                _briefingSalvage.text = $"SALVAGE: {gm.SalvageBlocks}   HULL: {(vp.IntegrityRatio * 100f):0}%";
+                _endPanel.SetActive(false);
+                _letterboxTop.SetActive(false);
+                _letterboxBot.SetActive(false);
+                return;
+            }
+            if (_briefingPanel.activeSelf) _briefingPanel.SetActive(false);
+
+            _checkpointToast.gameObject.SetActive(gm.CheckpointToastTimer > 0f);
+            if (gm.CheckpointToastTimer > 0f) _checkpointToast.text = "[ CHECKPOINT REACHED ]";
+
+            _radarWarnText.gameObject.SetActive(gm.RadarDetectionPct > 1f);
+            if (gm.RadarDetectionPct > 1f) _radarWarnText.text = $"RADAR EXPOSURE: {gm.RadarDetectionPct:0}% (DROP BELOW 45m!)";
+
             if (gm.State != LoopState.Playing && !_endPanel.activeSelf)
             {
                 _endPanel.SetActive(true);
-                _endTitle.text = string.IsNullOrEmpty(gm.EndSummaryText)
-                    ? (gm.State == LoopState.Won ? "SORTIE CLEAR" : "AIRCRAFT LOST")
-                    : gm.EndSummaryText;
-                _endTitle.color = gm.State == LoopState.Won ? Palette.EngineGlow : Palette.HudDanger;
+                bool won = gm.State == LoopState.Won;
+                _retryCpBtn.SetActive(!won && gm.Sequencer != null && gm.Sequencer.Checkpoint.Valid);
+                _nextMissionBtn.SetActive(won);
+                if (won)
+                {
+                    int mins = Mathf.FloorToInt(gm.MissionTimer / 60f);
+                    int secs = Mathf.FloorToInt(gm.MissionTimer % 60f);
+                    _endTitle.text = $"{gm.EndSummaryText}\nTIME: {mins:00}:{secs:00}  |  RANK: {gm.ComputeMissionRank()}  |  SALVAGE: {gm.SalvageBlocks}";
+                    _endTitle.color = Palette.EngineGlow;
+                }
+                else
+                {
+                    _endTitle.text = string.IsNullOrEmpty(gm.EndSummaryText) ? "AIRCRAFT LOST" : gm.EndSummaryText;
+                    _endTitle.color = Palette.HudDanger;
+                }
             }
             else if (gm.State == LoopState.Playing && _endPanel.activeSelf)
             {
@@ -256,8 +311,8 @@ namespace BlockfallSkies
             pRt.anchorMin = pRt.anchorMax = new Vector2(0.5f, 0.5f);
             pRt.sizeDelta = new Vector2(8f, 10f);
 
-            // Pool 12 radar blips
-            for (int i = 0; i < 12; i++)
+            // Pool 24 radar blips
+            for (int i = 0; i < 24; i++)
             {
                 var b = new GameObject($"Blip_{i}");
                 b.transform.SetParent(_minimapPanel, false);
@@ -274,14 +329,18 @@ namespace BlockfallSkies
             if (_minimapPanel == null || gm.Player == null) return;
             int idx = 0;
             Transform pTf = gm.Player.transform;
-            float range = 360f;
+            float range = 700f;
             float halfSize = 80f;
+
+            bool jammed = false;
+            foreach (var t in gm.Targets)
+                if (t != null && t.IsAlive && t.showRadarJam) { jammed = true; break; }
 
             void PlotBlip(Vector3 worldPos, Color col, float size = 7f)
             {
                 if (idx >= _minimapBlips.Count) return;
                 Vector3 delta = worldPos - pTf.position;
-                // Rotate into player yaw space so forward is always UP on radar
+                if (jammed) delta += new Vector3(Random.Range(-120f, 120f), 0f, Random.Range(-120f, 120f));
                 float yawRad = pTf.eulerAngles.y * Mathf.Deg2Rad;
                 float rx = delta.x * Mathf.Cos(yawRad) - delta.z * Mathf.Sin(yawRad);
                 float rz = delta.x * Mathf.Sin(yawRad) + delta.z * Mathf.Cos(yawRad);
@@ -361,7 +420,34 @@ namespace BlockfallSkies
             return tmp;
         }
 
-        private void CreateButton(Transform parent, string name, string label, Vector2 pos, UnityEngine.Events.UnityAction onClick)
+        private void BuildBriefingPanel(Transform parent)
+        {
+            _briefingPanel = new GameObject("BriefingPanel");
+            _briefingPanel.transform.SetParent(parent, false);
+            var bg = _briefingPanel.AddComponent<Image>();
+            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.94f);
+            var rt = bg.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(920, 520);
+
+            _briefingTitle = CreateLabel(_briefingPanel.transform, "BriefTitle", new Vector2(0, 200), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 34);
+            _briefingTitle.alignment = TextAlignmentOptions.Center;
+            _briefingTitle.color = Palette.EngineGlow;
+
+            _briefingBody = CreateLabel(_briefingPanel.transform, "BriefBody", new Vector2(0, 30), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 20);
+            _briefingBody.alignment = TextAlignmentOptions.TopLeft;
+            _briefingBody.rectTransform.sizeDelta = new Vector2(820, 280);
+
+            _briefingSalvage = CreateLabel(_briefingPanel.transform, "BriefSalvage", new Vector2(-200, -170), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 22);
+            _briefingSalvage.color = Palette.TargetAccent;
+
+            CreateButton(_briefingPanel.transform, "BriefRepairBtn", "REPAIR (-5 SALVAGE)", new Vector2(20, -185), () =>
+                GameLoopManager.Instance.RepairPlayerWithSalvage());
+            CreateButton(_briefingPanel.transform, "BriefLaunchBtn", "LAUNCH SORTIE", new Vector2(280, -185), () =>
+                GameLoopManager.Instance.LaunchFromBriefing());
+        }
+
+        private GameObject CreateButton(Transform parent, string name, string label, Vector2 pos, UnityEngine.Events.UnityAction onClick)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -378,6 +464,7 @@ namespace BlockfallSkies
             txt.alignment = TextAlignmentOptions.Center;
             txt.rectTransform.offsetMin = txt.rectTransform.offsetMax = Vector2.zero;
             txt.text = label;
+            return go;
         }
     }
 }

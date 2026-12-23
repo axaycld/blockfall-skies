@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BlockfallSkies
 {
-    public enum LoopState { Playing, Won, Lost }
+    public enum LoopState { Briefing, Playing, Won, Lost }
 
     /// <summary>
     /// Stage 1 playable loop with stylized voxel ocean, floating Lattice sky platforms + energy beams,
@@ -21,10 +21,14 @@ namespace BlockfallSkies
         public int TargetsRemaining { get; private set; }
         public string RadioLine { get; private set; } = "Varga: Clear the five contacts. Watch the rebuilders.";
         public string EndSummaryText { get; private set; } = "";
+        public string BriefingTitle { get; private set; } = "";
+        public string BriefingBody { get; private set; } = "";
+        public float CheckpointToastTimer { get; private set; }
+        public float RadarDetectionPct { get; set; }
         public bool IsCampaignMode { get; private set; } = true;
         public int CurrentMissionNumber { get; private set; } = 1;
         public MissionSequencer Sequencer { get; private set; }
-        public float MissionTimer { get; private set; }
+        public float MissionTimer { get; set; }
 
         private Mission1NightFreight _mission1;
         private Mission2HighwayRunway _mission2;
@@ -109,7 +113,86 @@ namespace BlockfallSkies
         {
             SetupEnvironment();
             SpawnPlayer();
-            StartMission1();
+            ShowBriefing(1);
+        }
+
+        public void ShowBriefing(int missionNum)
+        {
+            IsCampaignMode = missionNum > 0;
+            CurrentMissionNumber = missionNum;
+            _mission1.Cleanup();
+            _mission2.Cleanup();
+            _mission3.Cleanup();
+            Sequencer.StopMission();
+            DialogueSystem.Instance.ClearAll();
+            RadarDetectionPct = 0f;
+            State = LoopState.Briefing;
+            Player.SetMissionPermissions(false, false);
+
+            switch (missionNum)
+            {
+                case 1:
+                    BriefingTitle = "CHAPTER 1: NIGHT FREIGHT";
+                    BriefingBody =
+                        "THE WORLD: Valmora floats its power grid on the Lattice. Twelve years ago Dr. Vale built it to stop another Great Freeze. After Valmora tripled export prices, the neighbouring Korrin Directorate amassed ships on the northern border.\n\n" +
+                        "YOUR JOB: You are Kite, a civilian cargo pilot hauling thermal batteries to District Four. Follow the six-ring approach corridor and stay clear of border noise.\n\n" +
+                        "AIRCRAFT: C-130 Freighter (Unarmed, Flares Only).";
+                    break;
+                case 2:
+                    BriefingTitle = "CHAPTER 2: HIGHWAY RUNWAY";
+                    BriefingBody =
+                        "SITUATION: Korrin seized the Lattice overnight. All 41 alert fighters of Valkyrie Wing vanished south before the strike. Only Patchwork Squadron remains, flying rebuilt wrecks off Highway Nine.\n\n" +
+                        "YOUR JOB: Mechanics bolted salvaged fighter wings onto your cargo nose, leaving the humming 04-17 drone core sealed inside. Hold Highway Nine and protect Anvil's fuel truck across four waves.\n\n" +
+                        "FAILURE CONDITION: Highway Runway destroyed (5 Hits).";
+                    break;
+                case 3:
+                    BriefingTitle = "CHAPTER 3: CANDLE RUN";
+                    BriefingBody =
+                        "SITUATION: St. Orsa's Hospital on the northern ridge has twenty minutes of reserve battery left. Four fuel trucks are rolling up the blacked-out coastal road.\n\n" +
+                        "YOUR JOB: Light the dark mountain hairpins with flares, clear Korrin ambushers and bridge drones, and break the Heavy Gunship blockade.\n\n" +
+                        "FAILURE CONDITION: Fewer than 2 of 4 fuel trucks reach St. Orsa's.";
+                    break;
+                default:
+                    BriefingTitle = "FREE SKIRMISH";
+                    BriefingBody = "Clear 3 conventional drones and 2 Lattice Rebuilder frigates. Destroy exposed cores before reconstruction completes.";
+                    break;
+            }
+        }
+
+        public void LaunchFromBriefing()
+        {
+            if (CurrentMissionNumber == 1) StartMission1();
+            else if (CurrentMissionNumber == 2) StartMission2();
+            else if (CurrentMissionNumber == 3) StartMission3();
+            else StartSkirmish();
+        }
+
+        public void TriggerCheckpointToast() => CheckpointToastTimer = 2.6f;
+
+        public void RetryFromCheckpoint()
+        {
+            if (!Sequencer.Checkpoint.Valid)
+            {
+                RestartMission();
+                return;
+            }
+            State = LoopState.Playing;
+            Sequencer.Retries++;
+            RadarDetectionPct = 0f;
+            if (PlayerPlane.IntegrityRatio < 0.6f) PlayerPlane.RepairMissingWithSalvage(Palette.PatchMismatched, 14);
+            if (CurrentMissionNumber == 1) _mission1.RestoreCheckpoint(Sequencer.Checkpoint);
+            else if (CurrentMissionNumber == 2) _mission2.RestoreCheckpoint(Sequencer.Checkpoint);
+            else if (CurrentMissionNumber == 3) _mission3.RestoreCheckpoint(Sequencer.Checkpoint);
+        }
+
+        public string ComputeMissionRank()
+        {
+            int r = Sequencer != null ? Sequencer.Retries : 0;
+            float hull = PlayerPlane != null ? PlayerPlane.IntegrityRatio : 1f;
+            if (r == 0 && hull >= 0.75f) return "S";
+            if (r <= 1 && hull >= 0.50f) return "A";
+            if (r <= 2) return "B";
+            return "C";
         }
 
         public void StartMission1()
@@ -416,10 +499,12 @@ namespace BlockfallSkies
         private void Update()
         {
             UpdateCamera();
+            if (CheckpointToastTimer > 0f) CheckpointToastTimer -= Time.deltaTime;
             if (State != LoopState.Playing) return;
 
             MissionTimer += Time.deltaTime;
-            if (!IsCampaignMode) UpdateIncomingMissilePressure();
+            bool combatActive = !IsCampaignMode || (Sequencer != null && Sequencer.CurrentMode == MissionMode.Combat);
+            if (combatActive) UpdateIncomingMissilePressure();
 
             if (PlayerPlane.IsDestroyed)
             {

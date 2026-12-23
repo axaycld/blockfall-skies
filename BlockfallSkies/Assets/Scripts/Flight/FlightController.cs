@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -48,6 +49,7 @@ namespace BlockfallSkies
         public float FlareCooldownRemaining => Mathf.Max(0f, _flareTimer);
         public float MissileCooldownRemaining => Mathf.Max(0f, _missileTimer);
         public bool FollowTargetHeld { get; private set; }
+        public event Action OnFlareDeployed;
         public bool ControlAllowed { get; private set; } = true;
         public bool WeaponsAllowed { get; private set; } = true;
         public InputDeviceType ActiveInput { get; private set; } =
@@ -380,6 +382,7 @@ namespace BlockfallSkies
             if (_flareTimer > 0f) return;
             _flareTimer = flareCooldown;
             IsLockedOnByEnemy = false;
+            OnFlareDeployed?.Invoke();
 
             for (int i = -1; i <= 1; i += 2)
             {
