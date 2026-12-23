@@ -97,6 +97,7 @@ namespace BlockfallSkies
             _mission1 = GetComponent<Mission1NightFreight>() ?? gameObject.AddComponent<Mission1NightFreight>();
             _mission2 = GetComponent<Mission2HighwayRunway>() ?? gameObject.AddComponent<Mission2HighwayRunway>();
             _mission3 = GetComponent<Mission3CandleRun>() ?? gameObject.AddComponent<Mission3CandleRun>();
+            if (GetComponent<WarAtmosphere>() == null) gameObject.AddComponent<WarAtmosphere>();
         }
 
         private void OnDestroy()
