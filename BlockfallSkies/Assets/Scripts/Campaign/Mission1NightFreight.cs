@@ -658,7 +658,8 @@ namespace BlockfallSkies
             blk.GetComponent<MeshRenderer>().sharedMaterial = mat;
             var rb = blk.AddComponent<Rigidbody>();
             rb.mass = 10f;
-            Destroy(blk, 6f);
+            blk.AddComponent<CruiserBomb>();
+            Destroy(blk, 7f);
         }
 
         private void SpawnDroneSwarm(Vector3 center, int count)
@@ -838,6 +839,82 @@ namespace BlockfallSkies
                     gm.PlayerPlane.DamageAtWorldPoint(transform.position, 2);
                     Destroy(gameObject);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Siege Cruiser incendiary bomb: splashes water on ocean impact, shatters city buildings/towers,
+    /// and damages Kite on direct/near hit.
+    /// </summary>
+    public class CruiserBomb : MonoBehaviour
+    {
+        private bool _detonated;
+
+        private void Update()
+        {
+            if (_detonated) return;
+
+            var gm = GameLoopManager.Instance;
+            if (gm != null && gm.PlayerPlane != null && !gm.PlayerPlane.IsDestroyed)
+            {
+                if (Vector3.Distance(transform.position, gm.Player.transform.position) < 5.5f)
+                {
+                    _detonated = true;
+                    gm.PlayerPlane.DamageAtWorldPoint(transform.position, 3);
+                    SpawnImpactBurst(transform.position, Palette.LatticeCore, 8, 18f);
+                    Destroy(gameObject);
+                    return;
+                }
+            }
+
+            // Ocean splash
+            if (transform.position.y <= 2.5f)
+            {
+                _detonated = true;
+                SpawnImpactBurst(new Vector3(transform.position.x, 2.5f, transform.position.z), Palette.EngineGlow, 10, 22f, true);
+                Destroy(gameObject);
+                return;
+            }
+
+            // Building / surrounding structure destruction
+            Collider[] hits = Physics.OverlapSphere(transform.position, 5.2f);
+            foreach (var h in hits)
+            {
+                if (h.gameObject == gameObject) continue;
+                if (h.GetComponent<VoxelTarget>() != null) continue;
+                _detonated = true;
+                if (h.gameObject.name == "ValmoraTower")
+                {
+                    SpawnImpactBurst(h.transform.position, Palette.HullSecondary, 8, 24f);
+                    h.gameObject.SetActive(false);
+                }
+                SpawnImpactBurst(transform.position, Palette.PatchMismatched, 8, 20f);
+                Destroy(gameObject);
+                return;
+            }
+        }
+
+        private void SpawnImpactBurst(Vector3 pos, Color col, int count, float force, bool upwardSplash = false)
+        {
+            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var mat = new Material(flat);
+            mat.SetColor("_BaseColor", col);
+            if (!upwardSplash) mat.SetColor("_EmissionColor", col * 1.8f);
+
+            for (int i = 0; i < count; i++)
+            {
+                var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                p.transform.position = pos + Random.insideUnitSphere * 1.5f;
+                p.transform.localScale = Vector3.one * Random.Range(1.4f, 2.6f);
+                Destroy(p.GetComponent<Collider>());
+                p.GetComponent<MeshRenderer>().sharedMaterial = mat;
+                var rb = p.AddComponent<Rigidbody>();
+                Vector3 vel = upwardSplash
+                    ? new Vector3(Random.Range(-10f, 10f), Random.Range(14f, force), Random.Range(-10f, 10f))
+                    : Random.onUnitSphere * force;
+                rb.AddForce(vel, ForceMode.VelocityChange);
+                Destroy(p, 1.8f);
             }
         }
     }
