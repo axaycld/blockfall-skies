@@ -1,0 +1,380 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace BlockfallSkies
+{
+    /// <summary>
+    /// Ace-Combat-style uGUI + TextMeshPro HUD with target lock diamond, center gun reticle,
+    /// rattling dashboard toy plane, radio bar, and touch controls.
+    /// </summary>
+    public class GameHUD : MonoBehaviour
+    {
+        private TextMeshProUGUI _statsText;
+        private TextMeshProUGUI _radioText;
+        private TextMeshProUGUI _targetText;
+        private TextMeshProUGUI _objectiveText;
+        private RectTransform _toyPlaneIcon;
+        private RectTransform _targetBox;
+        private Image _targetBoxImg;
+        private GameObject _letterboxTop;
+        private GameObject _letterboxBot;
+        private GameObject _endPanel;
+        private TextMeshProUGUI _endTitle;
+        private GameObject _touchGroup;
+        private RectTransform _minimapPanel;
+        private readonly List<Image> _minimapBlips = new();
+
+        private Vector2 _toyBasePos;
+        private Camera _cam;
+
+        private void Start()
+        {
+            _cam = Camera.main;
+            BuildCanvas();
+        }
+
+        private void BuildCanvas()
+        {
+            if (FindFirstObjectByType<EventSystem>() == null)
+            {
+                var es = new GameObject("EventSystem");
+                es.AddComponent<EventSystem>();
+                es.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+            }
+
+            var canvasGo = new GameObject("HUD_Canvas");
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            canvasGo.AddComponent<GraphicRaycaster>();
+
+            // Center gun reticle
+            var retGo = new GameObject("Reticle");
+            retGo.transform.SetParent(canvasGo.transform, false);
+            var retImg = retGo.AddComponent<Image>();
+            retImg.color = new Color(Palette.EngineGlow.r, Palette.EngineGlow.g, Palette.EngineGlow.b, 0.7f);
+            var retRt = retImg.rectTransform;
+            retRt.anchorMin = retRt.anchorMax = new Vector2(0.5f, 0.5f);
+            retRt.sizeDelta = new Vector2(10f, 10f);
+            retRt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            // Screen-space Target Lock Diamond
+            var tbGo = new GameObject("TargetBox");
+            tbGo.transform.SetParent(canvasGo.transform, false);
+            _targetBoxImg = tbGo.AddComponent<Image>();
+            _targetBoxImg.color = new Color(Palette.TargetAccent.r, Palette.TargetAccent.g, Palette.TargetAccent.b, 0.65f);
+            _targetBox = _targetBoxImg.rectTransform;
+            _targetBox.sizeDelta = new Vector2(26f, 26f);
+            _targetBox.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            // Top-left backing + flight stats
+            CreateBackdrop(canvasGo.transform, new Vector2(20, -20), new Vector2(0, 1), new Vector2(460, 120));
+            _statsText = CreateLabel(canvasGo.transform, "Stats", new Vector2(34, -30), new Vector2(0, 1), new Vector2(0, 1), 24);
+
+            // Top-right backing + target info
+            CreateBackdrop(canvasGo.transform, new Vector2(-20, -20), new Vector2(1, 1), new Vector2(440, 96));
+            _targetText = CreateLabel(canvasGo.transform, "Target", new Vector2(-34, -30), new Vector2(1, 1), new Vector2(1, 1), 24);
+            _targetText.alignment = TextAlignmentOptions.TopRight;
+
+            // Top-center Mission Objective banner
+            _objectiveText = CreateLabel(canvasGo.transform, "Objective", new Vector2(0, -24), new Vector2(0.5f, 1), new Vector2(0.5f, 1), 24);
+            _objectiveText.alignment = TextAlignmentOptions.Center;
+            _objectiveText.color = Palette.EngineGlow;
+
+            // Cinematic Cutscene Letterbox Bars
+            _letterboxTop = CreateLetterbox(canvasGo.transform, true);
+            _letterboxBot = CreateLetterbox(canvasGo.transform, false);
+
+            // Bottom-center radio bar
+            CreateBackdrop(canvasGo.transform, new Vector2(0, 26), new Vector2(0.5f, 0), new Vector2(960, 62));
+            _radioText = CreateLabel(canvasGo.transform, "Radio", new Vector2(0, 38), new Vector2(0.5f, 0), new Vector2(0.5f, 0), 24);
+            _radioText.alignment = TextAlignmentOptions.Center;
+            _radioText.rectTransform.sizeDelta = new Vector2(920, 50);
+
+            // Dashboard Toy Plane indicator (rattles on missile lock)
+            var toyGo = new GameObject("ToyPlaneIndicator");
+            toyGo.transform.SetParent(canvasGo.transform, false);
+            var toyImg = toyGo.AddComponent<Image>();
+            toyImg.color = Palette.PatchMismatched;
+            _toyPlaneIcon = toyImg.rectTransform;
+            _toyPlaneIcon.anchorMin = _toyPlaneIcon.anchorMax = new Vector2(0.5f, 0.14f);
+            _toyPlaneIcon.sizeDelta = new Vector2(54, 20);
+            _toyBasePos = _toyPlaneIcon.anchoredPosition;
+
+            // Minimap Radar (bottom-left)
+            BuildMinimap(canvasGo.transform);
+
+            // End-of-loop panel
+            _endPanel = new GameObject("EndPanel");
+            _endPanel.transform.SetParent(canvasGo.transform, false);
+            var bg = _endPanel.AddComponent<Image>();
+            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.9f);
+            var endRt = bg.rectTransform;
+            endRt.anchorMin = endRt.anchorMax = new Vector2(0.5f, 0.5f);
+            endRt.sizeDelta = new Vector2(540, 290);
+
+            _endTitle = CreateLabel(_endPanel.transform, "EndTitle", new Vector2(0, 65), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 40);
+            _endTitle.alignment = TextAlignmentOptions.Center;
+
+            CreateButton(_endPanel.transform, "RestartBtn", "REPLAY STORY", new Vector2(-130, -60), () =>
+                GameLoopManager.Instance.ResetCampaignFromBeginning());
+            CreateButton(_endPanel.transform, "ModeBtn", "SWITCH MODE", new Vector2(130, -60), () =>
+            {
+                var gm = GameLoopManager.Instance;
+                if (gm.IsCampaignMode) gm.StartSkirmish();
+                else gm.StartMission1();
+            });
+            _endPanel.SetActive(false);
+
+            // Quick mode switch & full story reset buttons at top-right under target info
+            CreateButton(canvasGo.transform, "QuickSwitch", "PLAY SKIRMISH / M1", new Vector2(820, 410), () =>
+            {
+                var gm = GameLoopManager.Instance;
+                if (gm.IsCampaignMode) gm.StartSkirmish();
+                else gm.StartMission1();
+            });
+            CreateButton(canvasGo.transform, "ResetStoryBtn", "RESET STORY", new Vector2(820, 340), () =>
+                GameLoopManager.Instance.ResetCampaignFromBeginning());
+
+            // Touch buttons
+            _touchGroup = new GameObject("TouchControls");
+            _touchGroup.transform.SetParent(canvasGo.transform, false);
+            var tgRt = _touchGroup.AddComponent<RectTransform>();
+            tgRt.anchorMin = Vector2.zero;
+            tgRt.anchorMax = Vector2.one;
+            tgRt.offsetMin = tgRt.offsetMax = Vector2.zero;
+
+            CreateButton(_touchGroup.transform, "BtnFire", "GUNS", new Vector2(760, -340), () =>
+                GameLoopManager.Instance.Player.SetTouchFire(true));
+            CreateButton(_touchGroup.transform, "BtnMissile", "MISSILE", new Vector2(760, -230), () =>
+                GameLoopManager.Instance.Player.TriggerMissile());
+            CreateButton(_touchGroup.transform, "BtnFlare", "FLARE", new Vector2(580, -340), () =>
+                GameLoopManager.Instance.Player.TriggerFlare());
+            _touchGroup.SetActive(Application.isMobilePlatform || Input.touchSupported);
+        }
+
+        private void Update()
+        {
+            var gm = GameLoopManager.Instance;
+            if (gm == null || gm.Player == null) return;
+            if (_cam == null) _cam = Camera.main;
+
+            var p = gm.Player;
+            var vp = gm.PlayerPlane;
+
+            _statsText.text =
+                $"SPD {p.Speed:0}  ALT {p.Altitude:0}m\n" +
+                $"HULL {(vp.IntegrityRatio * 100f):0}%  L-WING {(vp.LeftWingRatio * 100f):0}%  R-WING {(vp.RightWingRatio * 100f):0}%\n" +
+                $"SALVAGE: {gm.SalvageBlocks}   CONTACTS: {gm.TargetsRemaining}";
+
+            if (p.CurrentTarget != null && p.CurrentTarget.IsAlive)
+            {
+                float dist = Vector3.Distance(p.transform.position, p.CurrentTarget.transform.position);
+                string tag = p.CurrentTarget.IsCoreExposed ? "[CORE EXPOSED!]" :
+                             (p.CurrentTarget.isLatticeLinked ? "[REBUILDER]" : "[DRONE]");
+                _targetText.text = $"TGT: {p.CurrentTarget.name} {tag}\nDIST: {dist:0}m";
+                _targetText.color = p.CurrentTarget.IsCoreExposed ? Palette.LatticeCore : Palette.TargetAccent;
+
+                if (_cam != null)
+                {
+                    Vector3 screen = _cam.WorldToScreenPoint(p.CurrentTarget.transform.position);
+                    bool inFront = screen.z > 0f;
+                    _targetBox.gameObject.SetActive(inFront);
+                    if (inFront)
+                    {
+                        _targetBox.position = screen;
+                        _targetBoxImg.color = p.CurrentTarget.IsCoreExposed ? Palette.LatticeCore : Palette.TargetAccent;
+                    }
+                }
+            }
+            else
+            {
+                _targetText.text = "NO TARGET";
+                _targetText.color = Palette.HudText;
+                _targetBox.gameObject.SetActive(false);
+            }
+
+            var ds = DialogueSystem.Instance;
+            _radioText.text = (ds != null && ds.HasActiveLine) ? ds.GetFormattedLine() : gm.RadioLine;
+
+            bool isCutscene = gm.IsCampaignMode && gm.Sequencer != null && gm.Sequencer.CurrentMode == MissionMode.Cutscene;
+            _letterboxTop.SetActive(isCutscene);
+            _letterboxBot.SetActive(isCutscene);
+            _objectiveText.text = (gm.IsCampaignMode && gm.Sequencer != null) ? gm.Sequencer.ObjectiveText : "SKIRMISH: CLEAR ALL CONTACTS";
+            UpdateMinimap(gm);
+
+            if (p.IsLockedOnByEnemy)
+            {
+                _toyPlaneIcon.anchoredPosition = _toyBasePos + Random.insideUnitCircle * 9f;
+                _toyPlaneIcon.GetComponent<Image>().color = Palette.HudDanger;
+            }
+            else
+            {
+                _toyPlaneIcon.anchoredPosition = _toyBasePos;
+                _toyPlaneIcon.GetComponent<Image>().color = Palette.PatchMismatched;
+            }
+
+            if (gm.State != LoopState.Playing && !_endPanel.activeSelf)
+            {
+                _endPanel.SetActive(true);
+                _endTitle.text = string.IsNullOrEmpty(gm.EndSummaryText)
+                    ? (gm.State == LoopState.Won ? "SORTIE CLEAR" : "AIRCRAFT LOST")
+                    : gm.EndSummaryText;
+                _endTitle.color = gm.State == LoopState.Won ? Palette.EngineGlow : Palette.HudDanger;
+            }
+            else if (gm.State == LoopState.Playing && _endPanel.activeSelf)
+            {
+                _endPanel.SetActive(false);
+            }
+        }
+
+        private void BuildMinimap(Transform parent)
+        {
+            var go = new GameObject("MinimapRadar");
+            go.transform.SetParent(parent, false);
+            var bg = go.AddComponent<Image>();
+            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.72f);
+            _minimapPanel = bg.rectTransform;
+            _minimapPanel.anchorMin = _minimapPanel.anchorMax = _minimapPanel.pivot = new Vector2(0f, 0f);
+            _minimapPanel.anchoredPosition = new Vector2(24f, 24f);
+            _minimapPanel.sizeDelta = new Vector2(180f, 180f);
+
+            // Player center marker
+            var playerDot = new GameObject("PlayerBlip");
+            playerDot.transform.SetParent(_minimapPanel, false);
+            var pImg = playerDot.AddComponent<Image>();
+            pImg.color = Palette.HudText;
+            var pRt = pImg.rectTransform;
+            pRt.anchorMin = pRt.anchorMax = new Vector2(0.5f, 0.5f);
+            pRt.sizeDelta = new Vector2(8f, 10f);
+
+            // Pool 12 radar blips
+            for (int i = 0; i < 12; i++)
+            {
+                var b = new GameObject($"Blip_{i}");
+                b.transform.SetParent(_minimapPanel, false);
+                var img = b.AddComponent<Image>();
+                img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                img.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                b.SetActive(false);
+                _minimapBlips.Add(img);
+            }
+        }
+
+        private void UpdateMinimap(GameLoopManager gm)
+        {
+            if (_minimapPanel == null || gm.Player == null) return;
+            int idx = 0;
+            Transform pTf = gm.Player.transform;
+            float range = 360f;
+            float halfSize = 80f;
+
+            void PlotBlip(Vector3 worldPos, Color col, float size = 7f)
+            {
+                if (idx >= _minimapBlips.Count) return;
+                Vector3 delta = worldPos - pTf.position;
+                // Rotate into player yaw space so forward is always UP on radar
+                float yawRad = pTf.eulerAngles.y * Mathf.Deg2Rad;
+                float rx = delta.x * Mathf.Cos(yawRad) - delta.z * Mathf.Sin(yawRad);
+                float rz = delta.x * Mathf.Sin(yawRad) + delta.z * Mathf.Cos(yawRad);
+                Vector2 uiPos = Vector2.ClampMagnitude(new Vector2(rx, rz) / range, 1f) * halfSize;
+
+                var blip = _minimapBlips[idx++];
+                blip.gameObject.SetActive(true);
+                blip.color = col;
+                blip.rectTransform.anchoredPosition = uiPos;
+                blip.rectTransform.sizeDelta = new Vector2(size, size);
+            }
+
+            if (gm.IsCampaignMode && gm.Mission1 != null)
+            {
+                foreach (var ring in gm.Mission1.ActiveRings)
+                    if (ring != null) PlotBlip(ring.transform.position, Palette.EngineGlow, 9f);
+                if (gm.Mission1.RedPlatform != null)
+                    PlotBlip(gm.Mission1.RedPlatform.transform.position, Palette.LatticeCore, 10f);
+                if (gm.Mission1.EnemyVessel != null)
+                    PlotBlip(gm.Mission1.EnemyVessel.transform.position, Palette.PatchMismatched, 11f);
+                foreach (var d in gm.Mission1.DroneSwarm)
+                    if (d != null) PlotBlip(d.transform.position, Palette.LatticeCore, 7f);
+            }
+            else
+            {
+                foreach (var t in gm.Targets)
+                {
+                    if (t != null && t.IsAlive)
+                        PlotBlip(t.transform.position, t.isLatticeLinked ? Palette.LatticeCore : Palette.TargetAccent, 8f);
+                }
+            }
+
+            for (int i = idx; i < _minimapBlips.Count; i++)
+                _minimapBlips[i].gameObject.SetActive(false);
+        }
+
+        private GameObject CreateLetterbox(Transform parent, bool top)
+        {
+            var go = new GameObject(top ? "LetterboxTop" : "LetterboxBot");
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = Color.black;
+            var rt = img.rectTransform;
+            rt.anchorMin = new Vector2(0f, top ? 1f : 0f);
+            rt.anchorMax = new Vector2(1f, top ? 1f : 0f);
+            rt.pivot = new Vector2(0.5f, top ? 1f : 0f);
+            rt.sizeDelta = new Vector2(0f, 74f);
+            go.SetActive(false);
+            return go;
+        }
+
+        private void CreateBackdrop(Transform parent, Vector2 pos, Vector2 anchor, Vector2 size)
+        {
+            var go = new GameObject("Panel");
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.58f);
+            var rt = img.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        private TextMeshProUGUI CreateLabel(Transform parent, string name, Vector2 pos, Vector2 min, Vector2 max, float size)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.fontSize = size;
+            tmp.color = Palette.HudText;
+            var rt = tmp.rectTransform;
+            rt.anchorMin = min;
+            rt.anchorMax = max;
+            rt.pivot = min;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(700, 140);
+            return tmp;
+        }
+
+        private void CreateButton(Transform parent, string name, string label, Vector2 pos, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = Palette.HullSecondary;
+            var btn = go.AddComponent<Button>();
+            btn.onClick.AddListener(onClick);
+            var rt = img.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = new Vector2(210, 60);
+
+            var txt = CreateLabel(go.transform, "Text", Vector2.zero, Vector2.zero, Vector2.one, 20);
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.rectTransform.offsetMin = txt.rectTransform.offsetMax = Vector2.zero;
+            txt.text = label;
+        }
+    }
+}
