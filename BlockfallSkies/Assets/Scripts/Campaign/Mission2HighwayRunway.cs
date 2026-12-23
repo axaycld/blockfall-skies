@@ -47,7 +47,7 @@ namespace BlockfallSkies
             gm.SetCustomCutsceneCamera(new Vector3(-55f, 28f, -175f), new Vector3(0f, 7f, -220f));
 
             _seq.StartMission();
-            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 2: HIGHWAY RUNWAY — PATCHWORK SQUADRON");
+            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 2: HIGHWAY RUNWAY (PATCHWORK SQUADRON)");
             DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Daybreak on Highway Nine. What's left of Valmora's air force is running out of a petrol station.", 4.6f);
         }
 
@@ -146,7 +146,7 @@ namespace BlockfallSkies
                         _briefingStep = 2;
                         // Shot C: Look down the runway past the wingmen & fuel truck
                         gm.SetCustomCutsceneCamera(new Vector3(0f, 14f, -246f), new Vector3(0f, 8f, -160f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "My brother Teo stayed on a Lattice platform for a civilian crew and never came back—so don't waste this seat.", 4.8f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "My brother Teo stayed on a Lattice platform for a civilian crew and never came back, so don't waste this seat.", 4.8f);
                     }
                     else if (_briefingStep == 2 && _seq.BeatElapsed >= 14.3f)
                     {
@@ -177,7 +177,7 @@ namespace BlockfallSkies
                         _waveStep = 0;
                         SpawnWave1Drones();
                         _seq.SetBeat(3, MissionMode.Combat, "Wave 1: Destroy 8 Korrin scouts! (TAB target, F missile)");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Contact! Eight scouts inbound—I'm calling the lead one Gerald.", 3.6f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Contact! Eight scouts inbound. I'm calling the lead one Gerald.", 3.6f);
                     }
                     break;
 
@@ -194,7 +194,7 @@ namespace BlockfallSkies
                         _waveStep = 0;
                         SpawnWave2Ambush();
                         _seq.SetBeat(4, MissionMode.Combat, "Wave 2: Defend Anvil's fuel truck (6 attackers)!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Watch out—six bogeys diving on my fuel truck at the north end of the strip!", 4.4f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Watch out, six bogeys diving on my fuel truck! Wait, an unencrypted Korrin channel just leaked: 'Keep the Valmoran tech alive to fix the heaters.'", 5.0f);
                     }
                     break;
 
@@ -205,7 +205,7 @@ namespace BlockfallSkies
                     {
                         SpawnWave3Bombers();
                         _seq.SetBeat(5, MissionMode.Combat, $"Wave 3: Stop 5 heavy bombers! Runway HP: {RunwayHpRemaining}/3");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Heavy bombers on radar! Five of them—if they hit the highway three times, we're grounded!", 4.8f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Heavy bombers on radar! Five of them. If they hit the highway three times, we're grounded!", 4.8f);
                     }
                     break;
 
@@ -233,10 +233,10 @@ namespace BlockfallSkies
                     _seq.SetObjective($"Wave 3: Intercept bombers ({5 - aliveBombers}/5) | Runway HP: {RunwayHpRemaining}/3");
                     if (aliveBombers == 0)
                     {
-                        _seq.SetBeat(6, MissionMode.Cutscene, "MISSION 2 COMPLETE — HIGHWAY DEFENDED");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "You broke formation twice. And... maybe not all civilians run.", 4.2f);
+                        _seq.SetBeat(6, MissionMode.Cutscene, "MISSION 2 COMPLETE: HIGHWAY DEFENDED");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "You broke formation twice. And... those turns you pulled weren't cargo flying. Who taught you?", 4.4f);
                         DialogueSystem.Instance.Enqueue(SpeakerId.Anvil, "You also saved my fuel truck. Don't get used to thanks.", 3.6f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "St. Orsa's hospital generator is almost empty—four fuel trucks roll at midnight. You're escorting them.", 4.6f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "St. Orsa's hospital generator is almost empty. Four fuel trucks roll at midnight. You're escorting them.", 4.6f);
                     }
                     break;
 

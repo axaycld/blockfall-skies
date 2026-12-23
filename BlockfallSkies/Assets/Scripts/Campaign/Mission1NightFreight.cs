@@ -50,9 +50,10 @@ namespace BlockfallSkies
             gm.SetIntroOverviewCamera(true);
 
             _seq.StartMission();
-            // Beat 0: World & Runway intro cutscene
-            _seq.SetBeat(0, MissionMode.Cutscene, "VALMORA — TAKE THE CARGO PLANE AND ESCAPE");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "Freight Two-Six, Korrin ships are closing on the Lattice—take the cargo plane and get airborne!", 5.8f);
+            // Beat 0: World & Runway intro cutscene with personal stakes
+            _seq.SetBeat(0, MissionMode.Cutscene, "VALMORA: TAKE THE CARGO PLANE AND ESCAPE");
+            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "Freight Two-Six, Korrin ships are closing on the Lattice. Take the cargo plane and get airborne!", 5.2f);
+            DialogueSystem.Instance.Enqueue(SpeakerId.Pip, "Wait, where is Valkyrie Wing? All 41 alert fighters are missing from the north apron!", 4.5f);
         }
 
         public void Cleanup()
@@ -194,7 +195,7 @@ namespace BlockfallSkies
                     if (!_blackoutLinePlayed && _seq.BeatElapsed >= 2.2f)
                     {
                         _blackoutLinePlayed = true;
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "All aircraft, we've lost the grid—District Four is dark. Stand by!", 4.5f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "All aircraft, we've lost the grid. District Four is dark. Stand by!", 4.5f);
                     }
 
                     int darkIdx = Mathf.FloorToInt(Mathf.Clamp01((_seq.BeatElapsed - 1.5f) / 4.0f) * _cityLights.Count);
@@ -210,7 +211,7 @@ namespace BlockfallSkies
                         gm.SetCutsceneVesselFocus(_enemyVessel.transform);
                         _blockSpawnTimer = 0.1f;
                         _seq.SetBeat(4, MissionMode.Cutscene, "KORRIN SIEGE CRUISER DROPPING INCENDIARY BOMBS!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Look up—a Korrin Siege Cruiser! It's raining incendiary bombs over District Four!", 4.5f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Look up, a Korrin Siege Cruiser! It's raining incendiary bombs over District Four!", 4.5f);
                     }
                     break;
 
@@ -319,9 +320,9 @@ namespace BlockfallSkies
                     {
                         gm.SetCutsceneDroneFocus(null);
                         gm.PlayerPlane.AttachEmbeddedDrone();
-                        _seq.SetBeat(9, MissionMode.Cutscene, "DEBRIEF: WHAT WE LOST — AND WHAT COMES NEXT");
+                        _seq.SetBeat(9, MissionMode.Cutscene, "DEBRIEF: WHAT WE LOST, AND WHAT COMES NEXT");
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Korrin seized the Lattice overnight. Valmora's grid is dark, and 41 of our alert pilots never made it off the ground.", 5.0f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "Wait—the drone lodged in your wing still has a live Lattice core. We're flying patchwork wrecks off a highway strip now. Tomorrow, you fly.", 5.2f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "Wait, the drone lodged in your wing is humming a 04-17 pulse. We're flying patchwork wrecks off a highway strip now. Tomorrow, you fly.", 5.4f);
                     }
                     break;
 
@@ -343,7 +344,7 @@ namespace BlockfallSkies
         {
             _blackoutLinePlayed = false;
             _pillarMats.Clear();
-            _seq.SetBeat(3, MissionMode.Cutscene, "KORRIN DIRECTORATE SEIZES THE LATTICE — VALMORA GOES DARK");
+            _seq.SetBeat(3, MissionMode.Cutscene, "KORRIN DIRECTORATE SEIZES THE LATTICE: VALMORA GOES DARK");
             DialogueSystem.Instance.ClearAll();
 
             // Pick the closest Lattice platform in front of the player so both plane & pillar are in shot

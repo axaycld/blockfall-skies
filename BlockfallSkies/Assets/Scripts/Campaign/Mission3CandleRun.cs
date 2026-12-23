@@ -46,8 +46,8 @@ namespace BlockfallSkies
             gm.SetCustomCutsceneCamera(new Vector3(-35f, 24f, -120f), new Vector3(0f, 8f, -60f));
 
             _seq.StartMission();
-            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 3: CANDLE RUN — ST. ORSA'S HOSPITAL");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "St. Orsa's emergency generator is almost dry. Four fuel trucks—they reach the hospital by dawn or the wards go dark.", 5.2f);
+            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 3: CANDLE RUN (ST. ORSA'S HOSPITAL)");
+            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "St. Orsa's emergency generator is almost dry. Four fuel trucks: they reach the hospital by dawn or the wards go dark.", 5.2f);
         }
 
         public void Cleanup()
@@ -150,7 +150,7 @@ namespace BlockfallSkies
                     {
                         SpawnHelicopters();
                         _seq.SetBeat(2, MissionMode.Combat, "Destroy 4 Korrin attack helicopters!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "I see the turn! Wait—attack helicopters hiding between the buildings!", 4.0f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "I see the turn! Wait, attack helicopters hiding between the buildings!", 4.0f);
                     }
                     break;
 
@@ -181,9 +181,9 @@ namespace BlockfallSkies
                     if (boss == 0)
                     {
                         LightUpHospitalAndSpawnCarrier();
-                        _seq.SetBeat(5, MissionMode.Cutscene, "ST. ORSA'S SAVED — WAIT... WHAT IS THAT?!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Hospital windows are lighting up! Wait... Varga, something massive is coming through the clouds.", 4.6f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Pip, "I don't have a name for that one.", 4.0f);
+                        _seq.SetBeat(5, MissionMode.Cutscene, "ST. ORSA'S SAVED. WAIT... WHAT IS THAT?!");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Hospital windows are lighting up! Wait... Varga, that gunship's wreckage is pulling itself back together!", 4.8f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Pip, "And something massive is rising through the clouds. I don't have a name for that one.", 4.2f);
                     }
                     break;
 
@@ -193,7 +193,7 @@ namespace BlockfallSkies
                         gm.SetCutsceneVesselFocus(null);
                         _active = false;
                         _seq.StopMission();
-                        gm.CompleteCampaignMission("CHAPTER 3 COMPLETE: CANDLE RUN\nHospital saved—a rebuilding Korrin Carrier awaits in Chapter 4!");
+                        gm.CompleteCampaignMission("CHAPTER 3 COMPLETE: CANDLE RUN\nHospital saved. A rebuilding Korrin Carrier awaits in Chapter 4!");
                     }
                     break;
             }
