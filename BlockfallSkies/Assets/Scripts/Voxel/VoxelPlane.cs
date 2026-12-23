@@ -27,6 +27,7 @@ namespace BlockfallSkies
             public Color BaseColor;
             public GameObject BlockObj;
             public bool Intact;
+            public bool IsSpar;
         }
 
         private readonly List<VoxelCell> _cells = new();
@@ -99,7 +100,7 @@ namespace BlockfallSkies
                 AddVoxel(1, y, -4, VoxelRole.Fuselage, y == 2 ? Palette.PatchMismatched : Palette.HullSecondary);
             }
 
-            // Clean swept delta wings on uniform cube grid (X: 2..6)
+            // Fuselage & Wings: inner wing roots (|x| <= 4) marked as structural spars so plane never turns into a wingless brick
             for (int x = 2; x <= 6; x++)
             {
                 int zStart = -4 + (x - 2) / 2;
@@ -107,9 +108,10 @@ namespace BlockfallSkies
                 for (int c = 0; c < chord; c++)
                 {
                     int z = zStart + c;
-                    AddVoxel(-x, 0, z, VoxelRole.LeftWing, Palette.HullPrimary);
+                    bool spar = (x <= 3 && c == 1);
+                    AddVoxel(-x, 0, z, VoxelRole.LeftWing, Palette.HullPrimary, false, spar);
                     Color rCol = (x >= 5) ? Palette.PatchKorrin : Palette.HullPrimary;
-                    AddVoxel(x, 0, z, VoxelRole.RightWing, rCol);
+                    AddVoxel(x, 0, z, VoxelRole.RightWing, rCol, false, spar);
                 }
             }
 
@@ -165,10 +167,11 @@ namespace BlockfallSkies
                 for (int z = zMin; z <= zMax; z++)
                 {
                     bool tip = (x == 8 && z == 1);
+                    bool spar = (x <= 5 && z == 0);
                     Color lCol = tip ? Palette.LatticeCore : (((x + z) % 2 == 0) ? Palette.CargoCamoLight : Palette.CargoCamoDark);
                     Color rCol = tip ? Palette.EngineGlow : (((x + z) % 2 != 0) ? Palette.CargoCamoLight : Palette.CargoCamoDark);
-                    AddVoxel(-x, 2, z, VoxelRole.LeftWing, lCol, tip);
-                    AddVoxel(x, 2, z, VoxelRole.RightWing, rCol, tip);
+                    AddVoxel(-x, 2, z, VoxelRole.LeftWing, lCol, tip, spar);
+                    AddVoxel(x, 2, z, VoxelRole.RightWing, rCol, tip, spar);
                 }
             }
 
@@ -215,7 +218,7 @@ namespace BlockfallSkies
             return tr;
         }
 
-        private void AddVoxel(int x, int y, int z, VoxelRole role, Color color, bool emissive = false)
+        private void AddVoxel(int x, int y, int z, VoxelRole role, Color color, bool emissive = false, bool isSpar = false)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.transform.SetParent(transform, false);
@@ -237,7 +240,8 @@ namespace BlockfallSkies
                 Role = role,
                 BaseColor = color,
                 BlockObj = go,
-                Intact = true
+                Intact = true,
+                IsSpar = isSpar
             });
         }
 
@@ -246,13 +250,13 @@ namespace BlockfallSkies
             Vector3 localHit = transform.InverseTransformPoint(worldHit);
             var intactList = _cells.FindAll(c => c.Intact && c.Role != VoxelRole.Cockpit);
 
-            // Destroy outer/wingtip blocks first (highest |GridPos.x|), then closest to hit,
-            // so inner wing roots & fuselage never vanish while outer tips float!
+            // Destroy outer skin first; structural wing spars (IsSpar) char & shrink instead of vanishing
+            // so the plane always keeps a battered, scarred wing silhouette instead of turning into a brick!
             intactList.Sort((a, b) =>
             {
-                int aOuter = Mathf.Abs(a.GridPos.x) * 10 + Mathf.Max(0, a.GridPos.y - 1) * 5;
-                int bOuter = Mathf.Abs(b.GridPos.x) * 10 + Mathf.Max(0, b.GridPos.y - 1) * 5;
-                if (aOuter != bOuter) return bOuter.CompareTo(aOuter);
+                int aPri = (a.IsSpar ? -100 : 0) + Mathf.Abs(a.GridPos.x) * 10 + Mathf.Max(0, a.GridPos.y - 1) * 5;
+                int bPri = (b.IsSpar ? -100 : 0) + Mathf.Abs(b.GridPos.x) * 10 + Mathf.Max(0, b.GridPos.y - 1) * 5;
+                if (aPri != bPri) return bPri.CompareTo(aPri);
 
                 float da = (a.BlockObj.transform.localPosition - localHit).sqrMagnitude;
                 float db = (b.BlockObj.transform.localPosition - localHit).sqrMagnitude;
@@ -264,7 +268,19 @@ namespace BlockfallSkies
             {
                 if (removed >= count) break;
                 cell.Intact = false;
-                cell.BlockObj.SetActive(false);
+                if (cell.IsSpar)
+                {
+                    // Keep charred, jagged wing spar visible (0.6x scale, dark scarred tint)
+                    cell.BlockObj.transform.localScale = Vector3.one * (voxelSize * 0.62f);
+                    var mr = cell.BlockObj.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = _flatMat;
+                    _mpb.SetColor("_BaseColor", Palette.HullSecondary);
+                    mr.SetPropertyBlock(_mpb);
+                }
+                else
+                {
+                    cell.BlockObj.SetActive(false);
+                }
                 SpawnDebris(cell.BlockObj.transform.position, cell.BaseColor);
                 removed++;
             }
@@ -312,7 +328,18 @@ namespace BlockfallSkies
                 if (c.Intact && !visited.Contains(c.GridPos))
                 {
                     c.Intact = false;
-                    c.BlockObj.SetActive(false);
+                    if (c.IsSpar)
+                    {
+                        c.BlockObj.transform.localScale = Vector3.one * (voxelSize * 0.62f);
+                        var mr = c.BlockObj.GetComponent<MeshRenderer>();
+                        mr.sharedMaterial = _flatMat;
+                        _mpb.SetColor("_BaseColor", Palette.HullSecondary);
+                        mr.SetPropertyBlock(_mpb);
+                    }
+                    else
+                    {
+                        c.BlockObj.SetActive(false);
+                    }
                     SpawnDebris(c.BlockObj.transform.position, c.BaseColor);
                 }
             }
