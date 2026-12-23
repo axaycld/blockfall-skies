@@ -245,8 +245,15 @@ namespace BlockfallSkies
         {
             Vector3 localHit = transform.InverseTransformPoint(worldHit);
             var intactList = _cells.FindAll(c => c.Intact && c.Role != VoxelRole.Cockpit);
+
+            // Destroy outer/wingtip blocks first (highest |GridPos.x|), then closest to hit,
+            // so inner wing roots & fuselage never vanish while outer tips float!
             intactList.Sort((a, b) =>
             {
+                int aOuter = Mathf.Abs(a.GridPos.x) * 10 + Mathf.Max(0, a.GridPos.y - 1) * 5;
+                int bOuter = Mathf.Abs(b.GridPos.x) * 10 + Mathf.Max(0, b.GridPos.y - 1) * 5;
+                if (aOuter != bOuter) return bOuter.CompareTo(aOuter);
+
                 float da = (a.BlockObj.transform.localPosition - localHit).sqrMagnitude;
                 float db = (b.BlockObj.transform.localPosition - localHit).sqrMagnitude;
                 return da.CompareTo(db);
@@ -261,7 +268,54 @@ namespace BlockfallSkies
                 SpawnDebris(cell.BlockObj.transform.position, cell.BaseColor);
                 removed++;
             }
+
+            PruneFloatingBlocks();
             RecountStats();
+        }
+
+        private void PruneFloatingBlocks()
+        {
+            var lookup = new Dictionary<Vector3Int, VoxelCell>();
+            var visited = new HashSet<Vector3Int>();
+            var queue = new Queue<Vector3Int>();
+
+            foreach (var c in _cells)
+            {
+                if (!c.Intact) continue;
+                lookup[c.GridPos] = c;
+                if (c.Role == VoxelRole.Cockpit || (c.GridPos.x == 0 && c.GridPos.y == 0))
+                {
+                    if (visited.Add(c.GridPos)) queue.Enqueue(c.GridPos);
+                }
+            }
+
+            Vector3Int[] dirs =
+            {
+                Vector3Int.right, Vector3Int.left,
+                Vector3Int.up, Vector3Int.down,
+                new(0, 0, 1), new(0, 0, -1)
+            };
+
+            while (queue.Count > 0)
+            {
+                Vector3Int cur = queue.Dequeue();
+                foreach (var d in dirs)
+                {
+                    Vector3Int next = cur + d;
+                    if (lookup.ContainsKey(next) && visited.Add(next))
+                        queue.Enqueue(next);
+                }
+            }
+
+            foreach (var c in _cells)
+            {
+                if (c.Intact && !visited.Contains(c.GridPos))
+                {
+                    c.Intact = false;
+                    c.BlockObj.SetActive(false);
+                    SpawnDebris(c.BlockObj.transform.position, c.BaseColor);
+                }
+            }
         }
 
         public int RepairMissingWithSalvage(Color scarColor, int maxBlocks = 6)
