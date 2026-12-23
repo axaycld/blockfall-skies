@@ -836,7 +836,8 @@ namespace BlockfallSkies
             {
                 if (Vector3.Distance(transform.position, gm.Player.transform.position) < 4.5f)
                 {
-                    gm.PlayerPlane.DamageAtWorldPoint(transform.position, 2);
+                    int dmg = Random.value < 0.30f ? 2 : 1; // ~35% damage reduction (avg 1.3 vs 2.0)
+                    gm.PlayerPlane.DamageAtWorldPoint(transform.position, dmg);
                     Destroy(gameObject);
                 }
             }
