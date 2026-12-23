@@ -362,7 +362,6 @@ namespace BlockfallSkies
                     cell.transform.SetParent(plat.transform, false);
                     cell.transform.localPosition = new Vector3(gx * 14f, 0f, gz * 14f);
                     cell.transform.localScale = Vector3.one * 14f;
-                    Destroy(cell.GetComponent<Collider>());
                     cell.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
                 }
                 for (int gx = -1; gx <= 1; gx++)
@@ -372,7 +371,6 @@ namespace BlockfallSkies
                     upper.transform.SetParent(plat.transform, false);
                     upper.transform.localPosition = new Vector3(gx * 14f, 14f, gz * 14f);
                     upper.transform.localScale = Vector3.one * 14f;
-                    Destroy(upper.GetComponent<Collider>());
                     upper.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
                 }
 
@@ -430,9 +428,9 @@ namespace BlockfallSkies
                 for (int y = 0; y < stories; y++)
                 {
                     var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    blk.name = "ValmoraTower";
                     blk.transform.position = new Vector3(x, 5f + y * 10f, z);
                     blk.transform.localScale = Vector3.one * 10f;
-                    Destroy(blk.GetComponent<Collider>());
                     blk.GetComponent<MeshRenderer>().sharedMaterial = cityMat;
                 }
             }

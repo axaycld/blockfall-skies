@@ -61,7 +61,6 @@ namespace BlockfallSkies
                     blk.name = "HorizonPeak";
                     blk.transform.position = basePos + new Vector3(0f, y * 18f, 0f);
                     blk.transform.localScale = new Vector3(w, 18f, w);
-                    Destroy(blk.GetComponent<Collider>());
                     blk.GetComponent<MeshRenderer>().sharedMaterial = mtnMat;
                 }
             }
