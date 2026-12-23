@@ -230,6 +230,25 @@ namespace BlockfallSkies
                 if (pAng > 0f) transform.rotation = Quaternion.Euler(0f, e.y, e.z);
             }
 
+            // Real solid-world collision check against buildings, towers, and platforms
+            if (ControlAllowed && _speed > 18f)
+            {
+                Collider[] hits = Physics.OverlapSphere(transform.position, _isHeavyCargo ? 3.2f : 2.2f);
+                foreach (var h in hits)
+                {
+                    if (h.GetComponent<VoxelTarget>() != null) continue;
+                    // Ignore runway floor when taxiing/taking off on Highway Nine
+                    if (h.transform.position.y < 3.5f && transform.position.y < 9f) continue;
+
+                    _plane.DamageAtWorldPoint(h.ClosestPoint(transform.position), 8);
+                    Vector3 pushOut = (transform.position - h.ClosestPoint(transform.position)).normalized;
+                    if (pushOut.sqrMagnitude < 0.01f) pushOut = Vector3.up;
+                    transform.position += pushOut * 5.5f;
+                    transform.rotation = Quaternion.LookRotation(Vector3.Slerp(transform.forward, pushOut, 0.55f), Vector3.up);
+                    break;
+                }
+            }
+
             if (fireGuns) TryFireGuns();
             if (fireMissile) TryFireMissile();
             if (flare) TryDeployFlare();

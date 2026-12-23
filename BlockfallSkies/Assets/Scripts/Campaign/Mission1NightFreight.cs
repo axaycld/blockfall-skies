@@ -410,19 +410,26 @@ namespace BlockfallSkies
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "We see your smoke trail over District Four! Hang on, thirty seconds out!", 4.0f);
                     }
 
-                    float dist = _chaseStage == 3 ? Mathf.Lerp(24f, 10f, (_chaseTimer - 150f) / 70f) : 28f;
-                    UpdateSwarmPositions(playerTf, dist, 46f);
+                    float dist = _chaseStage == 3 ? Mathf.Lerp(26f, 14f, (_chaseTimer - 150f) / 70f) : 34f;
+                    UpdateSwarmPursuitAI(playerTf, dist, _chaseStage >= 2);
+
+                    // Periodic missile lock warning from the chasing drones (flares R/X break lock!)
+                    if (!gm.Player.IsLockedOnByEnemy && Mathf.FloorToInt(_chaseTimer) % 16 == 15)
+                    {
+                        gm.Player.IsLockedOnByEnemy = true;
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, $"Missile lock on freighter! Pop flares ({gm.Player.Hint("Flare")}) or bank hard!", 3.4f);
+                    }
 
                     _droneFireTimer -= Time.deltaTime;
                     if (_droneFireTimer <= 0f && _droneSwarm.Count > 0)
                     {
-                        _droneFireTimer = _chaseStage == 3 ? 1.3f : 1.9f;
+                        _droneFireTimer = _chaseStage == 3 ? 1.1f : 1.7f;
                         var shooter = _droneSwarm[Random.Range(0, _droneSwarm.Count)];
                         if (shooter != null)
-                            FireDroneAttack(shooter.transform.position, playerTf.position + playerTf.forward * 8f);
+                            FireDroneAttack(shooter.transform.position, playerTf.position + playerTf.forward * 10f);
                     }
 
-                    _seq.SetObjective("Stay in control and stay alive below 42m until help arrives!");
+                    _seq.SetObjective($"Stay in control and stay alive below 42m until help arrives! ({gm.Player.Hint("Flare")} Flare)");
                     if (_chaseTimer >= 220f)
                     {
                         StartNearDeathRescueCutscene(playerTf);
@@ -430,13 +437,12 @@ namespace BlockfallSkies
                     break;
 
                 case 8: // Dynamic Tracking Rescue Cutscene:
-                        // 0-5s: Drones right behind Kite powering up massive red charge orbs ->
-                        // 5-10s: Hard cut to FOLLOW CAMERA on the 2 friendly jets screaming in ->
-                        // 10-18s: Follow allies diving through the swarm, firing missiles & cyan bursts to destroy every drone!
-                    UpdateSwarmPositions(playerTf, 8.5f, 60f);
+                        // 0-5s: Drones weave behind Kite, firing & charging small red nose emitters ->
+                        // 5-10s: Cut to FOLLOW CAMERA on the 2 friendly jets screaming in ->
+                        // 10-20s: Real dogfight! Drones evade and shoot back at allies while allies fire missiles & guns!
+                    UpdateSwarmPursuitAI(playerTf, 13f, true);
 
-                    // Pulse & grow red charge orbs on drone noses during 0-12s
-                    float orbScale = Mathf.Lerp(0.8f, 3.6f, Mathf.Clamp01(_seq.BeatElapsed / 5.0f));
+                    float orbScale = Mathf.Lerp(0.18f, 0.42f, Mathf.Clamp01(_seq.BeatElapsed / 5.0f));
                     foreach (var orb in _chargeOrbs)
                     {
                         if (orb != null && orb.activeInHierarchy)
@@ -447,31 +453,38 @@ namespace BlockfallSkies
                     {
                         _rescueShot = 1;
                         SpawnFriendlyRescueJets(playerTf);
-                        // Camera cuts directly to follow the incoming friendly fighter jets!
                         gm.SetCutsceneDroneFocus(null);
                         gm.SetCutsceneFollowTarget(_friendlyJets[0].transform, new Vector3(10f, 5f, -22f), _droneSwarm[0].transform);
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Hold your line, Freight Two-Six! Patchwork Lead, cleared hot, burners to the wall!", 4.6f);
                     }
-                    else if (_rescueShot == 1 && _seq.BeatElapsed >= 10.5f)
+                    else if (_rescueShot == 1 && _seq.BeatElapsed >= 10.2f)
                     {
                         _rescueShot = 2;
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Weapons free! Splash those hunters!", 3.6f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "They are breaking and returning fire! Weapons free, splash those hunters!", 4.0f);
                     }
 
                     for (int i = 0; i < _friendlyJets.Count; i++)
                     {
                         var jet = _friendlyJets[i];
                         if (jet == null) continue;
-                        Vector3 passSlot = playerTf.position - playerTf.forward * 14f + playerTf.right * (i == 0 ? -13f : 13f) + Vector3.up * 4f;
-                        float spd = _seq.BeatElapsed < 14.5f ? 140f : 38f;
-                        jet.transform.position = Vector3.MoveTowards(jet.transform.position, passSlot, spd * Time.deltaTime);
-
                         var targetDrone = _dronesDestroyedInCutscene < _droneSwarm.Count ? _droneSwarm[_dronesDestroyedInCutscene] : null;
+                        Vector3 desiredPos = targetDrone != null && targetDrone.activeSelf
+                            ? targetDrone.transform.position - targetDrone.transform.forward * 24f + Vector3.right * (i == 0 ? -12f : 12f) + Vector3.up * 6f
+                            : playerTf.position - playerTf.forward * 14f + playerTf.right * (i == 0 ? -13f : 13f) + Vector3.up * 4f;
+
+                        float spd = _seq.BeatElapsed < 13.0f ? 140f : 65f;
+                        jet.transform.position = Vector3.MoveTowards(jet.transform.position, desiredPos, spd * Time.deltaTime);
+
                         if (targetDrone != null && targetDrone.activeSelf)
                         {
                             jet.transform.LookAt(targetDrone.transform.position);
-                            if (Mathf.FloorToInt(_seq.BeatElapsed * 7f) != Mathf.FloorToInt((_seq.BeatElapsed - Time.deltaTime) * 7f))
+                            // Allies fire cyan tracers & drones fire red bolts BACK at the allies!
+                            if (Mathf.FloorToInt(_seq.BeatElapsed * 6f) != Mathf.FloorToInt((_seq.BeatElapsed - Time.deltaTime) * 6f))
+                            {
                                 FireFriendlyTracer(jet.transform.position, targetDrone.transform.position);
+                                if (_seq.BeatElapsed > 9.5f)
+                                    FireDroneAttack(targetDrone.transform.position, jet.transform.position);
+                            }
                         }
                         else
                         {
@@ -479,7 +492,7 @@ namespace BlockfallSkies
                         }
                     }
 
-                    int targetKills = Mathf.FloorToInt((_seq.BeatElapsed - 9.2f) / 1.0f);
+                    int targetKills = Mathf.FloorToInt((_seq.BeatElapsed - 9.8f) / 1.25f);
                     while (_dronesDestroyedInCutscene < targetKills && _dronesDestroyedInCutscene < _droneSwarm.Count)
                     {
                         var d = _droneSwarm[_dronesDestroyedInCutscene];
@@ -493,7 +506,7 @@ namespace BlockfallSkies
                             gm.SetCutsceneFollowTarget(_friendlyJets[0].transform, new Vector3(12f, 6f, -24f), _droneSwarm[_dronesDestroyedInCutscene].transform);
                     }
 
-                    if (_seq.BeatElapsed >= 19.5f)
+                    if (_seq.BeatElapsed >= 21.0f)
                     {
                         gm.SetCutsceneFollowTarget(null, Vector3.zero, null);
                         gm.SetCutsceneDroneFocus(null);
@@ -679,19 +692,32 @@ namespace BlockfallSkies
             }
         }
 
-        private void UpdateSwarmPositions(Transform playerTf, float backDist, float speed)
+        private void UpdateSwarmPursuitAI(Transform playerTf, float baseDist, bool aggressiveWeave)
         {
             for (int i = 0; i < _droneSwarm.Count; i++)
             {
                 var d = _droneSwarm[i];
                 if (d == null || !d.activeSelf) continue;
-                float sideOffset = (i - (_droneSwarm.Count - 1) * 0.5f) * 5.5f;
-                float upOffset = 2.5f + (i % 2) * 2.5f;
-                Vector3 slot = playerTf.position - playerTf.forward * backDist + playerTf.right * sideOffset + Vector3.up * upOffset;
-                d.transform.position = Vector3.MoveTowards(d.transform.position, slot, speed * Time.deltaTime);
-                d.transform.LookAt(playerTf.position + playerTf.forward * 4f);
+                float t = Time.time * (aggressiveWeave ? 2.4f : 1.5f) + i * 1.7f;
+                float lateral = Mathf.Sin(t) * (aggressiveWeave ? 16f : 10f) + (i - (_droneSwarm.Count - 1) * 0.5f) * 4.5f;
+                float vertical = Mathf.Cos(t * 0.8f) * 5.5f + 3.5f;
+                float surge = Mathf.Sin(t * 0.6f) * 8f;
+
+                Vector3 interceptPoint = playerTf.position - playerTf.forward * (baseDist + surge) + playerTf.right * lateral + Vector3.up * vertical;
+                Vector3 toTarget = interceptPoint - d.transform.position;
+                float pursueSpeed = Mathf.Clamp(toTarget.magnitude * 2.2f, 34f, 68f);
+
+                if (toTarget.sqrMagnitude > 0.1f)
+                {
+                    Quaternion desiredRot = Quaternion.LookRotation(toTarget.normalized);
+                    d.transform.rotation = Quaternion.Slerp(d.transform.rotation, desiredRot, 5f * Time.deltaTime);
+                }
+                d.transform.position += d.transform.forward * (pursueSpeed * Time.deltaTime);
             }
         }
+
+        private void UpdateSwarmPositions(Transform playerTf, float backDist, float speed) =>
+            UpdateSwarmPursuitAI(playerTf, backDist, false);
 
         private void FireFriendlyTracer(Vector3 from, Vector3 to)
         {
