@@ -49,6 +49,8 @@ namespace BlockfallSkies
         public float FlareCooldownRemaining => Mathf.Max(0f, _flareTimer);
         public float MissileCooldownRemaining => Mathf.Max(0f, _missileTimer);
         public bool FollowTargetHeld { get; private set; }
+        public Vector2 FreeLookAngles { get; private set; }
+        public bool IsFreeLooking { get; private set; }
         public event Action OnFlareDeployed;
         public bool ControlAllowed { get; private set; } = true;
         public bool WeaponsAllowed { get; private set; } = true;
@@ -137,6 +139,8 @@ namespace BlockfallSkies
 
             ReadFlightInput(out float pitchIn, out float rollIn, out float yawIn, out float throttleIn,
                 out bool fireGuns, out bool fireMissile, out bool switchTarget, out bool flare, out bool followHeld);
+
+            UpdateFreeLook();
 
             if (!ControlAllowed)
             {
@@ -299,6 +303,52 @@ namespace BlockfallSkies
             roll = Mathf.Clamp(roll, -1f, 1f);
             yaw = Mathf.Clamp(yaw, -1f, 1f);
             throttle = Mathf.Clamp(throttle, -1f, 1f);
+        }
+
+        private void UpdateFreeLook()
+        {
+            bool looking = false;
+            Vector2 angles = FreeLookAngles;
+
+            // Gamepad Right Stick (standard Ace Combat free-look)
+            var gp = Gamepad.current;
+            if (gp != null)
+            {
+                Vector2 rs = gp.rightStick.ReadValue();
+                if (rs.sqrMagnitude > 0.04f)
+                {
+                    looking = true;
+                    ActiveInput = InputDeviceType.Gamepad;
+                    angles = new Vector2(rs.x * 135f, -rs.y * 50f);
+                }
+            }
+
+            // Right Mouse Button + Drag
+            var mouse = Mouse.current;
+            if (mouse != null && mouse.rightButton.isPressed)
+            {
+                looking = true;
+                Vector2 delta = mouse.delta.ReadValue();
+                angles.x = Mathf.Clamp(angles.x + delta.x * 0.35f, -150f, 150f);
+                angles.y = Mathf.Clamp(angles.y - delta.y * 0.30f, -55f, 55f);
+            }
+
+            // Touch right-side drag (outside right-edge buttons)
+            var ts = Touchscreen.current;
+            if (ts != null && ts.primaryTouch.press.isPressed)
+            {
+                Vector2 pos = ts.primaryTouch.position.ReadValue();
+                if (pos.x > Screen.width * 0.45f && pos.x < Screen.width * 0.78f)
+                {
+                    looking = true;
+                    Vector2 delta = ts.primaryTouch.delta.ReadValue();
+                    angles.x = Mathf.Clamp(angles.x + delta.x * 0.35f, -150f, 150f);
+                    angles.y = Mathf.Clamp(angles.y - delta.y * 0.30f, -55f, 55f);
+                }
+            }
+
+            IsFreeLooking = looking;
+            FreeLookAngles = looking ? angles : Vector2.Lerp(FreeLookAngles, Vector2.zero, 8f * Time.deltaTime);
         }
 
         private void TryFireGuns()

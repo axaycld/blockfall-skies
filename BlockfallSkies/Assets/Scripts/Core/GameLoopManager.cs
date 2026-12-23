@@ -598,10 +598,14 @@ namespace BlockfallSkies
                 return;
             }
 
-            Vector3 chasePos = Player.transform.position - Player.transform.forward * 16.5f + Player.transform.up * 5.0f;
-            Vector3 chaseLook = (Player.FollowTargetHeld && Player.CurrentTarget != null && Player.CurrentTarget.IsAlive)
+            Quaternion lookRot = Quaternion.Euler(Player.FreeLookAngles.y, Player.FreeLookAngles.x, 0f);
+            Vector3 orbitOffset = Player.transform.rotation * lookRot * new Vector3(0f, 5.0f, -16.5f);
+            Vector3 chasePos = Player.transform.position + orbitOffset;
+            Vector3 chaseLook = (Player.FollowTargetHeld && Player.CurrentTarget != null && Player.CurrentTarget.IsAlive && !Player.IsFreeLooking)
                 ? Player.CurrentTarget.transform.position
-                : Player.transform.position + Player.transform.forward * 30f;
+                : (Player.FreeLookAngles.sqrMagnitude > 4f
+                    ? Player.transform.position + Vector3.up * 1.5f
+                    : Player.transform.position + Player.transform.forward * 30f);
             Quaternion chaseRot = Quaternion.LookRotation(chaseLook - chasePos, Player.transform.up);
 
             if (_cutsceneVesselFocus != null)
