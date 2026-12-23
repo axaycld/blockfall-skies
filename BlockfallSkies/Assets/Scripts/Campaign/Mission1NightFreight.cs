@@ -16,6 +16,7 @@ namespace BlockfallSkies
         private readonly List<GameObject> _cityLights = new();
         private readonly List<GameObject> _boardingPods = new();
         private readonly List<GameObject> _droneSwarm = new();
+        private readonly List<GameObject> _chargeOrbs = new();
         private readonly List<GameObject> _friendlyJets = new();
         private readonly List<Material> _pillarMats = new();
 
@@ -28,6 +29,7 @@ namespace BlockfallSkies
         private float _droneFireTimer;
         private int _chaseStage;
         private bool _wingClipTriggered;
+        private bool _lineA, _lineB, _lineC;
         private int _rescueShot;
         private int _dronesDestroyedInCutscene;
         private bool _blackoutLinePlayed;
@@ -55,6 +57,7 @@ namespace BlockfallSkies
             gm.SetCutscenePillarFocus(null);
             gm.SetCutsceneDroneFocus(null);
             gm.SetCutsceneVesselFocus(null);
+            gm.SetCutsceneFollowTarget(null, Vector3.zero, null);
             gm.SetCustomCutsceneCamera(null, null);
             gm.RadarDetectionPct = 0f;
 
@@ -76,6 +79,7 @@ namespace BlockfallSkies
             gm.SetCutscenePillarFocus(null);
             gm.SetCutsceneDroneFocus(null);
             gm.SetCutsceneVesselFocus(null);
+            gm.SetCutsceneFollowTarget(null, Vector3.zero, null);
             gm.SetCustomCutsceneCamera(null, null);
             gm.SetIntroOverviewCamera(false);
             gm.RadarDetectionPct = 0f;
@@ -109,6 +113,7 @@ namespace BlockfallSkies
                 GameLoopManager.Instance.SetCutscenePillarFocus(null);
                 GameLoopManager.Instance.SetCutsceneDroneFocus(null);
                 GameLoopManager.Instance.SetCutsceneVesselFocus(null);
+                GameLoopManager.Instance.SetCutsceneFollowTarget(null, Vector3.zero, null);
                 GameLoopManager.Instance.SetCustomCutsceneCamera(null, null);
                 GameLoopManager.Instance.SetIntroOverviewCamera(false);
                 GameLoopManager.Instance.RadarDetectionPct = 0f;
@@ -126,6 +131,8 @@ namespace BlockfallSkies
             _boardingPods.Clear();
             foreach (var d in _droneSwarm) if (d != null) Destroy(d);
             _droneSwarm.Clear();
+            foreach (var o in _chargeOrbs) if (o != null) Destroy(o);
+            _chargeOrbs.Clear();
             foreach (var f in _friendlyJets) if (f != null) Destroy(f);
             _friendlyJets.Clear();
             if (_enemyVessel != null) Destroy(_enemyVessel);
@@ -161,15 +168,19 @@ namespace BlockfallSkies
             ringMat.SetColor("_BaseColor", Palette.EngineGlow);
             ringMat.SetColor("_EmissionColor", Palette.EngineGlow * 1.6f);
 
-            // Sweeping 6-ring freight corridor (~2.5km loop)
+            // Sweeping 10-ring freight corridor across Harbor, City Canyon, and Outer Bay (~4.5km)
             Vector3[] ringCenters =
             {
-                new(0f, 82f, -60f),
-                new(140f, 92f, 120f),
-                new(310f, 75f, 340f),
-                new(120f, 46f, 490f),
-                new(-180f, 42f, 360f),
-                new(-90f, 55f, 80f)
+                new(0f, 82f, -40f),
+                new(160f, 94f, 150f),
+                new(340f, 80f, 380f),
+                new(220f, 55f, 560f),
+                new(-60f, 45f, 520f),
+                new(-300f, 50f, 340f),
+                new(-280f, 75f, 80f),
+                new(-140f, 65f, -120f),
+                new(120f, 52f, -80f),
+                new(0f, 68f, 120f)
             };
 
             foreach (var c in ringCenters)
@@ -217,15 +228,15 @@ namespace BlockfallSkies
                     }
                     break;
 
-                case 2: // 6 Light Rings + Valkyrie Wing Mystery
+                case 2: // 10 Light Rings + Deep World/Valkyrie Wing Dialogue
                     string liveFtue = _ringsCleared == 0 ? gm.Player.Hint("Flight") :
                                       (_ringsCleared == 1 ? gm.Player.Hint("Boost") : "Follow the next beacon ring");
-                    _seq.SetObjective($"FTUE: {liveFtue} | Corridor Ring ({_ringsCleared}/6)");
+                    _seq.SetObjective($"FTUE: {liveFtue} | Corridor Ring ({_ringsCleared}/10)");
 
                     for (int i = _rings.Count - 1; i >= 0; i--)
                     {
                         if (_rings[i] == null) continue;
-                        if (Vector3.Distance(playerTf.position, _rings[i].transform.position) < 22f)
+                        if (Vector3.Distance(playerTf.position, _rings[i].transform.position) < 24f)
                         {
                             Destroy(_rings[i]);
                             _rings.RemoveAt(i);
@@ -234,13 +245,17 @@ namespace BlockfallSkies
                             if (_ringsCleared == 1)
                                 DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Tower, north apron is empty! Who moved Valkyrie Wing? All 41 alert fighters were sent south two hours ago!", 4.5f);
                             else if (_ringsCleared == 3)
-                                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "Dispatch logs carry Commander Varga's seal... and southern scramble bands are dead!", 4.4f);
+                                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "Dispatch logs carry Commander Varga's seal... and southern scramble bands are completely dead!", 4.4f);
                             else if (_ringsCleared == 5)
-                                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Warning! Unidentified strike pods diving straight toward Citadel Three!", 3.8f);
+                                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Two-Six, Korrin's northern towns rationed heat for two winters after our price hike. They are calling this a rescue.", 4.8f);
+                            else if (_ringsCleared == 7)
+                                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Tower, "Regardless of politics, if those Lattice platforms go offline, three million people in Valmora freeze tonight!", 4.8f);
+                            else if (_ringsCleared == 9)
+                                DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Warning! Unidentified strike pods diving straight toward Citadel Three!", 4.0f);
                         }
                     }
 
-                    if (_ringsCleared >= 6)
+                    if (_ringsCleared >= 10)
                     {
                         TriggerBlackoutCutscene();
                     }
@@ -301,21 +316,33 @@ namespace BlockfallSkies
                     {
                         gm.SetCutsceneVesselFocus(null);
                         _stealthTimer = 0f;
+                        _lineA = _lineB = false;
                         _seq.SaveCheckpoint(5, playerTf.position, playerTf.rotation, gm.Player.Speed, 0, gm.MissionTimer);
                         gm.TriggerCheckpointToast();
-                        _seq.SetBeat(5, MissionMode.Play, "Stay below 45m radar ceiling & dodge bombs! (0/75s)");
+                        _seq.SetBeat(5, MissionMode.Play, "Evade Siege Cruiser bombs and stay below 45m radar ceiling!");
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Drenn, "Cruiser Lead, hold fire on housing blocks. We came for the grid, not a slaughter.", 4.2f);
                     }
                     break;
 
-                case 5: // 75s Siege Cruiser Evasion + Radar Ceiling Stealth
+                case 5: // 140s Siege Cruiser Evasion + Radar Ceiling Stealth (NO timer shown!)
                     UpdateVesselPursuit(playerTf);
                     _stealthTimer += Time.deltaTime;
                     _blockSpawnTimer -= Time.deltaTime;
                     if (_blockSpawnTimer <= 0f)
                     {
-                        _blockSpawnTimer = 0.40f;
+                        _blockSpawnTimer = 0.42f;
                         SpawnFireFromVessel();
+                    }
+
+                    if (!_lineA && _stealthTimer >= 45f)
+                    {
+                        _lineA = true;
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Tell that to Ninth Street! Thermal fires are spreading across District Four, keep weaving, Two-Six!", 4.4f);
+                    }
+                    if (!_lineB && _stealthTimer >= 95f)
+                    {
+                        _lineB = true;
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Hold out a little longer, freighter. I am scrambling every flyable wreck we have left!", 4.4f);
                     }
 
                     if (playerTf.position.y > 45f)
@@ -330,8 +357,8 @@ namespace BlockfallSkies
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Radar lock! Flak hit on your wing! Stay under 45 meters!", 3.6f);
                     }
 
-                    _seq.SetObjective($"Evade Cruiser bombs & stay below 45m radar ({_stealthTimer:0}/75s)");
-                    if (_stealthTimer >= 75f)
+                    _seq.SetObjective("Evade the Siege Cruiser and stay below 45m radar ceiling");
+                    if (_stealthTimer >= 140f)
                     {
                         gm.RadarDetectionPct = 0f;
                         if (_enemyVessel != null) Destroy(_enemyVessel);
@@ -349,35 +376,41 @@ namespace BlockfallSkies
                         gm.SetCutsceneDroneFocus(null);
                         _chaseTimer = 0f;
                         _chaseStage = 1;
+                        _lineA = _lineB = _lineC = false;
                         _droneFireTimer = 1.8f;
                         _seq.SaveCheckpoint(7, playerTf.position, playerTf.rotation, gm.Player.Speed, 0, gm.MissionTimer);
                         gm.TriggerCheckpointToast();
-                        _seq.SetBeat(7, MissionMode.Play, "Evade Hunter Swarm below 42m! Stage 1/3 (0/150s)");
+                        _seq.SetBeat(7, MissionMode.Play, "Stay in control and stay alive below 42m until help arrives!");
                     }
                     break;
 
-                case 7: // 3-Stage Escalating Drone Pursuit (150s total: 4 -> 6 -> 8 drones)
+                case 7: // 3-Stage Escalating Drone Pursuit (220s total, NO countdown timer shown!)
                     _chaseTimer += Time.deltaTime;
-                    if (_chaseStage == 1 && _chaseTimer >= 50f)
+                    if (_chaseStage == 1 && _chaseTimer >= 70f)
                     {
                         _chaseStage = 2;
-                        AddDronesToSwarm(playerTf, 2); // 6 drones
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Two more hunters dropping in! Wait, look at that bank angle between the towers. Who taught this pilot?", 4.2f);
+                        AddDronesToSwarm(playerTf, 2);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Two more hunters dropping in! Wait, look at that bank angle between the towers. Who taught this pilot?", 4.4f);
                     }
-                    if (!_wingClipTriggered && _chaseTimer >= 75f)
+                    if (!_wingClipTriggered && _chaseTimer >= 115f)
                     {
                         _wingClipTriggered = true;
                         gm.PlayerPlane.DamageAtWorldPoint(playerTf.position + playerTf.right * 3f, 4);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Right wing clipped! Whoever is flying that box, hold together, interceptors are inbound!", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Right wing clipped! Whoever is flying that box, hold together, interceptors are launching from Highway Nine!", 4.4f);
                     }
-                    if (_chaseStage == 2 && _chaseTimer >= 100f)
+                    if (_chaseStage == 2 && _chaseTimer >= 150f)
                     {
                         _chaseStage = 3;
-                        AddDronesToSwarm(playerTf, 2); // 8 drones
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Eight drones closing to knife range! Stay below 42 meters, thirty seconds to intercept!", 4.2f);
+                        AddDronesToSwarm(playerTf, 2);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Eight drones closing to knife range! Stay below the rooftops, Patchwork Lead is pushing full afterburner!", 4.4f);
+                    }
+                    if (!_lineC && _chaseTimer >= 190f)
+                    {
+                        _lineC = true;
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "We see your smoke trail over District Four! Hang on, thirty seconds out!", 4.0f);
                     }
 
-                    float dist = _chaseStage == 3 ? Mathf.Lerp(24f, 11f, (_chaseTimer - 100f) / 50f) : 28f;
+                    float dist = _chaseStage == 3 ? Mathf.Lerp(24f, 10f, (_chaseTimer - 150f) / 70f) : 28f;
                     UpdateSwarmPositions(playerTf, dist, 46f);
 
                     _droneFireTimer -= Time.deltaTime;
@@ -389,40 +422,48 @@ namespace BlockfallSkies
                             FireDroneAttack(shooter.transform.position, playerTf.position + playerTf.forward * 8f);
                     }
 
-                    _seq.SetObjective($"Survive Swarm Stage {_chaseStage}/3 below 42m ({_chaseTimer:0}/150s)");
-                    if (_chaseTimer >= 150f)
+                    _seq.SetObjective("Stay in control and stay alive below 42m until help arrives!");
+                    if (_chaseTimer >= 220f)
                     {
                         StartNearDeathRescueCutscene(playerTf);
                     }
                     break;
 
-                case 8: // Near-Death Climax (0-4.5s) -> Distant 650m Ally Jets Screaming In (4.5-22s)
-                    UpdateSwarmPositions(playerTf, 8.5f, 55f);
+                case 8: // Dynamic Tracking Rescue Cutscene:
+                        // 0-5s: Drones right behind Kite powering up massive red charge orbs ->
+                        // 5-10s: Hard cut to FOLLOW CAMERA on the 2 friendly jets screaming in ->
+                        // 10-18s: Follow allies diving through the swarm, firing missiles & cyan bursts to destroy every drone!
+                    UpdateSwarmPositions(playerTf, 8.5f, 60f);
 
-                    if (_rescueShot == 0 && _seq.BeatElapsed >= 4.5f)
+                    // Pulse & grow red charge orbs on drone noses during 0-12s
+                    float orbScale = Mathf.Lerp(0.8f, 3.6f, Mathf.Clamp01(_seq.BeatElapsed / 5.0f));
+                    foreach (var orb in _chargeOrbs)
+                    {
+                        if (orb != null && orb.activeInHierarchy)
+                            orb.transform.localScale = Vector3.one * orbScale;
+                    }
+
+                    if (_rescueShot == 0 && _seq.BeatElapsed >= 5.0f)
                     {
                         _rescueShot = 1;
-                        // Shot 2: Wide horizon shot looking up at 2 Patchwork fighters streaking in from 650m away!
                         SpawnFriendlyRescueJets(playerTf);
-                        Vector3 camPos = playerTf.position - playerTf.forward * 52f - Vector3.up * 12f;
-                        gm.SetCustomCutsceneCamera(camPos, playerTf.position + playerTf.forward * 220f + Vector3.up * 80f);
+                        // Camera cuts directly to follow the incoming friendly fighter jets!
+                        gm.SetCutsceneDroneFocus(null);
+                        gm.SetCutsceneFollowTarget(_friendlyJets[0].transform, new Vector3(10f, 5f, -22f), _droneSwarm[0].transform);
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Hold your line, Freight Two-Six! Patchwork Lead, cleared hot, burners to the wall!", 4.6f);
                     }
-                    else if (_rescueShot == 1 && _seq.BeatElapsed >= 9.5f)
+                    else if (_rescueShot == 1 && _seq.BeatElapsed >= 10.5f)
                     {
                         _rescueShot = 2;
-                        // Shot 3: Side tracking shot as allies slash past at 195 m/s firing cyan bursts
-                        gm.SetCustomCutsceneCamera(playerTf.position + playerTf.right * 26f + Vector3.up * 4f, playerTf.position - playerTf.forward * 10f);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Four splashed! Pulling around for the rest, stay level, cargo!", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Weapons free! Splash those hunters!", 3.6f);
                     }
 
-                    // Move friendly jets at supersonic 195 m/s toward the swarm behind Kite
                     for (int i = 0; i < _friendlyJets.Count; i++)
                     {
                         var jet = _friendlyJets[i];
                         if (jet == null) continue;
                         Vector3 passSlot = playerTf.position - playerTf.forward * 14f + playerTf.right * (i == 0 ? -13f : 13f) + Vector3.up * 4f;
-                        float spd = _seq.BeatElapsed < 13.5f ? 195f : 38f;
+                        float spd = _seq.BeatElapsed < 14.5f ? 140f : 38f;
                         jet.transform.position = Vector3.MoveTowards(jet.transform.position, passSlot, spd * Time.deltaTime);
 
                         var targetDrone = _dronesDestroyedInCutscene < _droneSwarm.Count ? _droneSwarm[_dronesDestroyedInCutscene] : null;
@@ -438,7 +479,7 @@ namespace BlockfallSkies
                         }
                     }
 
-                    int targetKills = Mathf.FloorToInt((_seq.BeatElapsed - 8.5f) / 1.1f);
+                    int targetKills = Mathf.FloorToInt((_seq.BeatElapsed - 9.2f) / 1.0f);
                     while (_dronesDestroyedInCutscene < targetKills && _dronesDestroyedInCutscene < _droneSwarm.Count)
                     {
                         var d = _droneSwarm[_dronesDestroyedInCutscene];
@@ -448,11 +489,13 @@ namespace BlockfallSkies
                             d.SetActive(false);
                         }
                         _dronesDestroyedInCutscene++;
+                        if (_dronesDestroyedInCutscene < _droneSwarm.Count && _droneSwarm[_dronesDestroyedInCutscene] != null && _friendlyJets.Count > 0)
+                            gm.SetCutsceneFollowTarget(_friendlyJets[0].transform, new Vector3(12f, 6f, -24f), _droneSwarm[_dronesDestroyedInCutscene].transform);
                     }
 
                     if (_seq.BeatElapsed >= 19.5f)
                     {
-                        gm.SetCustomCutsceneCamera(null, null);
+                        gm.SetCutsceneFollowTarget(null, Vector3.zero, null);
                         gm.SetCutsceneDroneFocus(null);
                         gm.PlayerPlane.AttachEmbeddedDrone();
                         _seq.SetBeat(9, MissionMode.Cutscene, "DEBRIEF: WHAT WE LOST, AND WHAT COMES NEXT");
@@ -479,9 +522,34 @@ namespace BlockfallSkies
         {
             _rescueShot = 0;
             _dronesDestroyedInCutscene = 0;
-            GameLoopManager.Instance.SetCutsceneDroneFocus(_droneSwarm.Count > 0 ? _droneSwarm[0].transform : playerTf);
-            _seq.SetBeat(8, MissionMode.Cutscene, "DANGER CLOSE: SWARM ON YOUR TAILCONE!");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Kite! Eight drones on your tailcone! Brace for impact!", 4.2f);
+            foreach (var o in _chargeOrbs) if (o != null) Destroy(o);
+            _chargeOrbs.Clear();
+
+            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var orbMat = new Material(flat);
+            orbMat.SetColor("_BaseColor", Palette.LatticeCore);
+            orbMat.SetColor("_EmissionColor", Palette.LatticeCore * 3.5f);
+
+            foreach (var d in _droneSwarm)
+            {
+                if (d == null || !d.activeSelf) continue;
+                var orb = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                orb.transform.SetParent(d.transform, false);
+                orb.transform.localPosition = new Vector3(0f, 0f, 1.8f);
+                orb.transform.localScale = Vector3.one * 0.8f;
+                Destroy(orb.GetComponent<Collider>());
+                orb.GetComponent<MeshRenderer>().sharedMaterial = orbMat;
+                _chargeOrbs.Add(orb);
+            }
+
+            // Dynamic camera riding ahead of Kite's nose looking straight back at the charging drones!
+            GameLoopManager.Instance.SetCutsceneFollowTarget(
+                playerTf,
+                new Vector3(7f, 4f, 18f),
+                _droneSwarm.Count > 0 ? _droneSwarm[0].transform : playerTf);
+
+            _seq.SetBeat(8, MissionMode.Cutscene, "DANGER CLOSE: DRONES CHARGING FATAL VOLLEY!");
+            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Kite! Eight drones locked onto your tailcone, they are charging a fatal volley!", 4.5f);
         }
 
         private void TriggerBlackoutCutscene()

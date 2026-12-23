@@ -80,13 +80,13 @@ namespace BlockfallSkies
             _targetBox.sizeDelta = new Vector2(26f, 26f);
             _targetBox.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-            // Top-left backing + flight stats
-            CreateBackdrop(canvasGo.transform, new Vector2(20, -20), new Vector2(0, 1), new Vector2(460, 120));
-            _statsText = CreateLabel(canvasGo.transform, "Stats", new Vector2(34, -30), new Vector2(0, 1), new Vector2(0, 1), 24);
+            // Top-left backing + flight stats (positioned below letterbox bar)
+            CreateBackdrop(canvasGo.transform, new Vector2(20, -82), new Vector2(0, 1), new Vector2(460, 110));
+            _statsText = CreateLabel(canvasGo.transform, "Stats", new Vector2(34, -92), new Vector2(0, 1), new Vector2(0, 1), 22);
 
             // Top-right backing + target info
-            CreateBackdrop(canvasGo.transform, new Vector2(-20, -20), new Vector2(1, 1), new Vector2(440, 96));
-            _targetText = CreateLabel(canvasGo.transform, "Target", new Vector2(-34, -30), new Vector2(1, 1), new Vector2(1, 1), 24);
+            CreateBackdrop(canvasGo.transform, new Vector2(-20, -82), new Vector2(1, 1), new Vector2(440, 92));
+            _targetText = CreateLabel(canvasGo.transform, "Target", new Vector2(-34, -92), new Vector2(1, 1), new Vector2(1, 1), 22);
             _targetText.alignment = TextAlignmentOptions.TopRight;
 
             // Top-center Mission Objective banner
@@ -228,7 +228,7 @@ namespace BlockfallSkies
             }
 
             var ds = DialogueSystem.Instance;
-            _radioText.text = (ds != null && ds.HasActiveLine) ? ds.GetFormattedLine() : gm.RadioLine;
+            _radioText.text = (ds != null && ds.HasActiveLine) ? ds.GetFormattedLine() : (gm.IsCampaignMode ? "" : gm.RadioLine);
 
             bool isCutscene = gm.IsCampaignMode && gm.Sequencer != null && gm.Sequencer.CurrentMode == MissionMode.Cutscene;
             _letterboxTop.SetActive(isCutscene);
@@ -422,28 +422,30 @@ namespace BlockfallSkies
 
         private void BuildBriefingPanel(Transform parent)
         {
+            // Ace Combat-style side/bottom tactical briefing overlay leaving 75% of the live 3D world flyover visible
             _briefingPanel = new GameObject("BriefingPanel");
             _briefingPanel.transform.SetParent(parent, false);
             var bg = _briefingPanel.AddComponent<Image>();
-            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.94f);
+            bg.color = new Color(Palette.HudPanel.r, Palette.HudPanel.g, Palette.HudPanel.b, 0.84f);
             var rt = bg.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(920, 520);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 0f);
+            rt.anchoredPosition = new Vector2(28f, 28f);
+            rt.sizeDelta = new Vector2(680f, 430f);
 
-            _briefingTitle = CreateLabel(_briefingPanel.transform, "BriefTitle", new Vector2(0, 200), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 34);
-            _briefingTitle.alignment = TextAlignmentOptions.Center;
+            _briefingTitle = CreateLabel(_briefingPanel.transform, "BriefTitle", new Vector2(24, -18), new Vector2(0f, 1f), new Vector2(0f, 1f), 28);
+            _briefingTitle.alignment = TextAlignmentOptions.TopLeft;
             _briefingTitle.color = Palette.EngineGlow;
 
-            _briefingBody = CreateLabel(_briefingPanel.transform, "BriefBody", new Vector2(0, 30), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 20);
+            _briefingBody = CreateLabel(_briefingPanel.transform, "BriefBody", new Vector2(24, -66), new Vector2(0f, 1f), new Vector2(0f, 1f), 17);
             _briefingBody.alignment = TextAlignmentOptions.TopLeft;
-            _briefingBody.rectTransform.sizeDelta = new Vector2(820, 280);
+            _briefingBody.rectTransform.sizeDelta = new Vector2(630f, 260f);
 
-            _briefingSalvage = CreateLabel(_briefingPanel.transform, "BriefSalvage", new Vector2(-200, -170), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), 22);
+            _briefingSalvage = CreateLabel(_briefingPanel.transform, "BriefSalvage", new Vector2(24, -340), new Vector2(0f, 1f), new Vector2(0f, 1f), 18);
             _briefingSalvage.color = Palette.TargetAccent;
 
-            CreateButton(_briefingPanel.transform, "BriefRepairBtn", "REPAIR (-5 SALVAGE)", new Vector2(20, -185), () =>
+            CreateButton(_briefingPanel.transform, "BriefRepairBtn", "REPAIR (-5 SALVAGE)", new Vector2(-130, -170), () =>
                 GameLoopManager.Instance.RepairPlayerWithSalvage());
-            CreateButton(_briefingPanel.transform, "BriefLaunchBtn", "LAUNCH SORTIE", new Vector2(280, -185), () =>
+            CreateButton(_briefingPanel.transform, "BriefLaunchBtn", "LAUNCH SORTIE", new Vector2(140, -170), () =>
                 GameLoopManager.Instance.LaunchFromBriefing());
         }
 

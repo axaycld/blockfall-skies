@@ -39,12 +39,22 @@ namespace BlockfallSkies
         private Transform _cutscenePillarFocus;
         private Transform _cutsceneDroneFocus;
         private Transform _cutsceneVesselFocus;
+        private Transform _cutFollowTarget;
+        private Transform _cutLookTarget;
+        private Vector3 _cutFollowOffset;
         private Vector3? _customCutPos;
         private Vector3? _customCutLook;
         private Vector3 _cutStartPos;
         private Quaternion _cutStartRot;
         private float _cutsceneBlend;
         private bool _introOverviewCamera;
+
+        public void SetCutsceneFollowTarget(Transform followTarget, Vector3 localOffset, Transform lookTarget = null)
+        {
+            _cutFollowTarget = followTarget;
+            _cutFollowOffset = localOffset;
+            _cutLookTarget = lookTarget;
+        }
 
         public void SetCustomCutsceneCamera(Vector3? pos, Vector3? look)
         {
@@ -120,9 +130,11 @@ namespace BlockfallSkies
         {
             IsCampaignMode = missionNum > 0;
             CurrentMissionNumber = missionNum;
+            RadioLine = "";
             _mission1.Cleanup();
             _mission2.Cleanup();
             _mission3.Cleanup();
+            _cutFollowTarget = null;
             Sequencer.StopMission();
             DialogueSystem.Instance.ClearAll();
             RadarDetectionPct = 0f;
@@ -543,6 +555,26 @@ namespace BlockfallSkies
         private void UpdateCamera()
         {
             if (_camTf == null || Player == null) return;
+
+            if (State == LoopState.Briefing)
+            {
+                // Ace Combat-style live 3D camera flyover during Pre-Sortie Briefing
+                float t = Time.time * 0.14f;
+                Vector3 focus = CurrentMissionNumber == 3 ? new Vector3(0f, 35f, 220f) : new Vector3(0f, 75f, 20f);
+                Vector3 orbitPos = focus + new Vector3(Mathf.Cos(t) * 210f, 95f + Mathf.Sin(t * 1.5f) * 20f, Mathf.Sin(t) * 210f);
+                _camTf.position = Vector3.Lerp(_camTf.position, orbitPos, 2.5f * Time.deltaTime);
+                _camTf.rotation = Quaternion.Slerp(_camTf.rotation, Quaternion.LookRotation(focus - _camTf.position, Vector3.up), 3f * Time.deltaTime);
+                return;
+            }
+
+            if (_cutFollowTarget != null)
+            {
+                Vector3 desired = _cutFollowTarget.TransformPoint(_cutFollowOffset);
+                _camTf.position = Vector3.Lerp(_camTf.position, desired, 9f * Time.deltaTime);
+                Vector3 lookAt = _cutLookTarget != null ? _cutLookTarget.position : _cutFollowTarget.position;
+                _camTf.rotation = Quaternion.Slerp(_camTf.rotation, Quaternion.LookRotation(lookAt - _camTf.position, Vector3.up), 10f * Time.deltaTime);
+                return;
+            }
 
             if (_customCutPos.HasValue && _customCutLook.HasValue)
             {
