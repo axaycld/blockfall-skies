@@ -39,13 +39,13 @@ namespace BlockfallSkies
         private int _leftWingMax, _leftWingNow;
         private int _rightWingMax, _rightWingNow;
         private int _engineMax, _engineNow;
-        private int _totalMax, _totalNow;
+        private int _destructibleMax, _destructibleNow;
 
         public float LeftWingRatio => _leftWingMax > 0 ? (float)_leftWingNow / _leftWingMax : 1f;
         public float RightWingRatio => _rightWingMax > 0 ? (float)_rightWingNow / _rightWingMax : 1f;
         public float EngineRatio => _engineMax > 0 ? (float)_engineNow / _engineMax : 1f;
-        public float IntegrityRatio => _totalMax > 0 ? (float)_totalNow / _totalMax : 1f;
-        public bool IsDestroyed => _totalNow <= 0 || IntegrityRatio <= 0.15f;
+        public float IntegrityRatio => _destructibleMax > 0 ? (float)_destructibleNow / _destructibleMax : 1f;
+        public bool IsDestroyed => _destructibleNow <= 0;
 
         private void Awake()
         {
@@ -69,7 +69,7 @@ namespace BlockfallSkies
                 if (cell.BlockObj != null) Destroy(cell.BlockObj);
             }
             _cells.Clear();
-            _leftWingMax = _rightWingMax = _engineMax = _totalMax = 0;
+            _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
             // Uniform 1:1:1 cube grid fuselage spine (Z: -5 to +6)
             for (int z = -5; z <= 6; z++)
@@ -124,7 +124,7 @@ namespace BlockfallSkies
                 if (cell.BlockObj != null) Destroy(cell.BlockObj);
             }
             _cells.Clear();
-            _leftWingMax = _rightWingMax = _engineMax = _totalMax = 0;
+            _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
             // C-130 style voxel cargo plane (mottled olive/sage camo, tall stepped tail, 4 engines)
             for (int z = -6; z <= 6; z++)
@@ -343,12 +343,15 @@ namespace BlockfallSkies
             _leftWingMax = _leftWingNow = 0;
             _rightWingMax = _rightWingNow = 0;
             _engineMax = _engineNow = 0;
-            _totalMax = _cells.Count;
-            _totalNow = 0;
+            _destructibleMax = _destructibleNow = 0;
 
             foreach (var c in _cells)
             {
-                if (c.Intact) _totalNow++;
+                if (c.Role != VoxelRole.Cockpit)
+                {
+                    _destructibleMax++;
+                    if (c.Intact) _destructibleNow++;
+                }
                 switch (c.Role)
                 {
                     case VoxelRole.LeftWing:
