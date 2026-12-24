@@ -2,10 +2,10 @@ Shader "BlockfallSkies/VoxelEnergyBeam"
 {
     Properties
     {
-        _CoreColor ("Core Color", Color) = (0.72, 0.94, 1.0, 1.0)
-        _OuterColor ("Outer Glow Color", Color) = (0.07, 0.42, 0.95, 1.0)
-        _Intensity ("HDR Intensity", Range(0.2, 4.0)) = 1.35
-        _ScrollSpeed ("Pulse Speed", Range(0.0, 5.0)) = 1.2
+        _CoreColor ("Core Color", Color) = (0.78, 0.96, 1.0, 1.0)
+        _OuterColor ("Outer Glow Color", Color) = (0.10, 0.50, 1.0, 1.0)
+        _Intensity ("HDR Intensity", Range(0.2, 4.0)) = 1.18
+        _ScrollSpeed ("Pulse Speed", Range(0.0, 5.0)) = 1.15
     }
     SubShader
     {
@@ -59,19 +59,19 @@ Shader "BlockfallSkies/VoxelEnergyBeam"
                 float3 V = normalize(_WorldSpaceCameraPos - IN.posWS);
                 float facing = abs(dot(N, V));
 
-                // Soft translucent volumetric mist column (matching Ref Image 2: rich blue outer halo, soft white-cyan core)
-                float core = pow(facing, 4.8);
-                float halo = pow(facing, 1.85);
+                // Soft hazy blue plasma column with luminous core (Ref Image 2!)
+                float core = pow(facing, 5.2);
+                float halo = pow(facing, 2.0);
 
-                float wave1 = sin(IN.uv.y * 22.0 + _Time.y * _ScrollSpeed * 3.8) * 0.5 + 0.5;
-                float wave2 = sin(IN.uv.y * 54.0 - _Time.y * _ScrollSpeed * 2.0) * 0.5 + 0.5;
-                float pulse = 0.80 + 0.20 * (wave1 * 0.65 + wave2 * 0.35);
+                // Delicate floating energy motes / vertical streaks inside the beam
+                float streak = sin(IN.uv.x * 48.0 + sin(IN.uv.y * 12.0 + _Time.y * 2.0)) * 0.5 + 0.5;
+                float wave = sin(IN.uv.y * 26.0 + _Time.y * _ScrollSpeed * 4.0) * 0.5 + 0.5;
+                float pulse = 0.78 + 0.22 * (wave * 0.65 + streak * 0.35);
 
-                // Smooth fade out toward the bottom & top so it blends organically into city & citadel
-                float vFade = smoothstep(0.0, 0.14, IN.uv.y) * smoothstep(1.0, 0.92, IN.uv.y);
+                float vFade = smoothstep(0.0, 0.16, IN.uv.y) * smoothstep(1.0, 0.90, IN.uv.y);
 
                 half3 col = lerp(_OuterColor.rgb, _CoreColor.rgb, core) * _Intensity * pulse;
-                float alpha = saturate(halo * 0.72 * vFade);
+                float alpha = saturate(halo * 0.68 * vFade);
                 return half4(col * alpha, alpha);
             }
             ENDHLSL

@@ -21,6 +21,7 @@ namespace BlockfallSkies
         private readonly List<Material> _pillarMats = new();
 
         private GameObject _redPlatform;
+        private int _redPlatformIndex;
         private GameObject _enemyVessel;
         private int _ringsCleared;
         private float _blockSpawnTimer;
@@ -136,6 +137,7 @@ namespace BlockfallSkies
             foreach (var f in _friendlyJets) if (f != null) Destroy(f);
             _friendlyJets.Clear();
             if (_enemyVessel != null) Destroy(_enemyVessel);
+            for (int i = 0; i < 6; i++) CinematicVisuals.SetCitadelAlert(i, 0f);
         }
 
         private void BuildGlowingCityWindows()
@@ -264,6 +266,7 @@ namespace BlockfallSkies
                     }
 
                     float redT = Mathf.Clamp01((_seq.BeatElapsed - 1.2f) / 3.0f);
+                    CinematicVisuals.SetCitadelAlert(_redPlatformIndex, redT);
                     Color pillarCol = Color.Lerp(Palette.EngineGlow, Palette.LatticeCore, redT);
                     foreach (var m in _pillarMats)
                     {
@@ -573,7 +576,7 @@ namespace BlockfallSkies
                 var p = GameObject.Find($"LatticePlatform_{i}");
                 if (p == null) continue;
                 float d = Vector3.Distance(playerTf.position, p.transform.position);
-                if (d < bestDist) { bestDist = d; _redPlatform = p; }
+                if (d < bestDist) { bestDist = d; _redPlatform = p; _redPlatformIndex = i; }
             }
 
             if (_redPlatform != null)

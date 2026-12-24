@@ -75,20 +75,20 @@ namespace BlockfallSkies
         }
 
         /// <summary>
-        /// High-density micro-voxel city building matching Ref Image 1:
-        /// stepped setbacks, dark concrete shell, and separate HDR lit windows/neon mesh (for M1 blackout).
+        /// High-density micro-voxel city building matching Ref Image 2:
+        /// wide urban blocks with cornices & recessed horizontal warm windows (0..4), or Hero Skyscrapers (5..6).
         /// </summary>
-        public static GameObject CreateCityBuilding(Vector3 pos, int floors, float width, bool litWindows, List<GameObject> windowStore = null)
+        public static GameObject CreateCityBuilding(Vector3 pos, int floors, float width, bool litWindows, List<GameObject> windowStore = null, int forcedVariant = -1)
         {
             var root = new GameObject("ValmoraBuilding");
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(0f, Random.Range(0, 4) * 90f, 0f);
 
-            int variant = Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % 4;
+            int variant = forcedVariant >= 0 ? forcedVariant : (Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % 5);
             var (shellMesh, lightsMesh) = MicroVoxelHeroModels.GetCityBuildingArchetype(variant);
 
-            float sx = Mathf.Clamp(width / 11.5f, 0.95f, 2.25f);
-            float sy = Mathf.Clamp(floors / 3.8f, 0.75f, 3.65f);
+            float sx = variant >= 5 ? Mathf.Clamp(width / 16f, 1.15f, 1.65f) : Mathf.Clamp(width / 19f, 0.95f, 1.45f);
+            float sy = variant >= 5 ? Mathf.Clamp(floors / 8.5f, 1.25f, 1.95f) : Mathf.Clamp(floors / 5.2f, 0.72f, 1.45f);
             root.transform.localScale = new Vector3(sx, sy, sx);
 
             var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
@@ -146,16 +146,16 @@ namespace BlockfallSkies
             col.center = new Vector3(0f, 4f, 0f);
             col.size = new Vector3(72f, 22f, 72f);
 
-            // 4 Subtle tapered side thruster plumes (Ref Image 2: delicate cyan exhaust jets, not stiff white poles!)
-            float sideOff = 11f * 2.2f * 2.1f;
-            Vector3[] sideDirs = { new(-sideOff, -34f, -sideOff), new(sideOff, -34f, -sideOff), new(-sideOff, -34f, sideOff), new(sideOff, -34f, sideOff) };
+            // 4 Subtle tapered side thruster plumes aligned to the 4 corner thruster legs (Ref Image 2!)
+            float sideOff = 13f * 1.75f * 2.1f;
+            Vector3[] sideDirs = { new(-sideOff, -42f, -sideOff), new(sideOff, -42f, -sideOff), new(-sideOff, -42f, sideOff), new(sideOff, -42f, sideOff) };
             for (int i = 0; i < sideDirs.Length; i++)
             {
                 var sb = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 sb.name = $"SideBeam_{i}";
                 sb.transform.SetParent(root.transform, false);
                 sb.transform.localPosition = sideDirs[i];
-                sb.transform.localScale = new Vector3(2.4f, 34f, 2.4f);
+                sb.transform.localScale = new Vector3(2.2f, 26f, 2.2f);
                 Object.Destroy(sb.GetComponent<Collider>());
                 sb.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
             }
@@ -165,7 +165,7 @@ namespace BlockfallSkies
             mainBeam.name = "EnergyBeamVolumetric";
             mainBeam.transform.SetParent(root.transform, false);
             mainBeam.transform.localPosition = new Vector3(0f, -pos.y * 0.5f, 0f);
-            mainBeam.transform.localScale = new Vector3(28f, pos.y * 0.5f, 28f);
+            mainBeam.transform.localScale = new Vector3(26f, pos.y * 0.5f, 26f);
             Object.Destroy(mainBeam.GetComponent<Collider>());
             mainBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
 

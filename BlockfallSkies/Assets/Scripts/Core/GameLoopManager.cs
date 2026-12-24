@@ -346,19 +346,20 @@ namespace BlockfallSkies
                 star.GetComponent<MeshRenderer>().sharedMaterial = starMat;
             }
 
-            // 6 Colossal Floating Lattice Sky Citadels towering at 310m-410m altitude across the skyline!
+            // 6 Colossal Floating Lattice Sky Citadels arranged in the Ref Image 2 staggered skyline!
             Vector3[] citadelPositions =
             {
-                new(230f, 325f, 560f),   // Forward-right hero citadel visible straight from takeoff
-                new(-340f, 360f, 620f),  // Forward-left citadel
-                new(680f, 340f, 110f),   // East harbor citadel
-                new(-660f, 385f, -40f),  // West district citadel
-                new(420f, 315f, -640f),  // South-east citadel
-                new(-440f, 355f, -580f)  // South-west citadel
+                new(165f, 295f, 440f),   // Hero Center-Right Citadel (Citadel Three in M1!)
+                new(-260f, 330f, 540f),  // Mid-Left Citadel
+                new(-40f, 275f, 720f),   // Distant Center Citadel
+                new(520f, 310f, 560f),   // Far-Right Citadel
+                new(460f, 325f, -520f),  // South-East Citadel
+                new(-440f, 340f, -500f)  // South-West Citadel
             };
             for (int i = 0; i < citadelPositions.Length; i++)
             {
                 VoxelModels.CreateLatticeCitadel($"LatticePlatform_{i}", citadelPositions[i]);
+                CinematicVisuals.RegisterCitadel(i, citadelPositions[i], 380f);
             }
 
             // Valmora Highway Nine Runway: asphalt tiles, glowing centerline dashes, edge lamps & ATC Control Tower
@@ -413,85 +414,60 @@ namespace BlockfallSkies
             Destroy(atcBeacon.GetComponent<Collider>());
             atcBeacon.GetComponent<MeshRenderer>().sharedMaterial = beaconMat;
 
-            // Massive 1.5km x 1.5km Valmora Coastal Metropolis Island Platform
+            // Illuminated Wet-Asphalt Valmora City Ground (warm golden streetlamp pools, lane dashes, sidewalks & Citadel glow!)
             var cityGround = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cityGround.name = "ValmoraCityGround";
             cityGround.transform.position = new Vector3(0f, 0.1f, 20f);
             cityGround.transform.localScale = new Vector3(1520f, 0.6f, 1520f);
             Destroy(cityGround.GetComponent<Collider>());
-            var groundMat = new Material(flatShader);
-            groundMat.SetColor("_BaseColor", Palette.Hex("#111722"));
-            cityGround.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
+            Shader groundShader = Shader.Find("BlockfallSkies/VoxelCityGround") ?? flatShader;
+            cityGround.GetComponent<MeshRenderer>().sharedMaterial = new Material(groundShader);
 
-            // Expansive Highway Grid + Warm Streetlamps + Sidewalk Voxel Trees
-            var roadMat = new Material(flatShader);
-            roadMat.SetColor("_BaseColor", Palette.HudPanel);
-            for (int rx = -630; rx <= 630; rx += 140)
+            // Sidewalk Voxel Trees along the 96m urban avenues
+            for (int rx = -576; rx <= 576; rx += 96)
             {
-                if (Mathf.Abs(rx) < 35) continue;
-                var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                road.name = "CityRoad";
-                road.transform.position = new Vector3(rx, 0.5f, 20f);
-                road.transform.localScale = new Vector3(18f, 0.5f, 1460f);
-                Destroy(road.GetComponent<Collider>());
-                road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
-
-                for (int tz = -620; tz <= 640; tz += 120)
-                {
-                    VoxelModels.CreateVoxelTree(new Vector3(rx + 13f, 0.4f, tz));
-                    var sl = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    sl.transform.position = new Vector3(rx - 11f, 7.5f, tz);
-                    sl.transform.localScale = new Vector3(1.2f, 1.2f, 1.2f);
-                    Destroy(sl.GetComponent<Collider>());
-                    sl.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
-                }
-            }
-            for (int rz = -620; rz <= 660; rz += 150)
-            {
-                var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                road.name = "CityCrossRoad";
-                road.transform.position = new Vector3(0f, 0.5f, rz);
-                road.transform.localScale = new Vector3(1460f, 0.5f, 18f);
-                Destroy(road.GetComponent<Collider>());
-                road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
+                if (Mathf.Abs(rx) < 40) continue;
+                for (int tz = -576; tz <= 576; tz += 96)
+                    VoxelModels.CreateVoxelTree(new Vector3(rx + 12f, 0.4f, tz + 18f));
             }
 
-            // Wall-to-Wall Dense Valmora Metropolis on Structured City Blocks (ZERO empty black gaps!)
-            // 440+ packed buildings across Downtown Skyscrapers, Mid-rise Blocks & Outer Harbor Districts
-            for (int gx = -660; gx <= 660; gx += 48)
+            // Wall-to-Wall Dense Urban City Blocks (Ref Image 2!):
+            // 4 wide chunky low/mid-rise buildings packed inside EVERY 96m city block quadrant!
+            for (int bx = -624; bx <= 624; bx += 96)
             {
-                for (int gz = -620; gz <= 660; gz += 48)
+                for (int bz = -576; bz <= 624; bz += 96)
                 {
-                    // Skip major avenue intersections for clean street corridors
-                    if (Mathf.Abs(gx) % 140 < 16 || Mathf.Abs(gz) % 150 < 16) continue;
-                    // Keep Highway Nine runway & immediate takeoff lane completely clear!
-                    if (Mathf.Abs(gx) < 44 && gz > -320 && gz < 65) continue;
-
-                    float jx = gx + Random.Range(-7f, 7f);
-                    float jz = gz + Random.Range(-7f, 7f);
-                    float distFromCore = new Vector2(jx, jz - 60f).magnitude;
-                    if (distFromCore > 730f) continue;
-
-                    int floors;
-                    float width;
-                    if (distFromCore < 320f)
+                    float[] qOff = { -22f, 22f };
+                    foreach (float ox in qOff)
+                    foreach (float oz in qOff)
                     {
-                        floors = Random.Range(5, 14);
-                        width = Random.Range(18f, 26f);
-                    }
-                    else if (distFromCore < 540f)
-                    {
-                        floors = Random.Range(3, 9);
-                        width = Random.Range(16f, 23f);
-                    }
-                    else
-                    {
-                        floors = Random.Range(2, 6);
-                        width = Random.Range(15f, 22f);
-                    }
+                        float x = bx + ox + Random.Range(-3.5f, 3.5f);
+                        float z = bz + oz + Random.Range(-3.5f, 3.5f);
 
-                    VoxelModels.CreateCityBuilding(new Vector3(jx, 0.4f, jz), floors, width, true);
+                        // Keep Highway Nine runway & takeoff approach completely clear!
+                        if (Mathf.Abs(x) < 46f && z > -320f && z < 65f) continue;
+                        if (new Vector2(x, z - 20f).magnitude > 720f) continue;
+
+                        int floors = Random.Range(3, 8);
+                        float width = Random.Range(20f, 26f);
+                        VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, width, true);
+                    }
                 }
+            }
+
+            // 6 Distinct Hero Landmark Skyscrapers rising above the mid-rise skyline (Ref Image 2: Art-Deco Spire & Cyan Glass Towers!)
+            (Vector3 pos, int variant, int floors)[] heroTowers =
+            {
+                (new Vector3(72f, 0.4f, 220f), 5, 13),   // Center-left Stepped Art-Deco Spire Tower!
+                (new Vector3(245f, 0.4f, 275f), 6, 12),  // Center-right Modern Cyan-Lit Glass Tower!
+                (new Vector3(-135f, 0.4f, 260f), 6, 11), // West Cyan Tower
+                (new Vector3(-215f, 0.4f, 110f), 5, 12), // West Art-Deco Spire
+                (new Vector3(295f, 0.4f, 65f), 5, 11),   // East Art-Deco Spire
+                (new Vector3(105f, 0.4f, 415f), 6, 13)   // Harbor Beacon Tower
+            };
+            foreach (var ht in heroTowers)
+            {
+                VoxelModels.CreateCityBuilding(ht.pos, ht.floors, 24f, true, null, ht.variant);
             }
         }
 

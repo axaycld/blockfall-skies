@@ -21,6 +21,32 @@ namespace BlockfallSkies
         private struct TrafficCar { public Transform Tf; public Vector3 Dir; public float Speed; public float Limit; }
         private readonly List<TrafficCar> _traffic = new();
 
+        private static readonly Vector4[] _citadelPos = new Vector4[6];
+        private static readonly Vector4[] _citadelCol = new Vector4[6];
+
+        public static void RegisterCitadel(int index, Vector3 pos, float radius = 340f)
+        {
+            if (index < 0 || index >= 6) return;
+            _citadelPos[index] = new Vector4(pos.x, pos.y, pos.z, radius);
+            _citadelCol[index] = new Vector4(0.18f, 0.68f, 1.0f, 1.35f);
+            PushCitadelUniforms();
+        }
+
+        public static void SetCitadelAlert(int index, float alertT)
+        {
+            if (index < 0 || index >= 6) return;
+            Vector4 normal = new Vector4(0.18f, 0.68f, 1.0f, 1.35f);
+            Vector4 redAlert = new Vector4(1.0f, 0.28f, 0.08f, 2.35f);
+            _citadelCol[index] = Vector4.Lerp(normal, redAlert, Mathf.Clamp01(alertT));
+            PushCitadelUniforms();
+        }
+
+        private static void PushCitadelUniforms()
+        {
+            Shader.SetGlobalVectorArray("_CitadelPos", _citadelPos);
+            Shader.SetGlobalVectorArray("_CitadelCol", _citadelCol);
+        }
+
         public void Initialize()
         {
             SetupPostProcessing();
@@ -28,6 +54,7 @@ namespace BlockfallSkies
             BuildStormClouds();
             SetupSkyLightning();
             BuildCityTraffic();
+            PushCitadelUniforms();
         }
 
         private void SetupPostProcessing()
@@ -316,7 +343,7 @@ namespace BlockfallSkies
             {
                 Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
                 _arcMat = new Material(unlit);
-                _arcMat.color = new Color(0.75f, 0.96f, 1.0f, 1.0f) * 3.8f;
+                _arcMat.color = new Color(0.68f, 0.92f, 1.0f, 1.0f) * 2.4f;
             }
 
             for (int i = 0; i < 2; i++)
@@ -325,8 +352,8 @@ namespace BlockfallSkies
                 go.transform.SetParent(transform, false);
                 var lr = go.AddComponent<LineRenderer>();
                 lr.sharedMaterial = _arcMat;
-                lr.startWidth = i == 0 ? 1.45f : 0.85f;
-                lr.endWidth = i == 0 ? 0.95f : 0.45f;
+                lr.startWidth = i == 0 ? 1.15f : 0.65f;
+                lr.endWidth = i == 0 ? 0.80f : 0.35f;
                 lr.useWorldSpace = true;
                 lr.shadowCastingMode = ShadowCastingMode.Off;
                 lr.receiveShadows = false;

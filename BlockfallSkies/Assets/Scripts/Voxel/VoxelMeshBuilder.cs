@@ -4,22 +4,28 @@ using UnityEngine;
 namespace BlockfallSkies
 {
     /// <summary>
-    /// Fast, zero-paywall high-density micro-voxel mesh builder.
-    /// Merges hundreds or thousands of micro-voxels into a single culled Mesh with
-    /// vertex colors (alpha < 0.95 = HDR emissive glow) and face-edge bevel UVs.
+    /// High-density micro-voxel mesh builder with TRUE 3-neighbor per-vertex baked Ambient Occlusion
+    /// (MagicaVoxel / Cycles style crevice shadows) and AO-aware quad triangulation.
     /// </summary>
     public class VoxelGridBuilder
     {
         private readonly Dictionary<Vector3Int, Color> _voxels = new();
         private readonly float _size;
+        private readonly bool _metallicRivets;
 
-        public VoxelGridBuilder(float voxelSize) => _size = voxelSize;
+        public VoxelGridBuilder(float voxelSize, bool metallicRivets = false)
+        {
+            _size = voxelSize;
+            _metallicRivets = metallicRivets;
+        }
 
         public void Set(int x, int y, int z, Color col, bool emissive = false, float glowLevel = 0.6f)
         {
             col.a = emissive ? Mathf.Clamp(1f - glowLevel, 0.05f, 0.90f) : 1f;
             _voxels[new Vector3Int(x, y, z)] = col;
         }
+
+        public void Clear(int x, int y, int z) => _voxels.Remove(new Vector3Int(x, y, z));
 
         public void Box(int x0, int y0, int z0, int x1, int y1, int z1, Color col, bool emissive = false, float glowLevel = 0.6f)
         {
@@ -35,19 +41,51 @@ namespace BlockfallSkies
             if (x != 0) Set(-x, y, z, col, emissive, glowLevel);
         }
 
+        private bool IsSolid(Vector3Int p) => _voxels.TryGetValue(p, out var c) && c.a >= 0.95f;
+
+        private float ComputeVertexAO(Vector3Int neighborPos, Vector3Int tangentA, Vector3Int tangentB)
+        {
+            bool s1 = IsSolid(neighborPos + tangentA);
+            bool s2 = IsSolid(neighborPos + tangentB);
+            bool c  = IsSolid(neighborPos + tangentA + tangentB);
+            int occ = (s1 && s2) ? 3 : (s1 ? 1 : 0) + (s2 ? 1 : 0) + (c ? 1 : 0);
+            return occ switch
+            {
+                0 => 1.00f,
+                1 => 0.78f,
+                2 => 0.56f,
+                _ => 0.38f
+            };
+        }
+
         public Mesh BuildMesh(string name = "MicroVoxelMesh")
         {
-            var verts = new List<Vector3>(_voxels.Count * 12);
-            var norms = new List<Vector3>(_voxels.Count * 12);
-            var cols = new List<Color>(_voxels.Count * 12);
-            var uvs = new List<Vector2>(_voxels.Count * 12);
-            var tris = new List<int>(_voxels.Count * 18);
+            var verts = new List<Vector3>(_voxels.Count * 10);
+            var norms = new List<Vector3>(_voxels.Count * 10);
+            var cols  = new List<Color>(_voxels.Count * 10);
+            var uvs   = new List<Vector2>(_voxels.Count * 10);
+            var uv2s  = new List<Vector2>(_voxels.Count * 10);
+            var tris  = new List<int>(_voxels.Count * 15);
 
             Vector3Int[] dirs =
             {
                 Vector3Int.right, Vector3Int.left,
                 Vector3Int.up, Vector3Int.down,
                 new(0, 0, 1), new(0, 0, -1)
+            };
+
+            // Tangents (U, V) per face matching faceVerts corner signs: (-U,-V), (-U,+V), (+U,+V), (+U,-V)
+            Vector3Int[] tanU =
+            {
+                new(0, 0, 1), new(0, 0, -1),
+                new(1, 0, 0), new(1, 0, 0),
+                new(-1, 0, 0), new(1, 0, 0)
+            };
+            Vector3Int[] tanV =
+            {
+                new(0, 1, 0), new(0, 1, 0),
+                new(0, 0, 1), new(0, 0, -1),
+                new(0, 1, 0), new(0, 1, 0)
             };
 
             Vector3[][] faceVerts =
@@ -60,29 +98,59 @@ namespace BlockfallSkies
                 new[] { new Vector3(-0.5f,-0.5f,-0.5f), new Vector3(-0.5f, 0.5f,-0.5f), new Vector3(0.5f, 0.5f,-0.5f), new Vector3(0.5f,-0.5f,-0.5f) }
             };
 
+            int[] signU = { -1, -1, 1, 1 };
+            int[] signV = { -1,  1, 1, -1 };
             Vector2[] quadUv = { new(0, 0), new(0, 1), new(1, 1), new(1, 0) };
+            float rivetFlag = _metallicRivets ? 1f : 0f;
 
             foreach (var kv in _voxels)
             {
                 Vector3Int p = kv.Key;
                 Color c = kv.Value;
+                bool isEmissive = c.a < 0.95f;
                 Vector3 center = new Vector3(p.x * _size, p.y * _size, p.z * _size);
 
                 for (int d = 0; d < 6; d++)
                 {
-                    if (_voxels.ContainsKey(p + dirs[d])) continue;
+                    Vector3Int nPos = p + dirs[d];
+                    if (_voxels.ContainsKey(nPos)) continue;
 
                     int vStart = verts.Count;
                     Vector3 n = new Vector3(dirs[d].x, dirs[d].y, dirs[d].z);
+                    float a0, a1, a2, a3;
+                    if (isEmissive)
+                    {
+                        a0 = a1 = a2 = a3 = 1f;
+                    }
+                    else
+                    {
+                        a0 = ComputeVertexAO(nPos, tanU[d] * signU[0], tanV[d] * signV[0]);
+                        a1 = ComputeVertexAO(nPos, tanU[d] * signU[1], tanV[d] * signV[1]);
+                        a2 = ComputeVertexAO(nPos, tanU[d] * signU[2], tanV[d] * signV[2]);
+                        a3 = ComputeVertexAO(nPos, tanU[d] * signU[3], tanV[d] * signV[3]);
+                    }
+                    float[] aoArr = { a0, a1, a2, a3 };
+
                     for (int k = 0; k < 4; k++)
                     {
                         verts.Add(center + faceVerts[d][k] * _size);
                         norms.Add(n);
                         cols.Add(c);
                         uvs.Add(quadUv[k]);
+                        uv2s.Add(new Vector2(aoArr[k], rivetFlag));
                     }
-                    tris.Add(vStart); tris.Add(vStart + 1); tris.Add(vStart + 2);
-                    tris.Add(vStart); tris.Add(vStart + 2); tris.Add(vStart + 3);
+
+                    // Flip quad diagonal to eliminate AO interpolation banding
+                    if (a0 + a2 > a1 + a3)
+                    {
+                        tris.Add(vStart); tris.Add(vStart + 1); tris.Add(vStart + 2);
+                        tris.Add(vStart); tris.Add(vStart + 2); tris.Add(vStart + 3);
+                    }
+                    else
+                    {
+                        tris.Add(vStart + 1); tris.Add(vStart + 2); tris.Add(vStart + 3);
+                        tris.Add(vStart + 1); tris.Add(vStart + 3); tris.Add(vStart);
+                    }
                 }
             }
 
@@ -92,6 +160,7 @@ namespace BlockfallSkies
             mesh.SetNormals(norms);
             mesh.SetColors(cols);
             mesh.SetUVs(0, uvs);
+            mesh.SetUVs(1, uv2s);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateBounds();
             return mesh;
@@ -99,10 +168,9 @@ namespace BlockfallSkies
     }
 
     /// <summary>
-    /// Builds and caches high-density micro-voxel hero & environment models matching the reference images:
-    /// C-130 Cargo Plane (with spinning props), Patchwork Fighter (with wing badge & bolted armor),
-    /// Red-Eyed Insectoid Korrin Drones, Heavy Bombers, Attack Helicopters, Lattice Rebuilders,
-    /// Ornate Multi-Spire Lattice Citadels, and 4 detailed Night City Building archetypes.
+    /// High-resolution reference-matched micro-voxel hero & environment models with baked vertex AO:
+    /// C-130 Cargo Plane, Patchwork Fighter (riveted armor + wing emblem), Red-Eyed Korrin Drones,
+    /// Multi-Spire Lattice Sky Citadels, Korrin Siege Cruiser, and 7 architectural City Building types.
     /// </summary>
     public static class MicroVoxelHeroModels
     {
@@ -138,105 +206,143 @@ namespace BlockfallSkies
             return go;
         }
 
-        /// <summary>High-density C-130 Cargo Plane (Ref Image 1): ~750 micro-voxels + 4 spinning propellers!</summary>
+        /// <summary>
+        /// High-resolution (~2,200 micro-voxel) C-130 Cargo Plane matching Ref Image 2:
+        /// rounded twin-deck fuselage, digital olive/sage/khaki camo, wrap-around recessed cockpit,
+        /// high shoulder-mounted tapered wings, 4 underslung turboprops, tall sculpted tail fin + red strobe,
+        /// underbelly landing gear pods + twin dark wheels, and green/red wingtip lights.
+        /// </summary>
         public static Mesh BuildC130CargoMesh()
         {
             if (_c130Mesh != null) return _c130Mesh;
-            var g = new VoxelGridBuilder(0.24f);
-            Color cLight = Palette.Hex("#6B775C");
-            Color cMid   = Palette.Hex("#47523D");
-            Color cDark  = Palette.Hex("#2C3426");
-            Color cGlass = Palette.Hex("#0E1726");
-            Color cSteel = Palette.Hex("#363E4A");
-            Color cWheel = Palette.Hex("#14171D");
-            Color cRed   = Palette.LatticeCore;
-            Color cGreen = Palette.Hex("#34D399");
+            var g = new VoxelGridBuilder(0.165f, true);
+            Color cKhaki  = Palette.Hex("#828B70");
+            Color cSage   = Palette.Hex("#5F6D52");
+            Color cOlive  = Palette.Hex("#424E3A");
+            Color cForest = Palette.Hex("#2B3326");
+            Color cGlass  = Palette.Hex("#0C1420");
+            Color cSteel  = Palette.Hex("#39424E");
+            Color cTire   = Palette.Hex("#14171D");
+            Color cRed    = Palette.LatticeCore;
+            Color cGreen  = Palette.Hex("#2EE88A");
 
             Color Camo(int x, int y, int z)
             {
-                int h = Mathf.Abs(x * 13 + y * 7 + z * 5) % 11;
-                return h < 4 ? cLight : (h < 8 ? cMid : cDark);
+                // Chunky pixel-camo patches (2x2x2 clusters like Ref Image 2!)
+                int cx = x >> 1, cy = y >> 1, cz = z >> 1;
+                int h = Mathf.Abs(cx * 17 + cy * 31 + cz * 13) % 12;
+                if (h < 3) return cKhaki;
+                if (h < 6) return cSage;
+                if (h < 9) return cOlive;
+                return cForest;
             }
 
-            // Muscular, chunky rounded twin-deck C-130 fuselage (width 7, height 7 -> looks heavy from behind!)
-            for (int z = -16; z <= 13; z++)
+            // Rounded muscular cargo fuselage (Z: -23..+19, width 9, height 9)
+            for (int z = -22; z <= 18; z++)
             {
-                int hw = z > 10 ? 1 : (z > 7 ? 2 : (z < -12 ? 1 : (z < -9 ? 2 : 3)));
-                int hh = z > 11 ? 1 : (z > 8 ? 2 : (z < -13 ? 1 : (z < -9 ? 2 : 3)));
+                int hw = z > 15 ? 1 : (z > 12 ? 2 : (z > 9 ? 3 : (z < -17 ? 1 : (z < -12 ? 2 : (z < -8 ? 3 : 4)))));
+                int hh = z > 16 ? 1 : (z > 13 ? 2 : (z > 10 ? 3 : (z < -18 ? 1 : (z < -12 ? 2 : (z < -7 ? 3 : 4)))));
+                int yMin = -hh;
+                // Upswept rear cargo loading ramp
+                if (z < -6) yMin = Mathf.Min(hh - 1, -hh + (-6 - z) / 3);
+
                 for (int x = -hw; x <= hw; x++)
-                for (int y = -hh; y <= hh; y++)
+                for (int y = yMin; y <= hh; y++)
                 {
-                    if (Mathf.Abs(x) == 3 && Mathf.Abs(y) == 3) continue;
-                    if (Mathf.Abs(x) == 3 && Mathf.Abs(y) == 2 && z < -6) continue;
-                    if (z < -7 && y < -1) continue; // Upswept rear cargo ramp!
+                    if (Mathf.Abs(x) == hw && Mathf.Abs(y) == hh && hw >= 3) continue; // Chamfered tubular corners!
+                    if (Mathf.Abs(x) == 4 && Mathf.Abs(y) == 3 && z > 6) continue;
                     g.Set(x, y, z, Camo(x, y, z));
                 }
             }
-            // Side cargo door + small cabin portholes
-            g.MirrorX(3, -1, -4, cDark);
-            g.MirrorX(3, 0, -4, cDark);
-            g.MirrorX(3, 0, 2, cGlass);
-            g.MirrorX(3, 0, 5, cGlass);
 
-            // Nose cone + dark multi-pane cockpit windshield
-            g.Box(-1, -1, 14, 1, 0, 15, cDark);
-            g.Set(0, -1, 16, cWheel);
-            g.Box(-1, 1, 10, 1, 2, 12, cGlass);
-            g.MirrorX(2, 1, 9, cGlass);
+            // Black nose radome tip + recessed multi-pane wrap-around cockpit windshield
+            g.Box(-1, -1, 19, 1, 0, 20, cTire);
+            g.Set(0, -1, 21, cTire);
+            for (int x = -2; x <= 2; x++) g.Set(x, 2, 13, cGlass);
+            for (int x = -2; x <= 2; x++) g.Set(x, 1, 14, cGlass);
+            g.MirrorX(3, 1, 11, cGlass);
+            g.MirrorX(3, 1, 12, cGlass);
+            g.MirrorX(3, 2, 11, cGlass);
 
-            // Tall, thick swept C-130 vertical tail fin + glowing red top strobe
-            for (int y = 2; y <= 13; y++)
+            // Side crew door + recessed cargo cabin windows
+            for (int y = -2; y <= 0; y++) g.MirrorX(4, y, -4, cForest);
+            g.MirrorX(4, 0, 2, cGlass);
+            g.MirrorX(4, 0, 5, cGlass);
+            g.MirrorX(4, 0, 8, cGlass);
+
+            // Tall, thick, sculpted C-130 vertical stabilizer fin (y: 3..18) + glowing red tail strobe!
+            for (int y = 3; y <= 18; y++)
             {
-                int zFront = -9 - (y - 2) / 2;
-                int halfThick = y < 6 ? 1 : 0;
-                for (int x = -halfThick; x <= halfThick; x++)
-                for (int z = -16; z <= zFront; z++)
+                int zBack = -22 + (y - 3) / 5;
+                int zFront = -11 - (y - 3) * 2 / 3;
+                int halfT = y < 8 ? 1 : 0;
+                for (int x = -halfT; x <= halfT; x++)
+                for (int z = zBack; z <= zFront; z++)
                     g.Set(x, y, z, Camo(x, y, z));
             }
-            g.Set(0, 14, -16, cRed, true, 0.90f);
+            g.Set(0, 19, -20, cRed, true, 0.92f);
 
-            // Horizontal tail stabilizers
-            for (int x = 1; x <= 8; x++)
-            for (int z = -16; z <= -12 - x / 3; z++)
-                g.MirrorX(x, 2, z, Camo(x, 2, z));
-
-            // High-mounted wide thick cargo wings (X: 3..20, 2 voxels thick near root!) + nav lights
-            for (int x = 3; x <= 20; x++)
+            // Wide horizontal tail stabilizers
+            for (int x = 1; x <= 11; x++)
             {
-                int zBack = -4 + (x - 3) / 5;
-                int zFront = 5 - (x - 3) / 5;
+                int zBack = -22 + x / 4;
+                int zFront = -16 - x / 3;
+                for (int z = zBack; z <= zFront; z++)
+                    g.MirrorX(x, 3, z, Camo(x, 3, z));
+            }
+
+            // High shoulder-mounted wide cargo wings (X: 3..27, thick airfoil near root, tapered tips!)
+            for (int x = 3; x <= 27; x++)
+            {
+                int zBack = -5 + (x - 3) / 5;
+                int zFront = 7 - (x - 3) / 6;
                 for (int z = zBack; z <= zFront; z++)
                 {
-                    g.Set(-x, 3, z, Camo(-x, 3, z));
-                    g.Set(x, 3, z, Camo(x, 3, z));
-                    if (x <= 12)
+                    g.Set(-x, 4, z, Camo(-x, 4, z));
+                    g.Set(x, 4, z, Camo(x, 4, z));
+                    if (x <= 18 && z > zBack && z < zFront)
                     {
-                        g.Set(-x, 2, z, Camo(-x, 2, z));
-                        g.Set(x, 2, z, Camo(x, 2, z));
+                        g.Set(-x, 3, z, Camo(-x, 3, z));
+                        g.Set(x, 3, z, Camo(x, 3, z));
                     }
                 }
             }
-            g.Set(-20, 3, 1, cRed, true, 0.88f);
-            g.Set(20, 3, 1, cGreen, true, 0.88f);
+            // Bright green/red wingtip + shoulder navigation lights (visible in Ref Image 2!)
+            g.Set(-27, 4, 2, cRed, true, 0.90f);
+            g.Set(27, 4, 2, cGreen, true, 0.90f);
+            g.Set(10, 4, 7, cGreen, true, 0.85f);
 
-            // 4 Turboprop engine nacelles + exhaust ports
-            int[] engX = { 7, 13 };
+            // 4 Large underslung turboprop engine nacelles + exhaust ports
+            int[] engX = { 9, 17 };
             foreach (int ex in engX)
             {
-                for (int z = 0; z <= 7; z++)
+                for (int z = 0; z <= 10; z++)
                 {
-                    g.MirrorX(ex, 2, z, cSteel);
-                    g.MirrorX(ex, 1, z, cDark);
+                    g.MirrorX(ex, 3, z, cSteel);
+                    g.MirrorX(ex, 2, z, cOlive);
+                    if (z >= 2 && z <= 9)
+                    {
+                        g.MirrorX(ex - 1, 2, z, cSteel);
+                        g.MirrorX(ex + 1, 2, z, cSteel);
+                        g.MirrorX(ex, 1, z, cForest);
+                    }
                 }
-                g.MirrorX(ex, 2, 8, cWheel);
+                g.MirrorX(ex, 2, 11, cTire);
             }
 
-            // Underbelly landing gear sponsons + twin dark wheels
-            for (int z = -4; z <= 3; z++) g.MirrorX(3, -3, z, cDark);
-            g.MirrorX(3, -4, -2, cWheel);
-            g.MirrorX(3, -4, 1, cWheel);
+            // Underbelly landing gear sponsons + twin dark circular-feel tires
+            for (int z = -5; z <= 4; z++)
+            {
+                g.MirrorX(4, -3, z, cForest);
+                g.MirrorX(4, -4, z, cOlive);
+            }
+            for (int dz = -1; dz <= 0; dz++)
+            {
+                g.MirrorX(4, -5, -2 + dz, cTire);
+                g.MirrorX(4, -5, 2 + dz, cTire);
+            }
 
-            _c130Mesh = g.BuildMesh("C130_MicroVoxel");
+            _c130Mesh = g.BuildMesh("C130_HighRes_AO");
             return _c130Mesh;
         }
 
@@ -244,138 +350,182 @@ namespace BlockfallSkies
         {
             if (_propMesh == null)
             {
-                var g = new VoxelGridBuilder(0.18f);
-                Color blade = Palette.Hex("#262B33");
-                Color tip = Palette.TargetAccent;
-                g.Set(0, 0, 0, Palette.Hex("#9CA3AF"));
-                for (int i = 1; i <= 4; i++)
+                var g = new VoxelGridBuilder(0.13f);
+                Color blade = Palette.Hex("#1E2229");
+                Color tip = Palette.Hex("#D9A84E");
+                g.Set(0, 0, 0, Palette.Hex("#8B95A3"));
+                for (int i = 1; i <= 5; i++)
                 {
-                    Color c = i == 4 ? tip : blade;
+                    Color c = i == 5 ? tip : blade;
                     g.Set(i, 0, 0, c); g.Set(-i, 0, 0, c);
                     g.Set(0, i, 0, c); g.Set(0, -i, 0, c);
                 }
                 _propMesh = g.BuildMesh("C130_Propeller");
             }
 
-            float s = 0.24f;
-            float[] xs = { -13f, -7f, 7f, 13f };
+            float s = 0.165f;
+            float[] xs = { -17f, -9f, 9f, 17f };
             for (int i = 0; i < xs.Length; i++)
             {
                 var p = AttachMesh(parent, $"Prop_{i}", _propMesh);
-                p.transform.localPosition = new Vector3(xs[i] * s, 2f * s, 8.6f * s);
+                p.transform.localPosition = new Vector3(xs[i] * s, 2f * s, 11.6f * s);
                 var spin = p.AddComponent<C130PropSpinner>();
                 spin.speed = (i % 2 == 0) ? 1150f : -1150f;
             }
         }
 
-        /// <summary>High-density Patchwork Fighter (Ref Image 2): riveted steel, rust-red & tan plates + wing emblem!</summary>
+        /// <summary>
+        /// High-resolution (~2,200 micro-voxel) Patchwork Fighter matching Ref Image 3:
+        /// riveted rust-red, dark gunmetal, olive-tan & bare-steel armor plates,
+        /// recessed framed cockpit, spine antenna, tall stepped tail fin, and crisp 9x9 wing emblem!
+        /// </summary>
         public static Mesh BuildPatchworkFighterMesh()
         {
             if (_fighterMesh != null) return _fighterMesh;
-            var g = new VoxelGridBuilder(0.22f);
-            Color cSteel = Palette.Hex("#7B8594");
-            Color cDark  = Palette.Hex("#374151");
-            Color cRust  = Palette.Hex("#9E3828");
-            Color cTan   = Palette.Hex("#A88B59");
-            Color cLight = Palette.Hex("#CBD5E1");
-            Color cGlass = Palette.Hex("#182538");
+            var g = new VoxelGridBuilder(0.15f, true);
+            Color cSteel = Palette.Hex("#6C7584");
+            Color cBare  = Palette.Hex("#9EA8B5");
+            Color cDark  = Palette.Hex("#343C47");
+            Color cRust  = Palette.Hex("#8E3122");
+            Color cTan   = Palette.Hex("#84714A");
+            Color cOlive = Palette.Hex("#4A513C");
+            Color cGlass = Palette.Hex("#121D2E");
 
-            // Detailed fuselage with bolted patchwork panels (Z: -12 to +14)
-            for (int z = -12; z <= 13; z++)
+            Color PatchCol(int x, int y, int z)
             {
-                int hw = z > 8 ? 1 : 2;
+                int px = x / 3, pz = z / 3;
+                int h = Mathf.Abs(px * 19 + y * 11 + pz * 7) % 10;
+                if (h < 3) return cRust;
+                if (h < 5) return cSteel;
+                if (h < 7) return cDark;
+                if (h < 9) return cTan;
+                return cBare;
+            }
+
+            // Sculpted fuselage with stepped spine & bolted patchwork plates (Z: -18..+20)
+            for (int z = -18; z <= 19; z++)
+            {
+                int hw = z > 15 ? 1 : (z > 10 ? 2 : 3);
+                int hh = z > 14 ? 1 : 2;
                 for (int x = -hw; x <= hw; x++)
-                for (int y = -1; y <= 1; y++)
+                for (int y = -hh; y <= hh; y++)
                 {
-                    if (Mathf.Abs(x) == 2 && y == 1) continue;
-                    Color col = ((x + z) % 5 == 0) ? cRust : (((x * 3 + z) % 4 == 0) ? cTan : (y == 1 ? cSteel : cDark));
-                    g.Set(x, y, z, col);
+                    if (Mathf.Abs(x) == 3 && Mathf.Abs(y) == 2) continue;
+                    g.Set(x, y, z, PatchCol(x, y, z));
                 }
             }
-            // Spine antenna + sharp nose + tinted recessed canopy
-            g.Set(0, 2, -2, cSteel);
-            g.Set(0, 3, -2, cLight);
-            g.Set(0, 0, 14, cLight);
-            g.Set(0, 0, 15, cDark);
-            g.Box(-1, 2, 4, 1, 2, 8, cGlass);
-            g.Set(0, 2, 9, Palette.EngineGlow, true, 0.40f);
+            // Stepped dorsal avionics hump + blade antenna + recessed framed canopy
+            for (int z = -14; z <= 4; z++) g.Box(-1, 3, z, 1, 3, z, PatchCol(0, 3, z));
+            g.Box(0, 4, -2, 0, 6, -1, cSteel);
+            g.Box(-1, 3, 5, 1, 4, 11, cGlass);
+            g.MirrorX(1, 4, 5, cDark); g.MirrorX(1, 4, 11, cDark);
+            g.Set(0, 0, 20, cBare); g.Set(0, 0, 21, cDark);
 
-            // Twin glowing HDR cyan-white afterburner exhausts
-            g.MirrorX(1, 0, -13, Palette.EngineGlow, true, 0.92f);
-            g.MirrorX(1, -1, -13, Palette.Hex("#E0F8FF"), true, 0.85f);
+            // Twin glowing HDR blue-white afterburners
+            g.MirrorX(1, 0, -19, Palette.EngineGlow, true, 0.90f);
+            g.MirrorX(2, 0, -19, Palette.Hex("#E0F8FF"), true, 0.88f);
+            g.MirrorX(1, -1, -19, Palette.EngineGlow, true, 0.85f);
 
-            // Twin tall canted tail fins (with rust-red armor patch!)
-            for (int y = 1; y <= 7; y++)
-            for (int z = -12; z <= -8 - y / 2; z++)
-                g.MirrorX(2, y, z, y >= 5 ? cRust : cDark);
+            // Twin tall canted patchwork tail fins (with rust-red & olive armor plates!)
+            for (int y = 2; y <= 12; y++)
+            for (int z = -18; z <= -10 - y / 2; z++)
+                g.MirrorX(3, y, z, y >= 8 ? cRust : (y >= 5 ? cOlive : cDark));
 
-            // Wide swept patchwork delta wings (X: 3..15) + Patchwork Square Emblem on right wing!
-            for (int x = 3; x <= 15; x++)
+            // Wide swept patchwork delta wings (X: 4..23) + Crisp 9x9 Pixel Emblem on right wing (Ref Image 3!)
+            for (int x = 4; x <= 23; x++)
             {
-                int zBack = -10 + (x - 3) / 2;
-                int zFront = 2 - (x - 3) / 2;
+                int zBack = -14 + (x - 4) / 2;
+                int zFront = 4 - (x - 4) / 2;
                 for (int z = zBack; z <= zFront; z++)
                 {
-                    Color lCol = (x >= 9 && z < -2) ? cRust : ((x + z) % 3 == 0 ? cSteel : cDark);
-                    Color rCol = (x >= 11) ? cLight : ((x + z) % 4 == 0 ? cTan : cSteel);
-                    if (x >= 6 && x <= 10 && z >= -6 && z <= -2)
+                    Color lCol = (x >= 14 && z < -2) ? cRust : PatchCol(-x, 0, z);
+                    Color rCol = (x >= 17) ? cBare : PatchCol(x, 0, z);
+
+                    // 9x9 Octagonal Patchwork Squadron Emblem inlaid flat on right wing (x: 8..16, z: -9..-1)
+                    if (x >= 8 && x <= 16 && z >= -9 && z <= -1)
                     {
-                        bool border = (x == 6 || x == 10 || z == -6 || z == -2);
-                        bool innerRing = (x == 7 || x == 9 || z == -5 || z == -3);
-                        rCol = border ? cLight : (innerRing ? Palette.PatchMismatched : cDark);
+                        int ex = Mathf.Abs(x - 12);
+                        int ez = Mathf.Abs(z + 5);
+                        int ring = Mathf.Max(ex, ez);
+                        if (ex + ez <= 6)
+                        {
+                            if (ring == 4 || ex + ez == 6) rCol = cBare;
+                            else if (ring == 3) rCol = Palette.Hex("#1E242E");
+                            else if (ring == 2) rCol = Palette.PatchMismatched;
+                            else if (ring == 1) rCol = cBare;
+                            else rCol = Palette.Hex("#1E242E");
+                        }
+                        else rCol = cDark;
                     }
+
                     g.Set(-x, 0, z, lCol);
                     g.Set(x, 0, z, rCol);
+                    if (x <= 12)
+                    {
+                        g.Set(-x, -1, z, cDark);
+                        g.Set(x, -1, z, cDark);
+                    }
                 }
             }
-            // Wingtip nav lights
-            g.Set(-15, 0, -4, Palette.LatticeCore, true, 0.85f);
-            g.Set(15, 0, -4, Palette.EngineGlow, true, 0.85f);
+            g.Set(-23, 0, -4, Palette.LatticeCore, true, 0.85f);
+            g.Set(23, 0, -4, Palette.EngineGlow, true, 0.85f);
 
-            _fighterMesh = g.BuildMesh("PatchworkFighter_MicroVoxel");
+            _fighterMesh = g.BuildMesh("PatchworkFighter_HighRes_AO");
             return _fighterMesh;
         }
 
-        /// <summary>Menacing Red-Eyed Korrin Hunter Drone (Ref Image 2): X-wing insectoid with HDR crimson eyes!</summary>
+        /// <summary>Menacing Red-Eyed Korrin Hunter Drone matching Ref Image 3: slanted angry crimson eyes + X-wings!</summary>
         public static Mesh BuildKorrinHunterDroneMesh()
         {
             if (_droneMesh != null) return _droneMesh;
-            var g = new VoxelGridBuilder(0.28f);
-            Color cBody = Palette.Hex("#252C38");
-            Color cPlate = Palette.Hex("#556275");
-            Color cRed = Palette.LatticeCore;
+            var g = new VoxelGridBuilder(0.20f, true);
+            Color cBody  = Palette.Hex("#212732");
+            Color cArmor = Palette.Hex("#475366");
+            Color cTrim  = Palette.Hex("#67768C");
+            Color cRed   = Palette.LatticeCore;
 
-            g.Box(-2, -1, -3, 2, 1, 3, cBody);
-            g.Box(-1, 2, -2, 1, 2, 2, cPlate);
-            // Lower insectoid mandibles
-            g.MirrorX(1, -2, 2, cPlate);
-            g.MirrorX(1, -2, 3, cBody);
-            // Glowing menacing crimson dual-eye visor at front!
-            g.Set(-1, 0, 4, cRed, true, 0.94f);
-            g.Set(1, 0, 4, cRed, true, 0.94f);
-            g.Set(0, 0, 4, cBody);
-            // Swept insectoid X-wings + red wingtip lights
-            for (int x = 3; x <= 9; x++)
+            // Armored insectoid head & thorax
+            g.Box(-3, -2, -4, 3, 2, 4, cBody);
+            g.Box(-2, 3, -3, 2, 3, 2, cArmor);
+            g.Box(-2, -3, -2, 2, -3, 2, cArmor);
+            // Lower curved twin pincer mandibles (Ref Image 3!)
+            g.MirrorX(2, -3, 3, cArmor); g.MirrorX(2, -4, 4, cTrim); g.MirrorX(1, -4, 5, cBody);
+
+            // Angry slanted glowing HDR crimson dual-eye visor (`> <`)
+            g.Set(-2, 1, 5, cRed, true, 0.94f);
+            g.Set(-1, 0, 5, cRed, true, 0.94f);
+            g.Set(-2, 0, 5, cRed, true, 0.90f);
+            g.Set(2, 1, 5, cRed, true, 0.94f);
+            g.Set(1, 0, 5, cRed, true, 0.94f);
+            g.Set(2, 0, 5, cRed, true, 0.90f);
+            g.Set(0, 0, 5, cBody);
+
+            // Slept dark-metal lower swept wings + upper V-fins + glowing red wingtip dots
+            for (int x = 4; x <= 14; x++)
             {
-                g.MirrorX(x, 0, 1 - x / 2, cPlate);
-                g.MirrorX(x, 0, -x / 2, cBody);
-                if (x <= 6) g.MirrorX(x, x - 2, -2, cPlate);
+                int zf = 2 - (x - 4) / 2;
+                int zb = -1 - (x - 4) / 2;
+                for (int z = zb; z <= zf; z++)
+                    g.MirrorX(x, -1 - (x - 4) / 5, z, (x % 3 == 0) ? cTrim : cArmor);
+                if (x <= 9)
+                    g.MirrorX(x, 2 + (x - 3), -2 - (x - 4) / 2, cArmor);
             }
-            g.MirrorX(9, 0, -4, cRed, true, 0.88f);
-            g.Set(0, 0, -4, Palette.PatchMismatched, true, 0.88f);
-            _droneMesh = g.BuildMesh("KorrinDrone_MicroVoxel");
+            g.MirrorX(14, -3, -5, cRed, true, 0.90f);
+            g.Set(0, 0, -5, Palette.PatchMismatched, true, 0.90f);
+
+            _droneMesh = g.BuildMesh("KorrinDrone_HighRes_AO");
             return _droneMesh;
         }
 
         public static Mesh BuildHeavyBomberMesh()
         {
             if (_bomberMesh != null) return _bomberMesh;
-            var g = new VoxelGridBuilder(0.32f);
-            Color cHull = Palette.Hex("#2E3542");
-            Color cTrim = Palette.Hex("#586375");
-            g.Box(-2, -1, -8, 2, 1, 8, cHull);
-            g.Box(-1, 2, 3, 1, 2, 6, Palette.LatticeCore, true, 0.72f);
-            for (int x = 3; x <= 14; x++)
+            var g = new VoxelGridBuilder(0.28f, true);
+            Color cHull = Palette.Hex("#282F3B");
+            Color cTrim = Palette.Hex("#505B6E");
+            g.Box(-2, -1, -9, 2, 1, 9, cHull);
+            g.Box(-1, 2, 4, 1, 2, 7, Palette.LatticeCore, true, 0.72f);
+            for (int x = 3; x <= 15; x++)
             {
                 int zb = -4 - x / 3;
                 int zf = 4 - x / 2;
@@ -383,33 +533,33 @@ namespace BlockfallSkies
             }
             g.MirrorX(6, -1, 1, Palette.PatchMismatched, true, 0.82f);
             g.MirrorX(11, -1, -2, Palette.PatchMismatched, true, 0.82f);
-            for (int y = 2; y <= 6; y++) g.Set(0, y, -8, cTrim);
-            _bomberMesh = g.BuildMesh("HeavyBomber_MicroVoxel");
+            for (int y = 2; y <= 6; y++) g.Set(0, y, -9, cTrim);
+            _bomberMesh = g.BuildMesh("HeavyBomber_AO");
             return _bomberMesh;
         }
 
         public static Mesh BuildAttackHelicopterMesh()
         {
             if (_heliMesh != null) return _heliMesh;
-            var g = new VoxelGridBuilder(0.28f);
-            Color cHull = Palette.Hex("#313B47");
-            Color cTrim = Palette.Hex("#5A6878");
-            g.Box(-1, -1, -2, 1, 1, 5, cHull);
-            g.Set(0, 0, 6, Palette.LatticeCore, true, 0.85f); // Nose optics
-            g.Box(0, 0, -9, 0, 0, -3, cTrim); // Tail boom
-            g.Box(0, 1, -9, 0, 3, -8, cHull); // Tail fin
-            for (int x = 2; x <= 5; x++) g.MirrorX(x, 0, 1, cTrim); // Stub weapon wings
-            g.MirrorX(4, -1, 2, Palette.PatchMismatched, true, 0.75f); // Rocket pods
-            _heliMesh = g.BuildMesh("AttackHeli_MicroVoxel");
+            var g = new VoxelGridBuilder(0.24f, true);
+            Color cHull = Palette.Hex("#2B3440");
+            Color cTrim = Palette.Hex("#526070");
+            g.Box(-1, -1, -2, 1, 1, 6, cHull);
+            g.Set(0, 0, 7, Palette.LatticeCore, true, 0.85f);
+            g.Box(0, 0, -10, 0, 0, -3, cTrim);
+            g.Box(0, 1, -10, 0, 3, -9, cHull);
+            for (int x = 2; x <= 5; x++) g.MirrorX(x, 0, 1, cTrim);
+            g.MirrorX(4, -1, 2, Palette.PatchMismatched, true, 0.75f);
+            _heliMesh = g.BuildMesh("AttackHeli_AO");
             return _heliMesh;
         }
 
         public static Mesh BuildLatticeRebuilderMesh()
         {
             if (_rebuilderMesh != null) return _rebuilderMesh;
-            var g = new VoxelGridBuilder(0.32f);
-            Color cArmor = Palette.Hex("#364152");
-            Color cSteel = Palette.Hex("#64748B");
+            var g = new VoxelGridBuilder(0.28f, true);
+            Color cArmor = Palette.Hex("#303A4A");
+            Color cSteel = Palette.Hex("#5B6B80");
             g.Box(-2, -2, -5, 2, 2, 5, cArmor);
             for (int z = -4; z <= 4; z += 2)
             {
@@ -419,22 +569,20 @@ namespace BlockfallSkies
             }
             g.Set(0, 0, 6, Palette.EngineGlow, true, 0.90f);
             g.Set(0, 0, -6, Palette.LatticeCore, true, 0.88f);
-            _rebuilderMesh = g.BuildMesh("LatticeRebuilder_MicroVoxel");
+            _rebuilderMesh = g.BuildMesh("LatticeRebuilder_AO");
             return _rebuilderMesh;
         }
 
-        /// <summary>Colossal micro-voxel Korrin Siege Cruiser warship (M1 raining fire dreadnought!).</summary>
         public static Mesh BuildSiegeCruiserMesh()
         {
             if (_cruiserMesh != null) return _cruiserMesh;
-            var g = new VoxelGridBuilder(3.2f);
-            Color cDark  = Palette.Hex("#1E2430");
-            Color cHull  = Palette.Hex("#323B4B");
-            Color cArmor = Palette.Hex("#4B5568");
+            var g = new VoxelGridBuilder(3.0f, true);
+            Color cDark  = Palette.Hex("#1A202B");
+            Color cHull  = Palette.Hex("#2B3342");
+            Color cArmor = Palette.Hex("#434E60");
             Color cRed   = Palette.LatticeCore;
             Color cAmber = Palette.PatchMismatched;
 
-            // Massive armored wedge hull (Z: -18..18, X: -8..8)
             for (int z = -18; z <= 18; z++)
             {
                 int hw = z > 12 ? 3 : (z > 4 ? 5 : (z < -13 ? 6 : 8));
@@ -447,198 +595,315 @@ namespace BlockfallSkies
                     g.Set(x, y, z, c);
                 }
             }
-            // Armored command tower + red bridge slit
             g.Box(-3, 4, -12, 3, 7, -4, cHull);
             g.Box(-2, 8, -10, 2, 9, -6, cArmor);
             g.Box(-2, 6, -3, 2, 6, -3, cRed, true, 0.90f);
             g.Set(0, 10, -8, cRed, true, 0.92f);
-
-            // Glowing crimson ventral bomb-bay trenches (dropping fire!)
             for (int z = -10; z <= 12; z += 4)
             {
                 g.Set(0, -4, z, cRed, true, 0.92f);
                 g.MirrorX(3, -3, z, cAmber, true, 0.80f);
             }
-            // Side broadside red warning lights
-            for (int z = -12; z <= 10; z += 5)
-                g.MirrorX(8, 0, z, cRed, true, 0.85f);
-
-            // 4 Huge glowing crimson-orange stern thrusters
+            for (int z = -12; z <= 10; z += 5) g.MirrorX(8, 0, z, cRed, true, 0.85f);
             g.MirrorX(3, 0, -19, cAmber, true, 0.92f);
             g.MirrorX(3, -1, -19, cRed, true, 0.90f);
             g.MirrorX(6, 0, -17, cAmber, true, 0.88f);
 
-            _cruiserMesh = g.BuildMesh("KorrinSiegeCruiser_MicroVoxel");
+            _cruiserMesh = g.BuildMesh("KorrinSiegeCruiser_AO");
             return _cruiserMesh;
         }
 
         /// <summary>
-        /// Ornate Multi-Spire Floating Lattice Sky Citadel (Ref Images 1 & 2):
-        /// ~1,300 micro-voxels in 1 culled mesh with stepped decks, underside thruster ribs,
-        /// dozens of warm/cyan hull lights, and 5 tall spires topped with glowing red beacons.
+        /// High-resolution (~3,200 micro-voxel) Ornate Floating Lattice Sky Citadel matching Ref Image 2:
+        /// jagged stepped saucer/cross superstructure, overhanging balcony ledges, deep underside mechanical ribs,
+        /// 4 thick tapered downward thruster legs, tiny warm golden deck lights, cyan underside lights,
+        /// and 7 stepped gothic spires with glowing red aviation tips!
         /// </summary>
         public static Mesh BuildLatticeCitadelMesh()
         {
             if (_citadelMesh != null) return _citadelMesh;
-            var g = new VoxelGridBuilder(2.2f);
-            Color cDark  = Palette.Hex("#252E3D");
-            Color cMid   = Palette.Hex("#475569");
-            Color cLight = Palette.Hex("#7C8BA1");
-            Color cWarm  = Palette.Hex("#FFE6A3");
+            var g = new VoxelGridBuilder(1.75f, true);
+            Color cDark  = Palette.Hex("#202836");
+            Color cMid   = Palette.Hex("#3C485C");
+            Color cLight = Palette.Hex("#66758C");
+            Color cWarm  = Palette.Hex("#FFD984");
             Color cCyan  = Palette.EngineGlow;
             Color cRed   = Palette.LatticeCore;
 
-            // Main octagonal stepped armored platform (radius ~18 voxels = ~80m wide!)
-            for (int x = -18; x <= 18; x++)
-            for (int z = -18; z <= 18; z++)
+            // Main jagged multi-tiered floating fortress hull (radius ~22 voxels)
+            for (int x = -22; x <= 22; x++)
+            for (int z = -22; z <= 22; z++)
             {
-                int manh = Mathf.Abs(x) + Mathf.Abs(z);
-                int cheb = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
-                if (manh > 25) continue;
+                int ax = Mathf.Abs(x), az = Mathf.Abs(z);
+                int manh = ax + az;
+                int cheb = Mathf.Max(ax, az);
+                if (manh > 30) continue;
 
-                // Lower hull deck (y: -1..1)
-                if (cheb <= 16)
+                // Wide irregular rim deck (y = 0, 1) with cantilevered balconies
+                bool onCross = ax <= 5 || az <= 5;
+                if (cheb <= 18 || (onCross && cheb <= 22))
                 {
-                    g.Set(x, 0, z, (x + z) % 3 == 0 ? cMid : cDark);
-                    if (cheb <= 13) g.Set(x, 1, z, cMid);
-                    if (cheb <= 11) g.Set(x, -1, z, cDark);
+                    if ((cheb >= 17) && ((x + z) % 3 == 0)) continue; // Jagged sci-fi hull edge silhouette!
+                    g.Set(x, 0, z, (x + z) % 3 == 0 ? cLight : cMid);
+                    if (cheb <= 15) g.Set(x, 1, z, cMid);
+                    if (cheb <= 13) g.Set(x, -1, z, cDark);
+                    if (cheb <= 10) g.Set(x, -2, z, cDark);
                 }
 
-                // Protruding cross docking arms
-                if ((Mathf.Abs(x) <= 4 || Mathf.Abs(z) <= 4) && cheb <= 18)
+                // Underside mechanical rib buttresses (creates rich Cycles shadow cavities & red glow in Alert mode!)
+                if (cheb <= 15 && (ax == az || ax == 0 || az == 0) && cheb >= 6)
                 {
-                    g.Set(x, 0, z, cLight);
-                    if (cheb == 18 && (x == 0 || z == 0))
-                        g.Set(x, 0, z, cRed, true, 0.85f);
+                    g.Set(x, -2, z, cMid);
+                    if (cheb <= 11) g.Set(x, -3, z, cDark);
                 }
 
-                // Glowing underside ring lights + rim warm lights
-                if (cheb == 12 && (x % 3 == 0 || z % 3 == 0))
-                    g.Set(x, -1, z, cCyan, true, 0.78f);
-                if (cheb == 14 && (x % 4 == 0 && z % 4 == 0))
-                    g.Set(x, 1, z, cWarm, true, 0.70f);
+                // Tiny scattered warm & cyan hull lights (matching Ref Image 2!)
+                if (cheb == 16 && (ax % 4 == 0 || az % 4 == 0))
+                    g.Set(x, 0, z, (ax + az) % 2 == 0 ? cWarm : cCyan, true, 0.72f);
+                if (cheb == 11 && (ax % 3 == 0 && az % 3 == 0))
+                    g.Set(x, -2, z, cCyan, true, 0.80f);
+                if (onCross && cheb == 22 && (ax == 0 || az == 0))
+                    g.Set(x, 0, z, cRed, true, 0.88f);
             }
 
-            // Mid & upper terraced citadel tiers
-            g.Box(-9, 2, -9, 9, 3, 9, cMid);
-            g.Box(-6, 4, -6, 6, 5, 6, cLight);
-            for (int x = -9; x <= 9; x += 3)
+            // Terraced upper citadel superstructure
+            g.Box(-11, 2, -11, 11, 3, 11, cMid);
+            g.Box(-8, 4, -8, 8, 5, 8, cLight);
+            g.Box(-5, 6, -5, 5, 7, 5, cMid);
+            for (int i = -10; i <= 10; i += 4)
             {
-                g.Set(x, 2, 9, cWarm, true, 0.72f);
-                g.Set(x, 2, -9, cWarm, true, 0.72f);
-                g.Set(9, 2, x, cWarm, true, 0.72f);
-                g.Set(-9, 2, x, cWarm, true, 0.72f);
+                g.Set(i, 2, 11, cWarm, true, 0.68f); g.Set(i, 2, -11, cWarm, true, 0.68f);
+                g.Set(11, 2, i, cWarm, true, 0.68f); g.Set(-11, 2, i, cWarm, true, 0.68f);
             }
 
-            // Central underside reactor ring (glowing cyan)
-            for (int x = -5; x <= 5; x++)
-            for (int z = -5; z <= 5; z++)
+            // Central underside reactor collar
+            for (int x = -6; x <= 6; x++)
+            for (int z = -6; z <= 6; z++)
             {
                 int d2 = x * x + z * z;
-                if (d2 >= 14 && d2 <= 26)
+                if (d2 >= 18 && d2 <= 36)
                 {
-                    g.Set(x, -2, z, cDark);
-                    g.Set(x, -3, z, cCyan, true, 0.90f);
+                    g.Set(x, -3, z, cDark);
+                    g.Set(x, -4, z, cCyan, true, 0.88f);
                 }
             }
 
-            // 4 Hanging underside thruster pylons
-            int[] py = { -11, 11 };
+            // 4 Thick tapered downward corner thruster legs (Ref Image 2!)
+            int[] py = { -13, 13 };
             foreach (int px in py)
             foreach (int pz in py)
             {
-                for (int y = -5; y <= -1; y++) g.Set(px, y, pz, cMid);
-                g.Set(px, -6, pz, cCyan, true, 0.88f);
+                for (int y = -7; y <= -1; y++)
+                {
+                    int r = y >= -3 ? 1 : 0;
+                    for (int dx = -r; dx <= r; dx++)
+                    for (int dz = -r; dz <= r; dz++)
+                        g.Set(px + dx, y, pz + dz, y == -7 ? cDark : cMid);
+                }
+                g.Set(px, -8, pz, cCyan, true, 0.90f);
             }
 
-            // 5 Stepped voxel spires with glowing HDR red aviation tips
-            (int sx, int sz, int sh)[] spires =
+            // 7 Stepped Gothic/Industrial Spires with glowing red aviation tips (Ref Image 2!)
+            (int sx, int sz, int baseY, int sh)[] spires =
             {
-                (0, 0, 14),
-                (-7, -7, 9), (7, -7, 9), (-7, 7, 9), (7, 7, 9)
+                (0, 0, 7, 15),
+                (-7, -7, 5, 11), (7, -7, 5, 11), (-7, 7, 5, 11), (7, 7, 5, 11),
+                (-12, 0, 3, 8), (12, 0, 3, 8)
             };
             foreach (var sp in spires)
             {
-                for (int y = 4; y <= 4 + sp.sh; y++)
+                for (int y = sp.baseY; y <= sp.baseY + sp.sh; y++)
                 {
-                    int r = y < 4 + sp.sh / 2 ? 1 : 0;
+                    int r = y < sp.baseY + sp.sh / 2 ? 1 : 0;
                     for (int dx = -r; dx <= r; dx++)
                     for (int dz = -r; dz <= r; dz++)
                         g.Set(sp.sx + dx, y, sp.sz + dz, (y % 2 == 0) ? cLight : cMid);
                 }
-                g.Set(sp.sx, 5 + sp.sh, sp.sz, cRed, true, 0.94f);
+                g.Set(sp.sx, sp.baseY + sp.sh + 1, sp.sz, cRed, true, 0.94f);
             }
 
-            _citadelMesh = g.BuildMesh("LatticeCitadel_MicroVoxel");
+            _citadelMesh = g.BuildMesh("LatticeCitadel_HighRes_AO");
             return _citadelMesh;
         }
 
         /// <summary>
-        /// Cached high-detail micro-voxel city building archetypes (shell + separate lit windows mesh
-        /// so M1's city blackout can toggle building windows off cleanly!).
+        /// 7 Authentic Ref Image 2 Micro-Voxel City Building Archetypes (ZERO uniform dotted cartoon boxes!):
+        /// 0..4 = Wide, chunky low/mid-rise city blocks with projecting floor cornices, RECESSED wide horizontal
+        /// warm-gold window strips, rooftop HVAC/water tanks, and glowing cyan/magenta/gold neon billboards.
+        /// 5 = Hero Landmark Art-Deco Stepped Skyscraper (warm rose-gold uplighting + red spire).
+        /// 6 = Hero Landmark Modern Cyan-Lit Glass Skyscraper (vertical glowing blue strips).
         /// </summary>
         public static (Mesh shell, Mesh lights) GetCityBuildingArchetype(int variant)
         {
-            variant = Mathf.Abs(variant) % 4;
+            variant = Mathf.Abs(variant) % 7;
             if (_buildingCache.TryGetValue(variant, out var cached)) return cached;
 
-            var shell = new VoxelGridBuilder(1.6f);
-            var lights = new VoxelGridBuilder(1.6f);
+            var shell = new VoxelGridBuilder(1.35f, false);
+            var lights = new VoxelGridBuilder(1.35f, false);
 
-            Color wallA = variant % 2 == 0 ? Palette.Hex("#202633") : Palette.Hex("#1A1F2B");
-            Color wallB = Palette.Hex("#2B3342");
-            Color roof  = Palette.Hex("#141923");
-            Color warm  = Palette.Hex("#FFD98A");
-            Color cool  = Palette.Hex("#88D4FF");
-            Color neon  = variant == 0 ? Palette.EngineGlow : (variant == 1 ? Palette.Hex("#FF5E9C") : (variant == 2 ? Palette.TargetAccent : Palette.Hex("#60A5FA")));
+            Color stoneDark  = Palette.Hex("#1A1F29");
+            Color stoneMid   = Palette.Hex("#28303E");
+            Color stoneLight = Palette.Hex("#394354");
+            Color brickWarm  = Palette.Hex("#362C2B");
+            Color roofDark   = Palette.Hex("#12161E");
+            Color warmGold   = Palette.Hex("#FFCF75");
+            Color warmCream  = Palette.Hex("#FFE9B5");
+            Color coolOffice = Palette.Hex("#99D9FF");
+            Color pinkNeon   = Palette.Hex("#FF5E9C");
+            Color cyanNeon   = Palette.EngineGlow;
 
-            int w = variant == 1 ? 5 : 4;
-            int h = variant == 0 ? 22 : (variant == 1 ? 12 : (variant == 2 ? 17 : 9));
-
-            // Main tower body with subtle architectural setbacks
-            for (int y = 0; y < h; y++)
+            if (variant == 5)
             {
-                int curW = (variant == 0 && y > h - 6) ? w - 1 : w;
-                for (int x = -curW; x <= curW; x++)
-                for (int z = -curW; z <= curW; z++)
+                // HERO LANDMARK 1: Stepped Art-Deco Spire Skyscraper (Ref Image 2 center-left!)
+                int[] tierW = { 7, 5, 3 };
+                int[] tierH = { 16, 26, 34 };
+                for (int y = 0; y < 34; y++)
                 {
-                    bool edge = Mathf.Abs(x) == curW || Mathf.Abs(z) == curW;
-                    if (!edge && y < h - 1) continue; // Hollow interior = faster mesh build!
-
-                    bool corner = Mathf.Abs(x) == curW && Mathf.Abs(z) == curW;
-                    bool isWindowRow = y >= 2 && y < h - 1 && (y % 2 == 0);
-                    bool isWindowCol = ((Mathf.Abs(x) % 2 == 1) || (Mathf.Abs(z) % 2 == 1)) && !corner;
-
-                    if (isWindowRow && isWindowCol && ((x * 7 + y * 5 + z * 3 + variant) % 4 != 0))
+                    int w = y < tierH[0] ? tierW[0] : (y < tierH[1] ? tierW[1] : tierW[2]);
+                    bool isLedge = (y == tierH[0] - 1 || y == tierH[1] - 1 || y == 33);
+                    for (int x = -w; x <= w; x++)
+                    for (int z = -w; z <= w; z++)
                     {
-                        Color winCol = ((y + variant) % 5 == 0) ? cool : warm;
-                        lights.Set(x, y, z, winCol, true, 0.72f);
-                        shell.Set(x, y, z, roof); // Dark unlit window backing during blackout
-                    }
-                    else
-                    {
-                        shell.Set(x, y, z, corner ? wallB : wallA);
+                        bool edge = Mathf.Abs(x) == w || Mathf.Abs(z) == w;
+                        if (!edge && !isLedge) continue;
+                        bool corner = Mathf.Abs(x) == w && Mathf.Abs(z) == w;
+                        bool isWin = !isLedge && !corner && y >= 2 && (y % 3 != 0) && ((Mathf.Abs(x) % 2 == 1) || (Mathf.Abs(z) % 2 == 1));
+                        if (isWin && ((x + y * 3 + z) % 4 != 0))
+                        {
+                            lights.Set(x, y, z, (y > 22) ? warmCream : warmGold, true, 0.72f);
+                            shell.Set(x, y, z, roofDark);
+                        }
+                        else
+                        {
+                            shell.Set(x, y, z, corner ? stoneLight : brickWarm);
+                        }
                     }
                 }
+                // Tall illuminated spire with red beacon
+                for (int y = 34; y <= 45; y++) shell.Set(0, y, 0, stoneLight);
+                lights.Set(0, 46, 0, Palette.LatticeCore, true, 0.94f);
             }
-
-            // Rooftop details: parapet, HVAC, and tall spire with red beacon on skyscrapers
-            int topW = variant == 0 ? w - 1 : w;
-            shell.Box(-topW, h, -topW, topW, h, topW, roof);
-            shell.Box(-1, h + 1, -1, 1, h + 2, 1, wallB);
-            if (variant == 0 || variant == 2)
+            else if (variant == 6)
             {
-                for (int y = h + 1; y <= h + 7; y++) shell.Set(0, y, 0, wallB);
-                lights.Set(0, h + 8, 0, Palette.LatticeCore, true, 0.92f);
+                // HERO LANDMARK 2: Modern Cyberpunk Blue-Lit Glass Skyscraper (Ref Image 2 center-right!)
+                int w = 6, h = 30;
+                for (int y = 0; y < h; y++)
+                {
+                    int cw = y > 24 ? 5 : w;
+                    for (int x = -cw; x <= cw; x++)
+                    for (int z = -cw; z <= cw; z++)
+                    {
+                        bool edge = Mathf.Abs(x) == cw || Mathf.Abs(z) == cw;
+                        if (!edge && y < h - 1) continue;
+                        bool corner = Mathf.Abs(x) == cw && Mathf.Abs(z) == cw;
+                        if (corner && y >= 4 && y <= 24)
+                        {
+                            lights.Set(x, y, z, cyanNeon, true, 0.84f);
+                            shell.Set(x, y, z, stoneDark);
+                        }
+                        else if (!corner && y >= 2 && y < h - 1 && y % 2 == 0 && ((x + y * 5 + z) % 3 != 0))
+                        {
+                            lights.Set(x, y, z, (y % 4 == 0) ? coolOffice : warmCream, true, 0.65f);
+                            shell.Set(x, y, z, roofDark);
+                        }
+                        else
+                        {
+                            shell.Set(x, y, z, stoneDark);
+                        }
+                    }
+                }
+                shell.Box(-4, h, -4, 4, h, 4, roofDark);
+                lights.Set(-4, h + 1, -4, Palette.LatticeCore, true, 0.92f);
+                lights.Set(4, h + 1, 4, Palette.LatticeCore, true, 0.92f);
             }
-
-            // Glowing neon storefront sign + vertical cyberpunk neon strip
-            for (int x = -2; x <= 2; x++)
-                lights.Set(x, 1, w + 1, neon, true, 0.82f);
-            if (variant == 2)
+            else
             {
-                for (int y = 3; y < h - 2; y++)
-                    lights.Set(w + 1, y, 0, neon, true, 0.80f);
+                // VARIANTS 0..4: Wide, Chunky Urban Blocks with Cornices, WIDE Horizontal Windows & Neon Billboards!
+                int wx = variant == 0 ? 7 : (variant == 1 ? 8 : (variant == 2 ? 6 : (variant == 3 ? 7 : 6)));
+                int wz = variant == 0 ? 6 : (variant == 1 ? 5 : (variant == 2 ? 7 : (variant == 3 ? 6 : 6)));
+                int h  = variant == 0 ? 11 : (variant == 1 ? 8 : (variant == 2 ? 14 : (variant == 3 ? 9 : 12)));
+                Color wallMain = (variant % 3 == 0) ? stoneMid : ((variant % 3 == 1) ? brickWarm : stoneDark);
+                Color wallTrim = stoneLight;
+
+                for (int y = 0; y < h; y++)
+                {
+                    bool isCornice = (y == h - 1) || (y > 2 && y % 4 == 0);
+                    bool isWindowFloor = (y >= 2 && y < h - 1 && (y % 2 == 0) && !isCornice);
+
+                    for (int x = -wx; x <= wx; x++)
+                    for (int z = -wz; z <= wz; z++)
+                    {
+                        bool onXWall = Mathf.Abs(x) == wx;
+                        bool onZWall = Mathf.Abs(z) == wz;
+                        if (!onXWall && !onZWall && y < h - 1) continue;
+
+                        bool corner = onXWall && onZWall;
+                        // Wide horizontal apartment/office window bays (3 voxels wide, separated by concrete pillars!)
+                        bool inWideBayX = onZWall && !corner && (Mathf.Abs(x) < wx - 1) && ((x + 12) % 4 != 0);
+                        bool inWideBayZ = onXWall && !corner && (Mathf.Abs(z) < wz - 1) && ((z + 12) % 4 != 0);
+
+                        if (isWindowFloor && (inWideBayX || inWideBayZ))
+                        {
+                            // Group each 3-voxel bay so whole rooms turn on or off realistically!
+                            int roomHash = Mathf.Abs((x / 4) * 13 + y * 7 + (z / 4) * 17 + variant * 5) % 10;
+                            if (roomHash < 5)
+                            {
+                                Color wCol = roomHash == 0 ? coolOffice : (roomHash < 3 ? warmGold : warmCream);
+                                lights.Set(x, y, z, wCol, true, 0.68f);
+                                shell.Set(x, y, z, roofDark);
+                            }
+                            else
+                            {
+                                shell.Set(x, y, z, roofDark); // Dark unlit window bay
+                            }
+                        }
+                        else if (y == 1 && !corner && (inWideBayX || inWideBayZ) && (Mathf.Abs(x) <= 3 || Mathf.Abs(z) <= 3))
+                        {
+                            // Ground-floor warm illuminated lobby / shopfront!
+                            lights.Set(x, y, z, warmGold, true, 0.72f);
+                            shell.Set(x, y, z, roofDark);
+                        }
+                        else
+                        {
+                            shell.Set(x, y, z, (corner || isCornice) ? wallTrim : wallMain);
+                        }
+                    }
+
+                    // Projecting architectural cornice ledge (casts crisp baked Cycles AO shadow below!)
+                    if (y == h - 1)
+                    {
+                        for (int x = -wx - 1; x <= wx + 1; x++)
+                        {
+                            shell.Set(x, y, wz + 1, wallTrim);
+                            shell.Set(x, y, -wz - 1, wallTrim);
+                        }
+                        for (int z = -wz - 1; z <= wz + 1; z++)
+                        {
+                            shell.Set(wx + 1, y, z, wallTrim);
+                            shell.Set(-wx - 1, y, z, wallTrim);
+                        }
+                    }
+                }
+
+                // Rooftop details: parapet, dark roof deck, HVAC box, stairwell penthouse & glowing neon billboard!
+                shell.Box(-wx + 1, h - 1, -wz + 1, wx - 1, h - 1, wz - 1, roofDark);
+                shell.Box(-2, h, -2, 1, h + 2, 1, stoneMid); // Rooftop penthouse
+                shell.Box(2, h, -2, 4, h + 1, 0, stoneLight); // HVAC chiller
+
+                // Crisp rectangular rooftop neon billboard (cyan, magenta-pink, or warm white — Ref Image 2!)
+                Color signCol = variant == 0 ? cyanNeon : (variant == 1 ? pinkNeon : (variant == 2 ? warmCream : warmGold));
+                if (variant <= 3)
+                {
+                    for (int x = -3; x <= 3; x++)
+                    for (int y = h; y <= h + 2; y++)
+                        lights.Set(x, y, wz, signCol, true, 0.80f);
+                }
+                // Vertical street-corner neon sign on variants 1 & 4
+                if (variant == 1 || variant == 4)
+                {
+                    for (int y = 2; y <= Mathf.Min(h - 2, 7); y++)
+                        lights.Set(wx + 1, y, wz - 1, variant == 1 ? cyanNeon : pinkNeon, true, 0.82f);
+                }
             }
 
             var pair = (shell.BuildMesh($"CityBldgShell_{variant}"), lights.BuildMesh($"CityBldgLights_{variant}"));

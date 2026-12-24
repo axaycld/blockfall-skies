@@ -147,8 +147,8 @@ namespace BlockfallSkies
 
         private void SetupWingtipTrails()
         {
-            if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", new Vector3(-6f * voxelSize, 0f, -2f * voxelSize));
-            if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", new Vector3(6f * voxelSize, 0f, -2f * voxelSize));
+            if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", new Vector3(-4.2f, 0.55f, -0.35f));
+            if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", new Vector3(4.2f, 0.55f, -0.35f));
         }
 
         private TrailRenderer CreateTrail(string trailName, Vector3 localPos)
@@ -157,13 +157,13 @@ namespace BlockfallSkies
             go.transform.SetParent(transform, false);
             go.transform.localPosition = localPos;
             var tr = go.AddComponent<TrailRenderer>();
-            tr.time = 0.65f;
-            tr.startWidth = 0.16f;
+            tr.time = 0.42f;
+            tr.startWidth = 0.08f;
             tr.endWidth = 0.01f;
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            tr.sharedMaterial = new Material(unlit) { color = Palette.EngineGlow };
-            tr.startColor = new Color(Palette.EngineGlow.r, Palette.EngineGlow.g, Palette.EngineGlow.b, 0.55f);
-            tr.endColor = new Color(Palette.EngineGlow.r, Palette.EngineGlow.g, Palette.EngineGlow.b, 0f);
+            Shader unlit = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            tr.sharedMaterial = new Material(unlit);
+            tr.startColor = new Color(0.75f, 0.88f, 0.98f, 0.24f);
+            tr.endColor = new Color(0.75f, 0.88f, 0.98f, 0f);
             return tr;
         }
 
