@@ -376,7 +376,17 @@ namespace BlockfallSkies
                 }
             }
 
-            // City Road Grid
+            // Solid grounded Valmora City Island Platform (buildings sit on city concrete, not floating on water!)
+            var cityGround = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cityGround.name = "ValmoraCityGround";
+            cityGround.transform.position = new Vector3(0f, 0.1f, -30f);
+            cityGround.transform.localScale = new Vector3(460f, 0.6f, 460f);
+            Destroy(cityGround.GetComponent<Collider>());
+            var groundMat = new Material(flatShader);
+            groundMat.SetColor("_BaseColor", Palette.Hex("#141923"));
+            cityGround.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
+
+            // City Road Grid + Sidewalk Voxel Trees
             var roadMat = new Material(flatShader);
             roadMat.SetColor("_BaseColor", Palette.HudPanel);
             for (int rx = -180; rx <= 180; rx += 90)
@@ -384,29 +394,32 @@ namespace BlockfallSkies
                 if (Mathf.Abs(rx) < 20) continue;
                 var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 road.name = "CityRoad";
-                road.transform.position = new Vector3(rx, 0.4f, -30f);
-                road.transform.localScale = new Vector3(14f, 0.8f, 440f);
+                road.transform.position = new Vector3(rx, 0.5f, -30f);
+                road.transform.localScale = new Vector3(14f, 0.5f, 440f);
                 Destroy(road.GetComponent<Collider>());
                 road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
+
+                for (int tz = -200; tz <= 140; tz += 55)
+                    VoxelModels.CreateVoxelTree(new Vector3(rx + 10f, 0.4f, tz));
             }
             for (int rz = -220; rz <= 160; rz += 95)
             {
                 var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 road.name = "CityCrossRoad";
-                road.transform.position = new Vector3(0f, 0.4f, rz);
-                road.transform.localScale = new Vector3(420f, 0.8f, 14f);
+                road.transform.position = new Vector3(0f, 0.5f, rz);
+                road.transform.localScale = new Vector3(440f, 0.5f, 14f);
                 Destroy(road.GetComponent<Collider>());
                 road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
             }
 
-            // Detailed Valmora Voxel City Buildings (multi-story with facade windows & rooftop units)
-            for (int b = 0; b < 46; b++)
+            // Detailed Valmora Voxel City Buildings (individual lit windows, roof slabs, neon signs)
+            for (int b = 0; b < 58; b++)
             {
                 float x = Random.Range(-210f, 210f);
                 if (Mathf.Abs(x) < 28f) x += (x >= 0f ? 32f : -32f);
-                float z = Random.Range(-240f, 170f);
+                float z = Random.Range(-240f, 175f);
                 int floors = Random.Range(2, 7);
-                VoxelModels.CreateCityBuilding(new Vector3(x, 0f, z), floors, Random.Range(10f, 16f), true);
+                VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, Random.Range(11f, 17f), true);
             }
         }
 

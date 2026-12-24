@@ -174,13 +174,14 @@ namespace BlockfallSkies
             {
                 var ring = new GameObject("LightRing");
                 ring.transform.position = c;
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < 32; i++)
                 {
-                    float a = (i / 16f) * Mathf.PI * 2f;
+                    float a = (i / 32f) * Mathf.PI * 2f;
                     var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     blk.transform.SetParent(ring.transform, false);
                     blk.transform.localPosition = new Vector3(Mathf.Cos(a) * 18f, Mathf.Sin(a) * 18f, 0f);
-                    blk.transform.localScale = Vector3.one * 2.6f;
+                    blk.transform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
+                    blk.transform.localScale = new Vector3(2.2f, 4.2f, 2.2f);
                     Destroy(blk.GetComponent<Collider>());
                     blk.GetComponent<MeshRenderer>().sharedMaterial = ringMat;
                 }
