@@ -409,7 +409,7 @@ namespace BlockfallSkies
                     UpdateSwarmPursuitAI(playerTf, dist, _chaseStage >= 2);
 
                     // Periodic missile lock warning from the chasing drones (flares R/X break lock!)
-                    if (!gm.Player.IsLockedOnByEnemy && Mathf.FloorToInt(_chaseTimer) % 16 == 15)
+                    if (!gm.Player.IsLockedOnByEnemy && Mathf.FloorToInt(_chaseTimer) % 28 == 26)
                     {
                         gm.Player.IsLockedOnByEnemy = true;
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, $"Missile lock on freighter! Pop flares ({gm.Player.Hint("Flare")}) or bank hard!", 3.4f);
@@ -418,10 +418,10 @@ namespace BlockfallSkies
                     _droneFireTimer -= Time.deltaTime;
                     if (_droneFireTimer <= 0f && _droneSwarm.Count > 0)
                     {
-                        _droneFireTimer = _chaseStage == 3 ? 1.1f : 1.7f;
+                        _droneFireTimer = _chaseStage == 3 ? 2.4f : 3.2f;
                         var shooter = _droneSwarm[Random.Range(0, _droneSwarm.Count)];
                         if (shooter != null)
-                            FireDroneAttack(shooter.transform.position, playerTf.position + playerTf.forward * 10f);
+                            FireDroneAttack(shooter.transform.position, playerTf.position + playerTf.forward * 10f + Random.insideUnitSphere * 6.5f);
                     }
 
                     _seq.SetObjective($"Stay in control and stay alive below 42m until help arrives! ({gm.Player.Hint("Flare")} Flare)");
@@ -806,10 +806,11 @@ namespace BlockfallSkies
             var gm = GameLoopManager.Instance;
             if (gm != null && gm.PlayerPlane != null && !gm.PlayerPlane.IsDestroyed)
             {
-                if (Vector3.Distance(transform.position, gm.Player.transform.position) < 4.5f)
+                if (Vector3.Distance(transform.position, gm.Player.transform.position) < 3.4f)
                 {
-                    int dmg = Random.value < 0.30f ? 2 : 1; // ~35% damage reduction (avg 1.3 vs 2.0)
-                    gm.PlayerPlane.DamageAtWorldPoint(transform.position, dmg);
+                    // Reduced chase damage: armored C-130 absorbs grazing hits; only ~45% of hits chip 1 cell
+                    if (Random.value < 0.45f)
+                        gm.PlayerPlane.DamageAtWorldPoint(transform.position, 1);
                     Destroy(gameObject);
                 }
             }
