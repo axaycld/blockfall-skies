@@ -2,10 +2,11 @@ Shader "BlockfallSkies/VoxelOcean"
 {
     Properties
     {
-        _DeepColor ("Deep Water Color", Color) = (0.025, 0.075, 0.155, 1)
-        _ShallowColor ("Wave Crest Color", Color) = (0.065, 0.165, 0.285, 1)
-        _SkyReflectColor ("Night Sky Reflection", Color) = (0.12, 0.22, 0.38, 1)
-        _WaveSpeed ("Wave Speed", Float) = 0.65
+        _DeepColor ("Deep Night Water", Color) = (0.018, 0.042, 0.088, 1)
+        _ShallowColor ("Swell Crest Color", Color) = (0.036, 0.082, 0.155, 1)
+        _SkyReflectColor ("Night Sky Sheen", Color) = (0.065, 0.115, 0.205, 1)
+        _VoxelSize ("Water Voxel Size", Float) = 2.4
+        _WaveSpeed ("Wave Speed", Float) = 0.75
     }
     SubShader
     {
@@ -35,13 +36,13 @@ Shader "BlockfallSkies/VoxelOcean"
                 half4 _DeepColor;
                 half4 _ShallowColor;
                 half4 _SkyReflectColor;
+                float _VoxelSize;
                 float _WaveSpeed;
             CBUFFER_END
 
             float4 _CitadelPos[6];
             float4 _CitadelCol[6];
 
-            // Smooth 2D value noise + rotated FBM (ZERO axis-aligned grid or checkerboard artifacts!)
             float hash21(float2 p)
             {
                 p = frac(p * float2(127.1, 311.7));
@@ -61,22 +62,12 @@ Shader "BlockfallSkies/VoxelOcean"
                 return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
             }
 
-            float OceanHeight(float2 p, float t)
+            float SwellHeight(float2 p, float t)
             {
-                // Rotated non-orthogonal matrix destroys any grid repetition completely!
                 const float2x2 rot = float2x2(0.80, -0.60, 0.60, 0.80);
-                float h = 0.0;
-                float2 q1 = p * 0.022 + float2(t * 0.45, t * 0.28);
-                h += vnoise(q1) * 0.50;
-
-                float2 q2 = mul(rot, p * 0.055) + float2(-t * 0.72, t * 0.41);
-                h += vnoise(q2) * 0.28;
-
-                float2 q3 = mul(rot, mul(rot, p * 0.14)) + float2(t * 1.15, -t * 0.88);
-                h += vnoise(q3) * 0.14;
-
-                float2 q4 = p * 0.34 + float2(-t * 1.75, -t * 1.25);
-                h += vnoise(q4) * 0.08;
+                float h = vnoise(p * 0.020 + float2(t * 0.35, t * 0.22)) * 0.55;
+                h += vnoise(mul(rot, p * 0.052) + float2(-t * 0.58, t * 0.34)) * 0.30;
+                h += vnoise(mul(rot, mul(rot, p * 0.125)) + float2(t * 0.90, -t * 0.65)) * 0.15;
                 return h;
             }
 
@@ -91,60 +82,72 @@ Shader "BlockfallSkies/VoxelOcean"
 
             half4 frag(Varyings IN) : SV_Target
             {
-                float2 p = IN.worldPos.xz;
                 float t = _Time.y * _WaveSpeed;
 
-                // True finite-difference surface normal from smooth FBM ocean waves
-                float eps = 0.65;
-                float hC = OceanHeight(p, t);
-                float hX = OceanHeight(p + float2(eps, 0.0), t);
-                float hZ = OceanHeight(p + float2(0.0, eps), t);
-                float3 N = normalize(float3((hC - hX) * 1.35, 1.0, (hC - hZ) * 1.35));
+                // Quantize world XZ into crisp micro-voxel water cells matching our VoxelMicroPBR art style!
+                float2 cellId = floor(IN.worldPos.xz / _VoxelSize);
+                float2 cellUV = frac(IN.worldPos.xz / _VoxelSize);
+                float2 cellCenter = (cellId + 0.5) * _VoxelSize;
+
+                // Subtle micro-bevel seam on each water voxel (fades out cleanly in distance to avoid aliasing!)
+                float camDist = length(IN.worldPos.xz - _WorldSpaceCameraPos.xz);
+                float nearMask = saturate(1.0 - (camDist - 120.0) / 380.0);
+                float2 edgeD = min(cellUV, 1.0 - cellUV);
+                float bevel = lerp(1.0, lerp(0.84, 1.0, smoothstep(0.0, 0.12, min(edgeD.x, edgeD.y))), nearMask);
+
+                // Stepped per-voxel wave height + faceted flat normal per voxel tile!
+                float hC = SwellHeight(cellCenter, t);
+                float hX = SwellHeight(cellCenter + float2(_VoxelSize, 0.0), t);
+                float hZ = SwellHeight(cellCenter + float2(0.0, _VoxelSize), t);
+                float3 N = normalize(float3((hC - hX) * 1.15, 1.0, (hC - hZ) * 1.15));
 
                 float3 V = normalize(_WorldSpaceCameraPos - IN.worldPos);
                 float ndv = saturate(dot(N, V));
 
-                // Rich deep blue-teal night water with smooth swell tonal variation
-                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, saturate((hC - 0.32) * 1.9));
+                // Deep dark nocturnal navy water matching the harbor & bridges (stepped voxel tone!)
+                float steppedH = floor(hC * 6.0) / 6.0;
+                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, saturate((steppedH - 0.25) * 1.7));
 
-                // Liquid Fresnel reflection of the nocturnal sky (looks unmistakably like dark water!)
-                float fresnel = pow(1.0 - ndv, 3.8);
-                half3 col = lerp(waterBody, _SkyReflectColor.rgb, fresnel * 0.85);
+                // Restrained Fresnel sky sheen at grazing angles
+                float fresnel = pow(1.0 - ndv, 4.2);
+                half3 col = lerp(waterBody, _SkyReflectColor.rgb, fresnel * 0.55);
 
-                // Crisp moonlight specular highlights dancing across organic ripples
+                // Crisp, subtle per-voxel moonlight glints (NO giant blurry neon smears!)
                 Light mainLight = GetMainLight();
                 float3 L = normalize(mainLight.direction);
                 float3 H = normalize(L + V);
-                float specBroad = pow(saturate(dot(N, H)), 28.0) * 0.30;
-                float specSharp = pow(saturate(dot(N, H)), 220.0) * 1.95;
-                col += half3(0.75, 0.88, 1.0) * (specBroad + specSharp);
+                float moonSpec = pow(saturate(dot(N, H)), 180.0) * 0.85;
+                col += half3(0.60, 0.78, 1.0) * moonSpec;
 
-                // Smooth organic reflected glow of the Valmora skyline on the harbor water (ZERO grid!)
-                float3 R = reflect(-V, N);
-                float2 toCity = normalize(float2(0.0, 820.0) - p + float2(0.001, 0.001));
-                float cityAlign = pow(saturate(dot(normalize(R.xz), toCity)), 8.0);
-                float cityProx = saturate(1.0 - length(p - float2(0.0, 620.0)) / 1850.0);
-                col += half3(0.65, 0.44, 0.22) * (cityAlign * cityProx * fresnel * 0.85);
-
-                // Smooth shimmering blue/red Lattice Citadel beam reflections on the water
+                // Delicate voxel-glint reflections of the Lattice Citadel beams (restrained, tight & crisp!)
                 [unroll]
                 for (int i = 0; i < 6; i++)
                 {
                     float4 cPos = _CitadelPos[i];
                     if (cPos.w > 0.01)
                     {
-                        float3 toCit = normalize(float3(cPos.x - p.x, cPos.y * 0.35, cPos.z - p.y));
+                        float3 toCit = normalize(float3(cPos.x - cellCenter.x, cPos.y * 0.45, cPos.z - cellCenter.y));
                         float3 hCit = normalize(toCit + V);
-                        float dHoriz = length(p - cPos.xz);
-                        float atten = saturate(1.0 - dHoriz / 1900.0);
-                        float beamSpec = pow(saturate(dot(N, hCit)), 64.0) * 1.85;
-                        col += _CitadelCol[i].rgb * (beamSpec * atten * _CitadelCol[i].a);
+                        float dHoriz = length(cellCenter - cPos.xz);
+                        float atten = saturate(1.0 - dHoriz / 1200.0);
+                        atten = atten * atten;
+                        float beamSpec = pow(saturate(dot(N, hCit)), 240.0) * 0.55;
+                        float subtlePool = pow(saturate(dot(N, hCit)), 32.0) * 0.08;
+                        col += _CitadelCol[i].rgb * ((beamSpec + subtlePool) * atten * _CitadelCol[i].a);
                     }
                 }
 
-                // Subtle cool sea-foam sheen on sharpest wave crests
-                float crest = smoothstep(0.70, 0.88, hC) * 0.14;
-                col += half3(0.35, 0.55, 0.72) * crest;
+                // Subtle warm pinpoint city reflections on the harbor bay (strictly low intensity!)
+                float3 R = reflect(-V, N);
+                float2 toCity = normalize(float2(0.0, 820.0) - cellCenter + float2(0.001, 0.001));
+                float cityAlign = pow(saturate(dot(normalize(R.xz), toCity)), 18.0);
+                float cityProx = saturate(1.0 - length(cellCenter - float2(0.0, 620.0)) / 1400.0);
+                col += half3(0.55, 0.36, 0.16) * (cityAlign * cityProx * fresnel * 0.28);
+
+                // Crisp voxel bevel seam darkening + subtle pale crest sparkle
+                col *= bevel;
+                float crest = smoothstep(0.76, 0.90, hC) * 0.08;
+                col += half3(0.32, 0.48, 0.65) * crest;
 
                 col = MixFog(col, IN.fogFactor);
                 return half4(col, 1.0);
