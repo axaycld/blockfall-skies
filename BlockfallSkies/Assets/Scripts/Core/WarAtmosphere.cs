@@ -46,23 +46,23 @@ namespace BlockfallSkies
         private void BuildHorizonMountains(Shader flat)
         {
             var mtnMat = new Material(flat);
-            mtnMat.SetColor("_BaseColor", Palette.Hex("#0E182B"));
+            mtnMat.SetColor("_BaseColor", Palette.Hex("#0F1A2E"));
 
-            // Continental-scale sweeping alpine horizon mountain ring at 1.9km-2.6km distance
-            for (int i = 0; i < 48; i++)
+            // Continental-scale sweeping alpine horizon mountain ring at 3.1km-4.2km distance!
+            for (int i = 0; i < 56; i++)
             {
-                float ang = (i / 48f) * Mathf.PI * 2f + Random.Range(-0.04f, 0.04f);
-                float r = Random.Range(1850f, 2550f);
-                int tiers = Random.Range(5, 10);
-                float baseW = Random.Range(260f, 420f);
-                Vector3 basePos = new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
+                float ang = (i / 56f) * Mathf.PI * 2f + Random.Range(-0.04f, 0.04f);
+                float r = Random.Range(3100f, 4200f);
+                int tiers = Random.Range(6, 11);
+                float baseW = Random.Range(380f, 620f);
+                Vector3 basePos = new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r + 500f);
                 for (int y = 0; y < tiers; y++)
                 {
-                    float w = Mathf.Max(65f, baseW - y * (baseW / (tiers + 1.2f)));
+                    float w = Mathf.Max(85f, baseW - y * (baseW / (tiers + 1.2f)));
                     var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     blk.name = "HorizonPeak";
-                    blk.transform.position = basePos + new Vector3(0f, y * 48f, 0f);
-                    blk.transform.localScale = new Vector3(w, 50f, w * Random.Range(0.75f, 1.35f));
+                    blk.transform.position = basePos + new Vector3(0f, y * 68f, 0f);
+                    blk.transform.localScale = new Vector3(w, 70f, w * Random.Range(0.75f, 1.35f));
                     blk.transform.rotation = Quaternion.Euler(0f, ang * Mathf.Rad2Deg, 0f);
                     blk.GetComponent<MeshRenderer>().sharedMaterial = mtnMat;
                 }

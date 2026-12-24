@@ -175,7 +175,7 @@ namespace BlockfallSkies
     public static class MicroVoxelHeroModels
     {
         private static Material _pbrMat;
-        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh;
+        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh;
         private static readonly Dictionary<int, (Mesh shell, Mesh lights)> _buildingCache = new();
 
         public static Material PbrMat
@@ -215,7 +215,7 @@ namespace BlockfallSkies
         public static Mesh BuildC130CargoMesh()
         {
             if (_c130Mesh != null) return _c130Mesh;
-            var g = new VoxelGridBuilder(0.165f, true);
+            var g = new VoxelGridBuilder(0.22f, true);
             Color cKhaki  = Palette.Hex("#828B70");
             Color cSage   = Palette.Hex("#5F6D52");
             Color cOlive  = Palette.Hex("#424E3A");
@@ -350,7 +350,7 @@ namespace BlockfallSkies
         {
             if (_propMesh == null)
             {
-                var g = new VoxelGridBuilder(0.13f);
+                var g = new VoxelGridBuilder(0.17f);
                 Color blade = Palette.Hex("#1E2229");
                 Color tip = Palette.Hex("#D9A84E");
                 g.Set(0, 0, 0, Palette.Hex("#8B95A3"));
@@ -363,7 +363,7 @@ namespace BlockfallSkies
                 _propMesh = g.BuildMesh("C130_Propeller");
             }
 
-            float s = 0.165f;
+            float s = 0.22f;
             float[] xs = { -17f, -9f, 9f, 17f };
             for (int i = 0; i < xs.Length; i++)
             {
@@ -726,187 +726,344 @@ namespace BlockfallSkies
             return _citadelMesh;
         }
 
+        /// <summary>Micro-voxel Arched Cargo Hangar for the Coastal Cargo Airbase!</summary>
+        public static Mesh BuildCargoHangarMesh()
+        {
+            if (_hangarMesh != null) return _hangarMesh;
+            var g = new VoxelGridBuilder(1.1f, true);
+            Color cSteel = Palette.Hex("#3E4756");
+            Color cRib   = Palette.Hex("#566378");
+            Color cDark  = Palette.Hex("#202630");
+            Color cWarm  = Palette.Hex("#FFD685");
+            Color cRed   = Palette.LatticeCore;
+
+            // Arched ribbed hangar shell (X: -12..12, Z: -16..16, height 13)
+            for (int z = -16; z <= 16; z++)
+            {
+                bool rib = (z % 4 == 0);
+                for (int x = -12; x <= 12; x++)
+                {
+                    int archH = Mathf.RoundToInt(11.5f - (x * x) * 0.042f);
+                    Color wallCol = rib ? cRib : cSteel;
+                    // Side walls
+                    if (Mathf.Abs(x) == 12)
+                    {
+                        for (int y = 0; y <= archH; y++) g.Set(x, y, z, wallCol);
+                    }
+                    // Arched roof
+                    g.Set(x, archH, z, wallCol);
+                    if (rib) g.Set(x, archH + 1, z, cRib);
+
+                    // Rear solid wall
+                    if (z == -16)
+                    {
+                        for (int y = 0; y < archH; y++) g.Set(x, y, z, cDark);
+                    }
+                }
+                // Warm interior ceiling work lights visible through open front hangar bay!
+                if (z % 5 == 0 && z > -14 && z < 14)
+                {
+                    g.Set(-5, 9, z, cWarm, true, 0.80f);
+                    g.Set(0, 10, z, cWarm, true, 0.85f);
+                    g.Set(5, 9, z, cWarm, true, 0.80f);
+                }
+            }
+            // Front yellow-amber caution header & roof red aviation beacons
+            for (int x = -11; x <= 11; x += 2) g.Set(x, 10, 16, Palette.PatchMismatched);
+            g.Set(0, 13, 16, cRed, true, 0.90f);
+            g.Set(0, 13, -16, cRed, true, 0.90f);
+
+            _hangarMesh = g.BuildMesh("CargoHangar_AO");
+            return _hangarMesh;
+        }
+
+        /// <summary>Micro-voxel Air Traffic Control Tower for the Coastal Cargo Airbase!</summary>
+        public static Mesh BuildAirportATCMesh()
+        {
+            if (_atcMesh != null) return _atcMesh;
+            var g = new VoxelGridBuilder(0.95f, true);
+            Color cConc  = Palette.Hex("#4B5566");
+            Color cDark  = Palette.Hex("#262D3A");
+            Color cLight = Palette.Hex("#78859A");
+            Color cCyan  = Palette.EngineGlow;
+            Color cWarm  = Palette.Hex("#FFE4A3");
+            Color cRed   = Palette.LatticeCore;
+
+            // Ground operations base
+            g.Box(-6, 0, -6, 6, 4, 6, cConc);
+            for (int x = -4; x <= 4; x += 2) g.Set(x, 2, 6, cWarm, true, 0.72f);
+
+            // Tapered fluted control tower shaft (y: 5..24)
+            for (int y = 5; y <= 24; y++)
+            {
+                int r = y < 12 ? 4 : 3;
+                for (int x = -r; x <= r; x++)
+                for (int z = -r; z <= r; z++)
+                {
+                    if (Mathf.Abs(x) == r && Mathf.Abs(z) == r) continue;
+                    g.Set(x, y, z, (x == 0 || z == 0) ? cLight : cConc);
+                }
+            }
+
+            // Overhanging 360-degree glass control cab (y: 25..30)
+            g.Box(-6, 25, -6, 6, 25, 6, cDark);
+            for (int x = -5; x <= 5; x++)
+            for (int z = -5; z <= 5; z++)
+            {
+                bool edge = Mathf.Abs(x) == 5 || Mathf.Abs(z) == 5;
+                if (!edge) continue;
+                bool corner = Mathf.Abs(x) == 5 && Mathf.Abs(z) == 5;
+                for (int y = 26; y <= 28; y++)
+                {
+                    if (corner) g.Set(x, y, z, cDark);
+                    else g.Set(x, y, z, y == 27 ? cCyan : cWarm, true, 0.72f);
+                }
+            }
+            g.Box(-6, 29, -6, 6, 30, 6, cLight);
+
+            // Rooftop radar dome + antenna mast + red beacon
+            g.Box(-2, 31, -2, 2, 33, 2, cLight);
+            for (int y = 31; y <= 39; y++) g.Set(3, y, -3, cDark);
+            g.Set(3, 40, -3, cRed, true, 0.94f);
+
+            _atcMesh = g.BuildMesh("AirportATC_AO");
+            return _atcMesh;
+        }
+
         /// <summary>
-        /// 7 Authentic Ref Image 2 Micro-Voxel City Building Archetypes (ZERO uniform dotted cartoon boxes!):
-        /// 0..4 = Wide, chunky low/mid-rise city blocks with projecting floor cornices, RECESSED wide horizontal
-        /// warm-gold window strips, rooftop HVAC/water tanks, and glowing cyan/magenta/gold neon billboards.
-        /// 5 = Hero Landmark Art-Deco Stepped Skyscraper (warm rose-gold uplighting + red spire).
-        /// 6 = Hero Landmark Modern Cyan-Lit Glass Skyscraper (vertical glowing blue strips).
+        /// 5 ULTRA-DETAILED, HAND-CRAFTED MICRO-VOXEL ARCHITECTURAL BUILDINGS (voxelSize = 0.85m, ~2,000+ voxels each!):
+        /// Deeply recessed multi-pane window bays, projecting stone sills & floor cornices, glowing ground shopfronts,
+        /// rooftop water towers, AC chillers, and crisp neon billboards — reused cleanly across Valmora!
+        /// 0: Stepped Neo-Urban Apartment & Shopfront Block
+        /// 1: Wide L-Shaped Commercial Office Plaza with Vertical Neon Sign
+        /// 2: Iconic Stepped Art-Deco Landmark Skyscraper (Ref Image 2 center-left!)
+        /// 3: Iconic Modern Cyberpunk Cyan-Lit Glass Skyscraper (Ref Image 2 center-right!)
+        /// 4: Coastal Harbor Industrial / Tech Terrace Complex
         /// </summary>
         public static (Mesh shell, Mesh lights) GetCityBuildingArchetype(int variant)
         {
-            variant = Mathf.Abs(variant) % 7;
+            variant = Mathf.Abs(variant) % 5;
             if (_buildingCache.TryGetValue(variant, out var cached)) return cached;
 
-            var shell = new VoxelGridBuilder(1.35f, false);
-            var lights = new VoxelGridBuilder(1.35f, false);
+            var shell = new VoxelGridBuilder(0.88f, false);
+            var lights = new VoxelGridBuilder(0.88f, false);
 
-            Color stoneDark  = Palette.Hex("#1A1F29");
-            Color stoneMid   = Palette.Hex("#28303E");
-            Color stoneLight = Palette.Hex("#394354");
-            Color brickWarm  = Palette.Hex("#362C2B");
-            Color roofDark   = Palette.Hex("#12161E");
-            Color warmGold   = Palette.Hex("#FFCF75");
-            Color warmCream  = Palette.Hex("#FFE9B5");
-            Color coolOffice = Palette.Hex("#99D9FF");
+            Color stoneDark  = Palette.Hex("#212733");
+            Color stoneMid   = Palette.Hex("#364050");
+            Color stoneLight = Palette.Hex("#505D70");
+            Color brickWarm  = Palette.Hex("#4B3C3A");
+            Color brickLight = Palette.Hex("#68534E");
+            Color glassDark  = Palette.Hex("#141B26");
+            Color roofDark   = Palette.Hex("#181D27");
+            Color warmGold   = Palette.Hex("#FFD178");
+            Color warmCream  = Palette.Hex("#FFF0C2");
+            Color coolOffice = Palette.Hex("#9BE0FF");
             Color pinkNeon   = Palette.Hex("#FF5E9C");
             Color cyanNeon   = Palette.EngineGlow;
 
-            if (variant == 5)
+            if (variant == 2)
             {
-                // HERO LANDMARK 1: Stepped Art-Deco Spire Skyscraper (Ref Image 2 center-left!)
-                int[] tierW = { 7, 5, 3 };
-                int[] tierH = { 16, 26, 34 };
-                for (int y = 0; y < 34; y++)
+                // HERO BUILDING 2: Grand 3-Stage Stepped Art-Deco Landmark Skyscraper (Ref Image 2 center-left!)
+                int[] tierW = { 10, 7, 4 };
+                int[] tierH = { 24, 38, 50 };
+                for (int y = 0; y < 50; y++)
                 {
                     int w = y < tierH[0] ? tierW[0] : (y < tierH[1] ? tierW[1] : tierW[2]);
-                    bool isLedge = (y == tierH[0] - 1 || y == tierH[1] - 1 || y == 33);
+                    bool isLedge = (y == 3 || y == tierH[0] - 1 || y == tierH[1] - 1 || y == 49);
                     for (int x = -w; x <= w; x++)
                     for (int z = -w; z <= w; z++)
                     {
-                        bool edge = Mathf.Abs(x) == w || Mathf.Abs(z) == w;
-                        if (!edge && !isLedge) continue;
-                        bool corner = Mathf.Abs(x) == w && Mathf.Abs(z) == w;
-                        bool isWin = !isLedge && !corner && y >= 2 && (y % 3 != 0) && ((Mathf.Abs(x) % 2 == 1) || (Mathf.Abs(z) % 2 == 1));
-                        if (isWin && ((x + y * 3 + z) % 4 != 0))
+                        bool onX = Mathf.Abs(x) == w;
+                        bool onZ = Mathf.Abs(z) == w;
+                        if (!onX && !onZ && !isLedge) continue;
+
+                        bool corner = onX && onZ;
+                        bool pilaster = (Mathf.Abs(x) % 3 == 0 && onZ) || (Mathf.Abs(z) % 3 == 0 && onX);
+                        if (isLedge)
                         {
-                            lights.Set(x, y, z, (y > 22) ? warmCream : warmGold, true, 0.72f);
-                            shell.Set(x, y, z, roofDark);
+                            shell.Set(x, y, z, brickLight);
+                            // Projecting cornice trim
+                            if (onX) shell.Set(x + (x > 0 ? 1 : -1), y, z, brickLight);
+                            if (onZ) shell.Set(x, y, z + (z > 0 ? 1 : -1), brickLight);
+                        }
+                        else if (corner || pilaster)
+                        {
+                            shell.Set(x, y, z, corner ? brickLight : brickWarm);
+                        }
+                        else if (y >= 4 && y % 3 != 0)
+                        {
+                            // Deeply recessed architectural window bay (stepped 1 voxel inward!)
+                            int rx = onX ? x - (x > 0 ? 1 : -1) : x;
+                            int rz = onZ ? z - (z > 0 ? 1 : -1) : z;
+                            int h = Mathf.Abs((x / 3) * 17 + (y / 3) * 11 + (z / 3) * 13) % 10;
+                            if (h < 6 || y > 38)
+                            {
+                                lights.Set(rx, y, rz, y > 36 ? warmCream : warmGold, true, 0.72f);
+                                shell.Set(rx, y, rz, glassDark);
+                            }
+                            else shell.Set(rx, y, rz, glassDark);
                         }
                         else
                         {
-                            shell.Set(x, y, z, corner ? stoneLight : brickWarm);
+                            shell.Set(x, y, z, brickWarm);
                         }
                     }
                 }
-                // Tall illuminated spire with red beacon
-                for (int y = 34; y <= 45; y++) shell.Set(0, y, 0, stoneLight);
-                lights.Set(0, 46, 0, Palette.LatticeCore, true, 0.94f);
+                // Warm illuminated Art-Deco crown + tall stepped spire with red beacon
+                shell.Box(-2, 50, -2, 2, 53, 2, brickLight);
+                for (int x = -2; x <= 2; x += 2) { lights.Set(x, 52, 2, warmCream, true, 0.80f); lights.Set(x, 52, -2, warmCream, true, 0.80f); }
+                for (int y = 54; y <= 68; y++) shell.Set(0, y, 0, stoneLight);
+                lights.Set(0, 69, 0, Palette.LatticeCore, true, 0.94f);
             }
-            else if (variant == 6)
+            else if (variant == 3)
             {
-                // HERO LANDMARK 2: Modern Cyberpunk Blue-Lit Glass Skyscraper (Ref Image 2 center-right!)
-                int w = 6, h = 30;
+                // HERO BUILDING 3: Modern Cyberpunk Blue-Lit Glass Skyscraper (Ref Image 2 center-right!)
+                int h = 44;
                 for (int y = 0; y < h; y++)
                 {
-                    int cw = y > 24 ? 5 : w;
-                    for (int x = -cw; x <= cw; x++)
-                    for (int z = -cw; z <= cw; z++)
+                    int w = y < 28 ? 9 : (y < 38 ? 7 : 5);
+                    bool isFloorBand = (y % 4 == 0);
+                    for (int x = -w; x <= w; x++)
+                    for (int z = -w; z <= w; z++)
                     {
-                        bool edge = Mathf.Abs(x) == cw || Mathf.Abs(z) == cw;
-                        if (!edge && y < h - 1) continue;
-                        bool corner = Mathf.Abs(x) == cw && Mathf.Abs(z) == cw;
-                        if (corner && y >= 4 && y <= 24)
+                        bool onX = Mathf.Abs(x) == w;
+                        bool onZ = Mathf.Abs(z) == w;
+                        if (!onX && !onZ && y < h - 1) continue;
+                        bool corner = onX && onZ;
+                        if (corner)
                         {
-                            lights.Set(x, y, z, cyanNeon, true, 0.84f);
-                            shell.Set(x, y, z, stoneDark);
+                            shell.Set(x, y, z, stoneMid);
+                            if (y >= 4 && y <= 36)
+                            {
+                                lights.Set(x + (x > 0 ? 1 : -1), y, z, cyanNeon, true, 0.85f);
+                            }
                         }
-                        else if (!corner && y >= 2 && y < h - 1 && y % 2 == 0 && ((x + y * 5 + z) % 3 != 0))
+                        else if (isFloorBand)
                         {
-                            lights.Set(x, y, z, (y % 4 == 0) ? coolOffice : warmCream, true, 0.65f);
-                            shell.Set(x, y, z, roofDark);
+                            shell.Set(x, y, z, stoneLight);
                         }
-                        else
+                        else if (y >= 2)
                         {
-                            shell.Set(x, y, z, stoneDark);
+                            // Recessed dark curtain-wall glass with glowing horizontal office bands
+                            int rx = onX ? x - (x > 0 ? 1 : -1) : x;
+                            int rz = onZ ? z - (z > 0 ? 1 : -1) : z;
+                            int roomH = Mathf.Abs((x / 4) * 19 + (y / 4) * 13 + (z / 4) * 7) % 10;
+                            if (roomH < 5)
+                            {
+                                lights.Set(rx, y, rz, roomH < 2 ? coolOffice : warmCream, true, 0.68f);
+                                shell.Set(rx, y, rz, glassDark);
+                            }
+                            else shell.Set(rx, y, rz, glassDark);
                         }
+                        else shell.Set(x, y, z, stoneDark);
                     }
                 }
-                shell.Box(-4, h, -4, 4, h, 4, roofDark);
-                lights.Set(-4, h + 1, -4, Palette.LatticeCore, true, 0.92f);
-                lights.Set(4, h + 1, 4, Palette.LatticeCore, true, 0.92f);
+                shell.Box(-4, h, -4, 4, h + 1, 4, roofDark);
+                lights.Set(-4, h + 2, -4, Palette.LatticeCore, true, 0.92f);
+                lights.Set(4, h + 2, 4, Palette.LatticeCore, true, 0.92f);
             }
             else
             {
-                // VARIANTS 0..4: Wide, Chunky Urban Blocks with Cornices, WIDE Horizontal Windows & Neon Billboards!
-                int wx = variant == 0 ? 7 : (variant == 1 ? 8 : (variant == 2 ? 6 : (variant == 3 ? 7 : 6)));
-                int wz = variant == 0 ? 6 : (variant == 1 ? 5 : (variant == 2 ? 7 : (variant == 3 ? 6 : 6)));
-                int h  = variant == 0 ? 11 : (variant == 1 ? 8 : (variant == 2 ? 14 : (variant == 3 ? 9 : 12)));
-                Color wallMain = (variant % 3 == 0) ? stoneMid : ((variant % 3 == 1) ? brickWarm : stoneDark);
-                Color wallTrim = stoneLight;
+                // HERO BUILDINGS 0, 1, 4: Ultra-Detailed Mid-Rise Urban Blocks (deeply recessed windows, awnings, water towers & billboards!)
+                int wx = variant == 0 ? 11 : (variant == 1 ? 12 : 13);
+                int wz = variant == 0 ? 9  : (variant == 1 ? 10 : 9);
+                int h  = variant == 0 ? 18 : (variant == 1 ? 22 : 14);
+                Color wallMain = variant == 0 ? brickWarm : (variant == 1 ? stoneMid : stoneDark);
+                Color wallTrim = variant == 0 ? brickLight : stoneLight;
 
                 for (int y = 0; y < h; y++)
                 {
-                    bool isCornice = (y == h - 1) || (y > 2 && y % 4 == 0);
-                    bool isWindowFloor = (y >= 2 && y < h - 1 && (y % 2 == 0) && !isCornice);
+                    bool isGroundShop = (y >= 1 && y <= 3);
+                    bool isAwning = (y == 4);
+                    bool isCornice = (y == h - 1) || (y > 5 && y % 6 == 0);
+                    bool isWinRow = (y >= 6 && y < h - 1 && ((y - 6) % 3 != 2) && !isCornice);
 
                     for (int x = -wx; x <= wx; x++)
                     for (int z = -wz; z <= wz; z++)
                     {
-                        bool onXWall = Mathf.Abs(x) == wx;
-                        bool onZWall = Mathf.Abs(z) == wz;
-                        if (!onXWall && !onZWall && y < h - 1) continue;
+                        // Variant 1 has a realistic L-shaped architectural notch!
+                        if (variant == 1 && x > 4 && z > 3) continue;
 
-                        bool corner = onXWall && onZWall;
-                        // Wide horizontal apartment/office window bays (3 voxels wide, separated by concrete pillars!)
-                        bool inWideBayX = onZWall && !corner && (Mathf.Abs(x) < wx - 1) && ((x + 12) % 4 != 0);
-                        bool inWideBayZ = onXWall && !corner && (Mathf.Abs(z) < wz - 1) && ((z + 12) % 4 != 0);
+                        bool onX = Mathf.Abs(x) == wx || (variant == 1 && x == 4 && z > 3);
+                        bool onZ = Mathf.Abs(z) == wz || (variant == 1 && z == 3 && x > 4);
+                        if (!onX && !onZ && y < h - 1) continue;
 
-                        if (isWindowFloor && (inWideBayX || inWideBayZ))
+                        bool corner = onX && onZ;
+                        bool mullion = (!corner) && ((onZ && (x + 20) % 5 == 0) || (onX && (z + 20) % 5 == 0));
+
+                        if (isAwning && !corner)
                         {
-                            // Group each 3-voxel bay so whole rooms turn on or off realistically!
-                            int roomHash = Mathf.Abs((x / 4) * 13 + y * 7 + (z / 4) * 17 + variant * 5) % 10;
-                            if (roomHash < 5)
-                            {
-                                Color wCol = roomHash == 0 ? coolOffice : (roomHash < 3 ? warmGold : warmCream);
-                                lights.Set(x, y, z, wCol, true, 0.68f);
-                                shell.Set(x, y, z, roofDark);
-                            }
-                            else
-                            {
-                                shell.Set(x, y, z, roofDark); // Dark unlit window bay
-                            }
+                            shell.Set(x, y, z, wallTrim);
+                            // Projecting storefront canopy/awning (casts deep Cycles AO!)
+                            if (onZ && Mathf.Abs(x) < wx - 1) shell.Set(x, y, z + (z > 0 ? 1 : -1), stoneDark);
+                            if (onX && Mathf.Abs(z) < wz - 1) shell.Set(x + (x > 0 ? 1 : -1), y, z, stoneDark);
                         }
-                        else if (y == 1 && !corner && (inWideBayX || inWideBayZ) && (Mathf.Abs(x) <= 3 || Mathf.Abs(z) <= 3))
+                        else if (isGroundShop && !corner && !mullion)
                         {
-                            // Ground-floor warm illuminated lobby / shopfront!
-                            lights.Set(x, y, z, warmGold, true, 0.72f);
-                            shell.Set(x, y, z, roofDark);
+                            // Recessed glowing warm shopfronts at street level!
+                            int rx = onX ? x - (x > 0 ? 1 : -1) : x;
+                            int rz = onZ ? z - (z > 0 ? 1 : -1) : z;
+                            lights.Set(rx, y, rz, y == 2 ? warmCream : warmGold, true, 0.74f);
+                            shell.Set(rx, y, rz, glassDark);
+                        }
+                        else if (isWinRow && !corner && !mullion)
+                        {
+                            // Deeply RECESSED wide 4-voxel apartment/office window bays!
+                            int rx = onX ? x - (x > 0 ? 1 : -1) : x;
+                            int rz = onZ ? z - (z > 0 ? 1 : -1) : z;
+                            int roomH = Mathf.Abs((x / 5) * 13 + (y / 3) * 17 + (z / 5) * 7 + variant * 3) % 10;
+                            if (roomH < 5)
+                            {
+                                Color wCol = roomH == 0 ? coolOffice : (roomH < 3 ? warmGold : warmCream);
+                                lights.Set(rx, y, rz, wCol, true, 0.70f);
+                                shell.Set(rx, y, rz, glassDark);
+                            }
+                            else shell.Set(rx, y, rz, glassDark);
                         }
                         else
                         {
-                            shell.Set(x, y, z, (corner || isCornice) ? wallTrim : wallMain);
-                        }
-                    }
-
-                    // Projecting architectural cornice ledge (casts crisp baked Cycles AO shadow below!)
-                    if (y == h - 1)
-                    {
-                        for (int x = -wx - 1; x <= wx + 1; x++)
-                        {
-                            shell.Set(x, y, wz + 1, wallTrim);
-                            shell.Set(x, y, -wz - 1, wallTrim);
-                        }
-                        for (int z = -wz - 1; z <= wz + 1; z++)
-                        {
-                            shell.Set(wx + 1, y, z, wallTrim);
-                            shell.Set(-wx - 1, y, z, wallTrim);
+                            shell.Set(x, y, z, (corner || isCornice || mullion) ? wallTrim : wallMain);
+                            if (isCornice && onZ) shell.Set(x, y, z + (z > 0 ? 1 : -1), wallTrim);
+                            if (isCornice && onX) shell.Set(x + (x > 0 ? 1 : -1), y, z, wallTrim);
                         }
                     }
                 }
 
-                // Rooftop details: parapet, dark roof deck, HVAC box, stairwell penthouse & glowing neon billboard!
-                shell.Box(-wx + 1, h - 1, -wz + 1, wx - 1, h - 1, wz - 1, roofDark);
-                shell.Box(-2, h, -2, 1, h + 2, 1, stoneMid); // Rooftop penthouse
-                shell.Box(2, h, -2, 4, h + 1, 0, stoneLight); // HVAC chiller
-
-                // Crisp rectangular rooftop neon billboard (cyan, magenta-pink, or warm white — Ref Image 2!)
-                Color signCol = variant == 0 ? cyanNeon : (variant == 1 ? pinkNeon : (variant == 2 ? warmCream : warmGold));
-                if (variant <= 3)
+                // Detailed rooftop deck: parapet, dark tar roof, stairwell penthouse, water tower & AC chillers!
+                shell.Box(-wx + 1, h - 1, -wz + 1, (variant == 1 ? 3 : wx - 1), h - 1, (variant == 1 ? 2 : wz - 1), roofDark);
+                shell.Box(-5, h, -4, -1, h + 3, 0, stoneMid);   // Stairwell penthouse
+                shell.Box(2, h, -5, 6, h + 1, -2, stoneLight);  // HVAC chiller bank
+                if (variant == 0)
                 {
-                    for (int x = -3; x <= 3; x++)
-                    for (int y = h; y <= h + 2; y++)
-                        lights.Set(x, y, wz, signCol, true, 0.80f);
+                    // Classic rooftop water tower on stilts!
+                    shell.Set(-7, h, 3, stoneDark); shell.Set(-5, h, 3, stoneDark);
+                    shell.Set(-7, h, 5, stoneDark); shell.Set(-5, h, 5, stoneDark);
+                    shell.Box(-7, h + 1, 3, -5, h + 3, 5, brickWarm);
+                    shell.Set(-6, h + 4, 4, stoneDark);
                 }
-                // Vertical street-corner neon sign on variants 1 & 4
-                if (variant == 1 || variant == 4)
+                if (variant == 4)
                 {
-                    for (int y = 2; y <= Mathf.Min(h - 2, 7); y++)
-                        lights.Set(wx + 1, y, wz - 1, variant == 1 ? cyanNeon : pinkNeon, true, 0.82f);
+                    // Industrial communications mast + amber beacons
+                    for (int y = h; y <= h + 8; y++) shell.Set(0, y, 0, stoneLight);
+                    lights.Set(0, h + 9, 0, Palette.LatticeCore, true, 0.90f);
+                }
+
+                // Crisp glowing rooftop neon billboard + street-corner vertical neon sign (Ref Image 2!)
+                Color signCol = variant == 0 ? cyanNeon : (variant == 1 ? pinkNeon : warmGold);
+                for (int x = -5; x <= 5; x++)
+                for (int y = h; y <= h + 3; y++)
+                {
+                    if (x == -5 || x == 5 || y == h || y == h + 3) shell.Set(x, y, wz, stoneDark);
+                    else lights.Set(x, y, wz, signCol, true, 0.80f);
+                }
+                if (variant == 1)
+                {
+                    for (int y = 5; y <= 14; y++)
+                        lights.Set(-wx - 1, y, wz - 2, cyanNeon, true, 0.84f);
                 }
             }
 
-            var pair = (shell.BuildMesh($"CityBldgShell_{variant}"), lights.BuildMesh($"CityBldgLights_{variant}"));
+            var pair = (shell.BuildMesh($"HeroBldgShell_{variant}"), lights.BuildMesh($"HeroBldgLights_{variant}"));
             _buildingCache[variant] = pair;
             return pair;
         }

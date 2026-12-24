@@ -78,23 +78,23 @@ namespace BlockfallSkies
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.76f);
-            bloom.scatter.Override(0.78f);
-            bloom.clamp.Override(6f);
+            bloom.threshold.Override(0.92f);
+            bloom.intensity.Override(0.95f);
+            bloom.scatter.Override(0.76f);
+            bloom.clamp.Override(7.5f);
             bloom.highQualityFiltering.Override(true);
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(-0.08f);
-            colorAdj.contrast.Override(18f);
-            colorAdj.saturation.Override(8f);
+            colorAdj.postExposure.Override(0.28f);
+            colorAdj.contrast.Override(14f);
+            colorAdj.saturation.Override(12f);
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.28f);
-            vig.smoothness.Override(0.52f);
+            vig.intensity.Override(0.18f);
+            vig.smoothness.Override(0.45f);
 
             vol.profile = profile;
         }
@@ -112,26 +112,27 @@ namespace BlockfallSkies
                 mainLight = lgo.AddComponent<Light>();
                 mainLight.type = LightType.Directional;
             }
-            mainLight.transform.rotation = Quaternion.Euler(28f, -45f, 0f);
-            mainLight.color = Palette.Hex("#5B88C9");
-            mainLight.intensity = 0.45f;
+            // Exact Ref Image 2 Lighting: crisp silver-blue moonlight key + warm golden city under-bounce!
+            mainLight.transform.rotation = Quaternion.Euler(34f, -40f, 0f);
+            mainLight.color = Palette.Hex("#B8D4FF");
+            mainLight.intensity = 1.05f;
             mainLight.shadows = LightShadows.Soft;
-            mainLight.shadowStrength = 0.78f;
+            mainLight.shadowStrength = 0.72f;
 
-            // Warm golden-amber city street bounce light illuminating aircraft bellies & lower facades (Ref Image 2!)
+            // Warm golden-amber city street bounce illuminating aircraft bellies & lower building facades
             var cityFillGo = new GameObject("CityUnderbounceLight");
             cityFillGo.transform.SetParent(transform, false);
             var cityFill = cityFillGo.AddComponent<Light>();
             cityFill.type = LightType.Directional;
-            cityFill.transform.rotation = Quaternion.Euler(-34f, 145f, 0f);
-            cityFill.color = Palette.Hex("#FF9E47");
-            cityFill.intensity = 0.52f;
+            cityFill.transform.rotation = Quaternion.Euler(-26f, 145f, 0f);
+            cityFill.color = Palette.Hex("#FFB060");
+            cityFill.intensity = 0.68f;
             cityFill.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Palette.Hex("#0B1324");
-            RenderSettings.ambientEquatorColor = Palette.Hex("#09101E");
-            RenderSettings.ambientGroundColor = Palette.Hex("#26170A");
+            RenderSettings.ambientSkyColor = Palette.Hex("#1A2942");
+            RenderSettings.ambientEquatorColor = Palette.Hex("#162134");
+            RenderSettings.ambientGroundColor = Palette.Hex("#3B2613");
         }
 
         private void BuildStormClouds()
@@ -145,12 +146,12 @@ namespace BlockfallSkies
             var root = new GameObject("StormCloudDeck");
             root.transform.SetParent(transform, false);
 
-            // Vast high-altitude moody storm cloud deck spanning 3.4km across the sky (real Ace Combat scale!)
-            for (int c = 0; c < 64; c++)
+            // Vast high-altitude moody storm cloud deck spanning 6km across the sky
+            for (int c = 0; c < 72; c++)
             {
-                float ang = (c / 64f) * Mathf.PI * 2f + Random.Range(-0.08f, 0.08f);
-                float dist = Random.Range(480f, 1950f);
-                float y = Random.Range(460f, 720f);
+                float ang = (c / 72f) * Mathf.PI * 2f + Random.Range(-0.08f, 0.08f);
+                float dist = Random.Range(950f, 3200f);
+                float y = Random.Range(620f, 920f);
                 Vector3 center = new Vector3(Mathf.Cos(ang) * dist, y, Mathf.Sin(ang) * dist);
 
                 int puffs = Random.Range(3, 6);
@@ -160,13 +161,13 @@ namespace BlockfallSkies
                     puff.name = "StormCloud";
                     puff.transform.SetParent(root.transform, false);
                     puff.transform.position = center + new Vector3(
-                        Random.Range(-110f, 110f),
-                        Random.Range(-24f, 30f),
-                        Random.Range(-110f, 110f));
+                        Random.Range(-150f, 150f),
+                        Random.Range(-30f, 38f),
+                        Random.Range(-150f, 150f));
                     puff.transform.localScale = new Vector3(
-                        Random.Range(140f, 290f),
-                        Random.Range(24f, 52f),
-                        Random.Range(140f, 290f));
+                        Random.Range(180f, 380f),
+                        Random.Range(30f, 65f),
+                        Random.Range(180f, 380f));
                     Destroy(puff.GetComponent<Collider>());
                     puff.GetComponent<MeshRenderer>().sharedMaterial = (p % 2 == 0) ? cloudDark : cloudMid;
                 }
@@ -243,20 +244,20 @@ namespace BlockfallSkies
             var root = new GameObject("CityStreetTraffic");
             root.transform.SetParent(transform, false);
 
-            int[] lanes = { -490, -350, -210, -70, 70, 210, 350, 490 };
-            for (int i = 0; i < 64; i++)
+            int[] lanes = { -768, -576, -384, -192, 0, 192, 384, 576, 768 };
+            for (int i = 0; i < 84; i++)
             {
                 bool alongZ = i % 2 == 0;
                 int lane = lanes[i % lanes.Length];
                 float sign = (i % 4 < 2) ? 1f : -1f;
-                float posAlong = Random.Range(-650f, 650f);
+                float posAlong = alongZ ? Random.Range(140f, 1450f) : Random.Range(-950f, 950f);
 
                 var car = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 car.name = "TrafficLight";
                 car.transform.SetParent(root.transform, false);
                 car.transform.position = alongZ
                     ? new Vector3(lane + sign * 3.5f, 1.5f, posAlong)
-                    : new Vector3(posAlong, 1.5f, lane + sign * 3.5f);
+                    : new Vector3(posAlong, 1.5f, Mathf.Abs(lane) + 220f + sign * 3.5f);
                 car.transform.localScale = alongZ ? new Vector3(0.9f, 0.7f, 2.8f) : new Vector3(2.8f, 0.7f, 0.9f);
                 Destroy(car.GetComponent<Collider>());
                 car.GetComponent<MeshRenderer>().sharedMaterial = sign > 0f ? headMat : tailMat;
@@ -266,7 +267,7 @@ namespace BlockfallSkies
                     Tf = car.transform,
                     Dir = alongZ ? new Vector3(0f, 0f, sign) : new Vector3(sign, 0f, 0f),
                     Speed = Random.Range(22f, 38f),
-                    Limit = 680f
+                    Limit = 1480f
                 });
             }
         }
@@ -279,10 +280,10 @@ namespace BlockfallSkies
                 var c = _traffic[i];
                 if (c.Tf == null) continue;
                 Vector3 p = c.Tf.position + c.Dir * (c.Speed * dt);
-                if (p.z > c.Limit) p.z = -c.Limit;
-                else if (p.z < -c.Limit) p.z = c.Limit;
-                if (p.x > c.Limit) p.x = -c.Limit;
-                else if (p.x < -c.Limit) p.x = c.Limit;
+                if (p.z > 1480f) p.z = 140f;
+                else if (p.z < 140f) p.z = 1480f;
+                if (p.x > 1050f) p.x = -1050f;
+                else if (p.x < -1050f) p.x = 1050f;
                 c.Tf.position = p;
             }
         }

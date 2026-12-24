@@ -147,8 +147,8 @@ namespace BlockfallSkies
 
         private void SetupWingtipTrails()
         {
-            if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", new Vector3(-4.2f, 0.55f, -0.35f));
-            if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", new Vector3(4.2f, 0.55f, -0.35f));
+            if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", new Vector3(-5.8f, 0.85f, -0.35f));
+            if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", new Vector3(5.8f, 0.85f, -0.35f));
         }
 
         private TrailRenderer CreateTrail(string trailName, Vector3 localPos)

@@ -75,8 +75,8 @@ namespace BlockfallSkies
         }
 
         /// <summary>
-        /// High-density micro-voxel city building matching Ref Image 2:
-        /// wide urban blocks with cornices & recessed horizontal warm windows (0..4), or Hero Skyscrapers (5..6).
+        /// Instantiates one of the 5 hand-crafted ultra-detailed micro-voxel hero buildings
+        /// (0: Apartment/Shopfront, 1: L-Shaped Commercial Plaza, 2: Art-Deco Spire, 3: Cyan Glass Tower, 4: Harbor Complex).
         /// </summary>
         public static GameObject CreateCityBuilding(Vector3 pos, int floors, float width, bool litWindows, List<GameObject> windowStore = null, int forcedVariant = -1)
         {
@@ -84,11 +84,13 @@ namespace BlockfallSkies
             root.transform.position = pos;
             root.transform.rotation = Quaternion.Euler(0f, Random.Range(0, 4) * 90f, 0f);
 
-            int variant = forcedVariant >= 0 ? forcedVariant : (Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % 5);
+            int[] blockPool = { 0, 1, 0, 1, 4 };
+            int variant = forcedVariant >= 0 ? (forcedVariant % 5) : blockPool[Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % blockPool.Length];
             var (shellMesh, lightsMesh) = MicroVoxelHeroModels.GetCityBuildingArchetype(variant);
 
-            float sx = variant >= 5 ? Mathf.Clamp(width / 16f, 1.15f, 1.65f) : Mathf.Clamp(width / 19f, 0.95f, 1.45f);
-            float sy = variant >= 5 ? Mathf.Clamp(floors / 8.5f, 1.25f, 1.95f) : Mathf.Clamp(floors / 5.2f, 0.72f, 1.45f);
+            bool isHeroTower = (variant == 2 || variant == 3);
+            float sx = isHeroTower ? Mathf.Clamp(width / 17f, 1.15f, 1.55f) : Mathf.Clamp(width / 20f, 0.95f, 1.38f);
+            float sy = isHeroTower ? Mathf.Clamp(floors / 9.5f, 1.15f, 1.75f) : Mathf.Clamp(floors / 5.2f, 0.78f, 1.42f);
             root.transform.localScale = new Vector3(sx, sy, sx);
 
             var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
@@ -100,6 +102,31 @@ namespace BlockfallSkies
             winGo.SetActive(litWindows);
             windowStore?.Add(winGo);
 
+            return root;
+        }
+
+        public static GameObject CreateCargoHangar(Vector3 pos, float rotY)
+        {
+            var root = new GameObject("AirbaseCargoHangar");
+            root.transform.position = pos;
+            root.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+            var mesh = MicroVoxelHeroModels.BuildCargoHangarMesh();
+            var go = MicroVoxelHeroModels.AttachMesh(root.transform, "HangarHull", mesh);
+            var col = go.AddComponent<BoxCollider>();
+            col.center = mesh.bounds.center;
+            col.size = mesh.bounds.size;
+            return root;
+        }
+
+        public static GameObject CreateAirportATC(Vector3 pos)
+        {
+            var root = new GameObject("AirbaseATCTower");
+            root.transform.position = pos;
+            var mesh = MicroVoxelHeroModels.BuildAirportATCMesh();
+            var go = MicroVoxelHeroModels.AttachMesh(root.transform, "ATCHull", mesh);
+            var col = go.AddComponent<BoxCollider>();
+            col.center = mesh.bounds.center;
+            col.size = mesh.bounds.size;
             return root;
         }
 

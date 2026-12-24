@@ -288,17 +288,17 @@ namespace BlockfallSkies
 
         private void SetupEnvironment()
         {
-            // Deep nocturnal sky & atmospheric perspective fog (gives massive real-world distance cues!)
+            // Crisp nocturnal sky & subtle far-horizon aerial perspective (ZERO muddy near fog!)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Palette.Hex("#091224");
-            RenderSettings.fogDensity = 0.00048f;
+            RenderSettings.fogColor = Palette.Hex("#081020");
+            RenderSettings.fogDensity = 0.00022f;
 
-            // Vast Stylized Voxel Ocean (9km x 9km)
+            // Vast Continental Night Ocean (16km x 16km!)
             var sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
             sea.name = "VoxelOcean";
             sea.transform.position = Vector3.zero;
-            sea.transform.localScale = new Vector3(950f, 1f, 950f);
+            sea.transform.localScale = new Vector3(1600f, 1f, 1600f);
             Destroy(sea.GetComponent<Collider>());
             Shader oceanShader = Shader.Find("BlockfallSkies/VoxelOcean");
             if (oceanShader != null)
@@ -334,140 +334,181 @@ namespace BlockfallSkies
             var cityMat = new Material(flatShader);
             cityMat.SetColor("_BaseColor", Palette.HullSecondary);
 
-            // Vast starry night sky dome (260 twinkling stars at 3.2km)
-            for (int s = 0; s < 260; s++)
+            // Vast starry night sky dome (320 twinkling stars at 4.8km)
+            for (int s = 0; s < 320; s++)
             {
-                Vector3 sp = Random.onUnitSphere * 3200f;
-                if (sp.y < 320f) sp.y = Mathf.Abs(sp.y) + 380f;
+                Vector3 sp = Random.onUnitSphere * 4800f;
+                if (sp.y < 420f) sp.y = Mathf.Abs(sp.y) + 460f;
                 var star = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 star.transform.position = sp;
-                star.transform.localScale = Vector3.one * Random.Range(3.0f, 6.5f);
+                star.transform.localScale = Vector3.one * Random.Range(4.0f, 8.5f);
                 Destroy(star.GetComponent<Collider>());
                 star.GetComponent<MeshRenderer>().sharedMaterial = starMat;
             }
 
-            // 6 Colossal Floating Lattice Sky Citadels arranged in the Ref Image 2 staggered skyline!
+            // 6 Colossal Floating Lattice Sky Citadels towering over the Valmora coastal metropolis (Ref Image 2 staggered skyline!)
             Vector3[] citadelPositions =
             {
-                new(165f, 295f, 440f),   // Hero Center-Right Citadel (Citadel Three in M1!)
-                new(-260f, 330f, 540f),  // Mid-Left Citadel
-                new(-40f, 275f, 720f),   // Distant Center Citadel
-                new(520f, 310f, 560f),   // Far-Right Citadel
-                new(460f, 325f, -520f),  // South-East Citadel
-                new(-440f, 340f, -500f)  // South-West Citadel
+                new(220f, 345f, 680f),    // Hero Center-Right Citadel (Citadel Three!)
+                new(-360f, 385f, 820f),   // Mid-Left Citadel
+                new(-40f, 320f, 1180f),   // Distant Center Citadel
+                new(690f, 355f, 860f),    // Far-Right Harbor Citadel
+                new(580f, 360f, 1420f),   // North-East Industrial Citadel
+                new(-640f, 370f, 1340f)   // North-West Citadel
             };
             for (int i = 0; i < citadelPositions.Length; i++)
             {
                 VoxelModels.CreateLatticeCitadel($"LatticePlatform_{i}", citadelPositions[i]);
-                CinematicVisuals.RegisterCitadel(i, citadelPositions[i], 380f);
+                CinematicVisuals.RegisterCitadel(i, citadelPositions[i], 520f);
             }
 
-            // Valmora Highway Nine Runway: asphalt tiles, glowing centerline dashes, edge lamps & ATC Control Tower
+            // =========================================================================
+            // ZONE 1 (SOUTH PENINSULA): VALMORA COASTAL CARGO AIRBASE (REAL WORLD LOGIC!)
+            // Cleanly separated from downtown across the shimmering Harbor Channel!
+            // =========================================================================
+            var airbasePad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            airbasePad.name = "ValmoraCargoAirbasePad";
+            airbasePad.transform.position = new Vector3(24f, 0.5f, -265f);
+            airbasePad.transform.localScale = new Vector3(310f, 1.4f, 480f);
+            Destroy(airbasePad.GetComponent<Collider>());
+            var apronMat = new Material(flatShader);
+            apronMat.SetColor("_BaseColor", Palette.Hex("#1B212C"));
+            airbasePad.GetComponent<MeshRenderer>().sharedMaterial = apronMat;
+
             var dashMat = new Material(flatShader);
             dashMat.SetColor("_BaseColor", Palette.Hex("#FFF9E6"));
-            dashMat.SetColor("_EmissionColor", Palette.Hex("#FFF9E6") * 1.9f);
+            dashMat.SetColor("_EmissionColor", Palette.Hex("#FFF9E6") * 2.1f);
+            var greenMat = new Material(flatShader);
+            greenMat.SetColor("_BaseColor", Palette.Hex("#34D399"));
+            greenMat.SetColor("_EmissionColor", Palette.Hex("#34D399") * 2.4f);
+            var taxiBlueMat = new Material(flatShader);
+            taxiBlueMat.SetColor("_BaseColor", Palette.EngineGlow);
+            taxiBlueMat.SetColor("_EmissionColor", Palette.EngineGlow * 1.8f);
 
-            for (int z = -256; z <= -48; z += 8)
+            // Wide Paved Cargo Runway 01 (34m wide x 440m long, z: -470..-35, clearly open toward Harbor & City!)
+            var runwayStrip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            runwayStrip.name = "CargoRunway01";
+            runwayStrip.transform.position = new Vector3(0f, 1.35f, -252f);
+            runwayStrip.transform.localScale = new Vector3(34f, 0.5f, 436f);
+            Destroy(runwayStrip.GetComponent<Collider>());
+            runwayStrip.GetComponent<MeshRenderer>().sharedMaterial = runwayMat;
+
+            // Threshold piano-key stripes + glowing centerline dashes + amber edge lights + green/red end beacons
+            for (int x = -12; x <= 12; x += 4)
             {
-                for (int x = -8; x <= 8; x += 8)
-                {
-                    var tile = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    tile.transform.position = new Vector3(x, 1f, z);
-                    tile.transform.localScale = Vector3.one * 8f;
-                    Destroy(tile.GetComponent<Collider>());
-                    tile.GetComponent<MeshRenderer>().sharedMaterial = runwayMat;
-                }
-                if (z % 16 == 0)
-                {
-                    var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    dash.transform.position = new Vector3(0f, 5.05f, z);
-                    dash.transform.localScale = new Vector3(0.9f, 0.15f, 5.2f);
-                    Destroy(dash.GetComponent<Collider>());
-                    dash.GetComponent<MeshRenderer>().sharedMaterial = dashMat;
-                }
-                if (z % 24 == 0)
+                var keyS = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                keyS.transform.position = new Vector3(x, 1.65f, -456f);
+                keyS.transform.localScale = new Vector3(1.8f, 0.12f, 12f);
+                Destroy(keyS.GetComponent<Collider>());
+                keyS.GetComponent<MeshRenderer>().sharedMaterial = dashMat;
+
+                var keyN = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                keyN.transform.position = new Vector3(x, 1.65f, -48f);
+                keyN.transform.localScale = new Vector3(1.8f, 0.12f, 12f);
+                Destroy(keyN.GetComponent<Collider>());
+                keyN.GetComponent<MeshRenderer>().sharedMaterial = dashMat;
+            }
+            for (int z = -435; z <= -65; z += 18)
+            {
+                var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                dash.transform.position = new Vector3(0f, 1.65f, z);
+                dash.transform.localScale = new Vector3(1.1f, 0.12f, 8f);
+                Destroy(dash.GetComponent<Collider>());
+                dash.GetComponent<MeshRenderer>().sharedMaterial = dashMat;
+
+                if (z % 36 == 0)
                 {
                     for (int side = -1; side <= 1; side += 2)
                     {
                         var lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        lamp.transform.position = new Vector3(side * 13f, 5.6f, z);
-                        lamp.transform.localScale = new Vector3(1.1f, 1.1f, 1.1f);
+                        lamp.transform.position = new Vector3(side * 19f, 2.3f, z);
+                        lamp.transform.localScale = new Vector3(1.2f, 1.2f, 1.2f);
                         Destroy(lamp.GetComponent<Collider>());
-                        lamp.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
+                        lamp.GetComponent<MeshRenderer>().sharedMaterial = (z > -80) ? beaconMat : ((z < -410) ? greenMat : lampMat);
                     }
+                    // Blue taxiway lights leading toward East Cargo Hangars
+                    var tLamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    tLamp.transform.position = new Vector3(36f, 2.1f, z);
+                    tLamp.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
+                    Destroy(tLamp.GetComponent<Collider>());
+                    tLamp.GetComponent<MeshRenderer>().sharedMaterial = taxiBlueMat;
                 }
             }
 
-            // Airbase Control Tower overlooking Highway Nine Runway
-            var atcBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            atcBase.name = "HighwayNineATC";
-            atcBase.transform.position = new Vector3(28f, 16f, -155f);
-            atcBase.transform.localScale = new Vector3(10f, 32f, 10f);
-            atcBase.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
-            var atcCab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            atcCab.transform.position = new Vector3(28f, 35f, -155f);
-            atcCab.transform.localScale = new Vector3(15f, 6f, 15f);
-            atcCab.GetComponent<MeshRenderer>().sharedMaterial = beamMat;
-            var atcBeacon = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            atcBeacon.transform.position = new Vector3(28f, 41f, -155f);
-            atcBeacon.transform.localScale = new Vector3(1.8f, 1.8f, 1.8f);
-            Destroy(atcBeacon.GetComponent<Collider>());
-            atcBeacon.GetComponent<MeshRenderer>().sharedMaterial = beaconMat;
+            // 3 Micro-Voxel Arched Cargo Hangars + Micro-Voxel ATC Control Tower on East Airfield Apron!
+            VoxelModels.CreateCargoHangar(new Vector3(92f, 1.2f, -340f), -90f);
+            VoxelModels.CreateCargoHangar(new Vector3(92f, 1.2f, -260f), -90f);
+            VoxelModels.CreateCargoHangar(new Vector3(92f, 1.2f, -180f), -90f);
+            VoxelModels.CreateAirportATC(new Vector3(58f, 1.2f, -110f));
 
-            // Illuminated Wet-Asphalt Valmora City Ground (warm golden streetlamp pools, lane dashes, sidewalks & Citadel glow!)
+            // Airport Freight Containers & Fuel Silos on West Side of Runway
+            for (int c = 0; c < 6; c++)
+            {
+                var silo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                silo.name = "AirbaseFuelTank";
+                silo.transform.position = new Vector3(-68f - (c % 2) * 20f, 7f, -310f + (c / 2) * 28f);
+                silo.transform.localScale = new Vector3(13f, 6f, 13f);
+                silo.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
+            }
+
+            // =========================================================================
+            // ZONE 2 (NORTH MAINLAND, z: +130..+1,780): MASSIVE 2.4km VALMORA METROPOLIS!
+            // Separated from the Cargo Airport by a 160m Shimmering Harbor Channel!
+            // =========================================================================
             var cityGround = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cityGround.name = "ValmoraCityGround";
-            cityGround.transform.position = new Vector3(0f, 0.1f, 20f);
-            cityGround.transform.localScale = new Vector3(1520f, 0.6f, 1520f);
+            cityGround.transform.position = new Vector3(0f, 0.3f, 955f);
+            cityGround.transform.localScale = new Vector3(2400f, 1.2f, 1650f);
             Destroy(cityGround.GetComponent<Collider>());
             Shader groundShader = Shader.Find("BlockfallSkies/VoxelCityGround") ?? flatShader;
             cityGround.GetComponent<MeshRenderer>().sharedMaterial = new Material(groundShader);
 
-            // Sidewalk Voxel Trees along the 96m urban avenues
-            for (int rx = -576; rx <= 576; rx += 96)
+            // Sidewalk Voxel Trees along urban avenues
+            for (int rx = -960; rx <= 960; rx += 192)
             {
-                if (Mathf.Abs(rx) < 40) continue;
-                for (int tz = -576; tz <= 576; tz += 96)
-                    VoxelModels.CreateVoxelTree(new Vector3(rx + 12f, 0.4f, tz + 18f));
+                for (int tz = 192; tz <= 1600; tz += 192)
+                    VoxelModels.CreateVoxelTree(new Vector3(rx + 12f, 0.9f, tz + 16f));
             }
 
-            // Wall-to-Wall Dense Urban City Blocks (Ref Image 2!):
-            // 4 wide chunky low/mid-rise buildings packed inside EVERY 96m city block quadrant!
-            for (int bx = -624; bx <= 624; bx += 96)
+            // Wall-to-Wall Dense Valmora Metropolis built cleanly from our 5 Ultra-Detailed Hero Buildings!
+            for (int bx = -1056; bx <= 1056; bx += 96)
             {
-                for (int bz = -576; bz <= 624; bz += 96)
+                for (int bz = 192; bz <= 1632; bz += 96)
                 {
-                    float[] qOff = { -22f, 22f };
+                    float[] qOff = { -23f, 23f };
                     foreach (float ox in qOff)
                     foreach (float oz in qOff)
                     {
-                        float x = bx + ox + Random.Range(-3.5f, 3.5f);
-                        float z = bz + oz + Random.Range(-3.5f, 3.5f);
+                        float x = bx + ox + Random.Range(-3f, 3f);
+                        float z = bz + oz + Random.Range(-3f, 3f);
+                        if (Mathf.Abs(x) > 1130f || z < 165f || z > 1720f) continue;
 
-                        // Keep Highway Nine runway & takeoff approach completely clear!
-                        if (Mathf.Abs(x) < 46f && z > -320f && z < 65f) continue;
-                        if (new Vector2(x, z - 20f).magnitude > 720f) continue;
-
-                        int floors = Random.Range(3, 8);
-                        float width = Random.Range(20f, 26f);
-                        VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, width, true);
+                        // Coastal waterfront edge uses Harbor Complex (variant 4); inner city mixes Apartment (0) & Office Plaza (1)
+                        int forcedVar = (z < 245f) ? 4 : -1;
+                        int floors = (z < 245f) ? Random.Range(3, 6) : Random.Range(4, 9);
+                        float width = Random.Range(22f, 28f);
+                        VoxelModels.CreateCityBuilding(new Vector3(x, 0.9f, z), floors, width, true, null, forcedVar);
                     }
                 }
             }
 
-            // 6 Distinct Hero Landmark Skyscrapers rising above the mid-rise skyline (Ref Image 2: Art-Deco Spire & Cyan Glass Towers!)
+            // 10 Iconic Hero Landmark Skyscrapers (Art-Deco Spire #2 & Cyberpunk Cyan Glass #3) rising across the skyline!
             (Vector3 pos, int variant, int floors)[] heroTowers =
             {
-                (new Vector3(72f, 0.4f, 220f), 5, 13),   // Center-left Stepped Art-Deco Spire Tower!
-                (new Vector3(245f, 0.4f, 275f), 6, 12),  // Center-right Modern Cyan-Lit Glass Tower!
-                (new Vector3(-135f, 0.4f, 260f), 6, 11), // West Cyan Tower
-                (new Vector3(-215f, 0.4f, 110f), 5, 12), // West Art-Deco Spire
-                (new Vector3(295f, 0.4f, 65f), 5, 11),   // East Art-Deco Spire
-                (new Vector3(105f, 0.4f, 415f), 6, 13)   // Harbor Beacon Tower
+                (new Vector3(72f, 0.9f, 440f), 2, 13),    // Center-left Art-Deco Spire (Ref Image 2!)
+                (new Vector3(310f, 0.9f, 520f), 3, 13),   // Center-right Cyberpunk Cyan Glass Tower (Ref Image 2!)
+                (new Vector3(-185f, 0.9f, 500f), 3, 12),
+                (new Vector3(-310f, 0.9f, 360f), 2, 11),
+                (new Vector3(440f, 0.9f, 390f), 2, 12),
+                (new Vector3(110f, 0.9f, 760f), 3, 14),
+                (new Vector3(-90f, 0.9f, 920f), 2, 14),
+                (new Vector3(520f, 0.9f, 840f), 3, 13),
+                (new Vector3(-520f, 0.9f, 780f), 2, 12),
+                (new Vector3(240f, 0.9f, 1180f), 3, 14)
             };
             foreach (var ht in heroTowers)
             {
-                VoxelModels.CreateCityBuilding(ht.pos, ht.floors, 24f, true, null, ht.variant);
+                VoxelModels.CreateCityBuilding(ht.pos, ht.floors, 26f, true, null, ht.variant);
             }
         }
 
@@ -485,7 +526,7 @@ namespace BlockfallSkies
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = Palette.SkyZenith;
                 cam.fieldOfView = 60f;
-                cam.farClipPlane = 5500f;
+                cam.farClipPlane = 8000f;
             }
         }
 

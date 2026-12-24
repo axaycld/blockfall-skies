@@ -64,7 +64,7 @@ namespace BlockfallSkies
 
             gm.PlayerPlane.BuildCargoFreighter();
             gm.Player.SetCargoHandling(true);
-            gm.Player.ResetFlight(new Vector3(0f, 6.2f, -225f), Quaternion.identity, 0f);
+            gm.Player.ResetFlight(new Vector3(0f, 3.0f, -340f), Quaternion.identity, 0f);
             gm.SetIntroOverviewCamera(true);
 
             _seq.StartMission();
@@ -157,19 +157,19 @@ namespace BlockfallSkies
             ringMat.SetColor("_BaseColor", Palette.Hex("#E0FBFF"));
             ringMat.SetColor("_EmissionColor", Palette.EngineGlow * 3.6f);
 
-            // Sweeping 10-ring freight corridor across Harbor, City Canyon, and Outer Bay (~4.5km)
+            // Sweeping 10-ring freight corridor lifting off Coastal Airbase across Harbor Channel & Valmora Skyline!
             Vector3[] ringCenters =
             {
-                new(0f, 82f, -40f),
-                new(160f, 94f, 150f),
-                new(340f, 80f, 380f),
-                new(220f, 55f, 560f),
-                new(-60f, 45f, 520f),
-                new(-300f, 50f, 340f),
-                new(-280f, 75f, 80f),
-                new(-140f, 65f, -120f),
-                new(120f, 52f, -80f),
-                new(0f, 68f, 120f)
+                new(0f, 58f, 60f),
+                new(120f, 88f, 280f),
+                new(280f, 105f, 520f),
+                new(210f, 92f, 820f),
+                new(-60f, 84f, 1020f),
+                new(-340f, 95f, 920f),
+                new(-420f, 110f, 640f),
+                new(-240f, 88f, 380f),
+                new(60f, 76f, 340f),
+                new(180f, 92f, 600f)
             };
 
             for (int r = 0; r < ringCenters.Length; r++)
