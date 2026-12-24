@@ -14,6 +14,7 @@ namespace BlockfallSkies
         private MissionSequencer _seq;
         private readonly List<GameObject> _props = new();
         private readonly List<VoxelTarget> _waveTargets = new();
+        private readonly List<PatchworkWingman> _wingmen = new();
         private int _runwayHits;
         private bool _active;
         private int _briefingStep;
@@ -45,8 +46,9 @@ namespace BlockfallSkies
             gm.SetCustomCutsceneCamera(new Vector3(-55f, 28f, -175f), new Vector3(0f, 7f, -220f));
 
             _seq.StartMission();
-            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 2: HIGHWAY RUNWAY (PATCHWORK SQUADRON)");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Daybreak on Highway Nine. What is left of Valmora's air force is running out of a petrol station and a stretch of asphalt.", 4.6f);
+            // Story Booklet 10-beat opening: HOOK (odd act) -> STAKES -> DOUBT (joke)
+            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 2: HIGHWAY RUNWAY (THE DEAD WASP)");
+            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Daybreak on Highway Nine. Mechanics welded a live 04-17 enemy drone core straight into Kite's wing instead of pulling it.", 5.0f);
         }
 
         public void RestoreCheckpoint(MissionCheckpoint cp)
@@ -90,6 +92,8 @@ namespace BlockfallSkies
             _props.Clear();
             foreach (var t in _waveTargets) if (t != null) Destroy(t.gameObject);
             _waveTargets.Clear();
+            foreach (var w in _wingmen) if (w != null) Destroy(w.gameObject);
+            _wingmen.Clear();
         }
 
         private void BuildHighwayBaseProps()
@@ -155,33 +159,34 @@ namespace BlockfallSkies
 
             switch (_seq.BeatIndex)
             {
-                case 0: // Multi-shot Setup & Takeoff Cutscene
-                    if (_briefingStep == 0 && _seq.BeatElapsed >= 4.7f)
+                case 0: // 10-Beat Setup Cutscene: Hook -> Stakes -> Doubter's Joke -> Takeoff
+                    if (_briefingStep == 0 && _seq.BeatElapsed >= 5.1f)
                     {
                         _briefingStep = 1;
                         gm.SetCustomCutsceneCamera(new Vector3(16f, 11f, -214f), new Vector3(-4f, 6.5f, -224f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "A box hauler? In my flight? Our mechanics bolted salvaged wings onto your nose, and that 04-17 drone core is still humming inside.", 4.6f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "You bolted a dead wasp onto a delivery truck and called it a fighter? My brother Teo died on Platform Two for civilians like that.", 5.0f);
                     }
-                    else if (_briefingStep == 1 && _seq.BeatElapsed >= 9.5f)
+                    else if (_briefingStep == 1 && _seq.BeatElapsed >= 10.3f)
                     {
                         _briefingStep = 2;
                         gm.SetCustomCutsceneCamera(new Vector3(0f, 14f, -246f), new Vector3(0f, 8f, -160f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "My brother Teo stayed on Lattice Platform Two for a civilian evac crew and vanished. Do not waste this wingman seat.", 4.8f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Five hits craters Highway Nine, our last strip. So keep it clean, test your guns, and watch Anvil's fuel truck.", 4.8f);
                     }
-                    else if (_briefingStep == 2 && _seq.BeatElapsed >= 14.5f)
+                    else if (_briefingStep == 2 && _seq.BeatElapsed >= 15.2f)
                     {
                         _briefingStep = 3;
                         gm.Player.SetCutsceneTakeoff(true);
                         gm.SetCustomCutsceneCamera(new Vector3(22f, 12f, -165f), gm.Player.transform.position);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Stow it, Anvil. Callsign Kite, clear the strip, test your guns on the balloons, and keep Highway Nine open!", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Patchwork Squadron, wheels up!", 3.2f);
                     }
                     else if (_briefingStep == 3)
                     {
                         gm.SetCustomCutsceneCamera(new Vector3(22f, 14f, -145f), gm.Player.transform.position);
-                        if (_seq.BeatElapsed >= 19.0f || playerTf.position.y >= 32f)
+                        if (_seq.BeatElapsed >= 19.2f || playerTf.position.y >= 32f)
                         {
                             gm.Player.SetCutsceneTakeoff(false);
                             gm.SetCustomCutsceneCamera(null, null);
+                            SpawnWingmen(playerTf);
                             SpawnBalloons();
                             _seq.SetBeat(2, MissionMode.Combat, $"Shoot 8 Target Balloons ({gm.Player.Hint("Combat")})");
                         }
@@ -202,11 +207,11 @@ namespace BlockfallSkies
                     }
                     break;
 
-                case 3: // Wave 1: 12 Scouts + 2 Jammers
+                case 3: // Wave 1: Seems to Fail (Radar Jammed) -> Re-Hook
                     if (_waveStep == 0 && _seq.BeatElapsed >= 4.4f)
                     {
                         _waveStep = 1;
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Stop naming targets, Pip! Wait... Kite, freight pilots do not pull high-G reversals like that. Who taught you?", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Radar is snow! Now your delivery truck is blind too, rookie!", 3.8f);
                     }
                     int aliveW1 = CountPrimaryAlive();
                     _seq.SetObjective($"Wave 1: Destroy Korrin scouts ({12 - aliveW1}/12)");
@@ -215,11 +220,11 @@ namespace BlockfallSkies
                         _waveStep = 0;
                         SpawnWave2Ambush();
                         _seq.SetBeat(4, MissionMode.Combat, "Wave 2: Defend Anvil's fuel truck (10 attackers)!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Ten bogeys diving on my fuel truck at the north end of the strip! Hold them off!", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Ten bogeys diving on my fuel truck! Wait, how did you spot them through the jammer snow?!", 4.4f);
                     }
                     break;
 
-                case 4: // Wave 2: 10 Fuel Truck Ambushers + Teo Leak
+                case 4: // Wave 2: Escalate 1 -> Teo Platform Two Leak
                     if (_waveStep == 0 && _seq.BeatElapsed >= 6.0f)
                     {
                         _waveStep = 1;
@@ -266,25 +271,24 @@ namespace BlockfallSkies
                         _seq.SaveCheckpoint(6, playerTf.position, playerTf.rotation, gm.Player.Speed, RunwayHpRemaining, gm.MissionTimer);
                         gm.TriggerCheckpointToast();
                         SpawnWave4Rebuilders();
-                        _seq.SetBeat(6, MissionMode.Combat, "MISSION UPDATE: Destroy 4 Lattice Rebuilders & Command Craft!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Radar spike! Korrin committed Lattice-linked rebuilders! Break their hulls and hit the glowing core!", 5.0f);
+                        _seq.SetBeat(6, MissionMode.Combat, "REVEAL: Destroy 4 Lattice Rebuilders & Command Craft!");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Wait, the 04-17 core in your wing is pulsing in sync with those rebuilders! Use it to spot their exposed cores!", 5.0f);
                     }
                     break;
 
-                case 6: // Wave 4: Mission Update — 4 Rebuilders + 4 Strike Fighters + Command Craft
+                case 6: // Wave 4: Reveal Mechanism + Payoff (Doubter's joke turned round!)
                     int aliveW4 = CountPrimaryAlive();
-                    _seq.SetObjective($"MISSION UPDATE: Destroy Rebuilders & Command Craft ({9 - aliveW4}/9)");
+                    _seq.SetObjective($"REVEAL: Destroy Rebuilders & Command Craft ({9 - aliveW4}/9)");
                     if (aliveW4 == 0)
                     {
-                        _seq.SetBeat(7, MissionMode.Cutscene, "MISSION 2 COMPLETE: HIGHWAY NINE SECURED");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "You broke formation twice. And those canyon turns were military test-pilot textbook. Who taught you?", 4.4f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Anvil, "You also kept my fuel truck intact. Do not get used to thanks.", 3.6f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "St. Orsa's hospital generator is nearly empty. Four fuel trucks roll at midnight. You are their candle.", 4.8f);
+                        _seq.SetBeat(7, MissionMode.Cutscene, "MISSION 2 COMPLETE: THE DELIVERY TRUCK SAVED THE STRIP");
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "That dead wasp in your wing tracked every rebuilder before our radar could. And that delivery truck just saved my tanker.", 5.0f);
+                        DialogueSystem.Instance.Enqueue(SpeakerId.Varga, "Now we have a bigger problem. St. Orsa's hospital battery dies in twenty minutes, and four fuel trucks roll into total blackout.", 5.0f);
                     }
                     break;
 
                 case 7: // Debrief Cutscene
-                    if (_seq.BeatElapsed >= 13.0f)
+                    if (_seq.BeatElapsed >= 10.2f)
                     {
                         _active = false;
                         _seq.StopMission();
@@ -299,6 +303,14 @@ namespace BlockfallSkies
             int count = 0;
             foreach (var t in _waveTargets) if (t != null && t.IsAlive && !t.isSideTarget) count++;
             return count;
+        }
+
+        private void SpawnWingmen(Transform playerTf)
+        {
+            foreach (var w in _wingmen) if (w != null) Destroy(w.gameObject);
+            _wingmen.Clear();
+            _wingmen.Add(PatchworkWingman.Spawn("Anvil", playerTf.position + new Vector3(-16f, 4f, -12f), new Vector3(-16f, 4f, -12f), Palette.PatchMismatched));
+            _wingmen.Add(PatchworkWingman.Spawn("Varga", playerTf.position + new Vector3(16f, 4f, -12f), new Vector3(16f, 4f, -12f), Palette.EngineGlow));
         }
 
         private void ClearWaveTargets()

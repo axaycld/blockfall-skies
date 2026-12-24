@@ -17,6 +17,7 @@ namespace BlockfallSkies
         private readonly List<int> _truckHp = new();
         private readonly List<GameObject> _props = new();
         private readonly List<VoxelTarget> _waveTargets = new();
+        private readonly List<PatchworkWingman> _wingmen = new();
         private GameObject _hospital;
         private GameObject _carrier;
         private bool _active;
@@ -54,8 +55,9 @@ namespace BlockfallSkies
             gm.SetCustomCutsceneCamera(new Vector3(-35f, 24f, -120f), new Vector3(0f, 8f, -60f));
 
             _seq.StartMission();
+            // Story Booklet 10-beat opening: HOOK -> STAKES (20 min clock)
             _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 3: CANDLE RUN (ST. ORSA'S HOSPITAL)");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "St. Orsa's emergency battery banks have twenty minutes left. Four fuel trucks must reach the ridge by dawn or the wards go cold.", 5.2f);
+            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "St. Orsa's emergency battery hits zero in twenty minutes, so Kite flies ahead of four dark tankers and drops flares behind the turns.", 5.2f);
         }
 
         public void RestoreCheckpoint(MissionCheckpoint cp)
@@ -114,6 +116,8 @@ namespace BlockfallSkies
             _props.Clear();
             foreach (var w in _waveTargets) if (w != null) Destroy(w.gameObject);
             _waveTargets.Clear();
+            foreach (var wm in _wingmen) if (wm != null) Destroy(wm.gameObject);
+            _wingmen.Clear();
             if (_hospital != null) Destroy(_hospital);
             if (_carrier != null) Destroy(_carrier);
         }
@@ -199,11 +203,12 @@ namespace BlockfallSkies
                     {
                         _briefingStep = 2;
                         gm.SetCustomCutsceneCamera(new Vector3(-28f, 20f, -110f), new Vector3(0f, 6f, -125f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "Our headlights are dead! Fly low and drop 6 flares (R / X) along the coastal hairpins!", 4.5f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "You are lighting the ditch behind us like a birthday cake while our headlights are dead?", 4.5f);
                     }
                     else if (_seq.BeatElapsed >= 14.5f)
                     {
                         gm.SetCustomCutsceneCamera(null, null);
+                        _wingmen.Add(PatchworkWingman.Spawn("Anvil", playerTf.position + new Vector3(-16f, 4f, -12f), new Vector3(-16f, 4f, -12f), Palette.PatchMismatched));
                         SpawnAaSites();
                         _seq.SetBeat(1, MissionMode.Combat, $"Drop 6 flares ({gm.Player.Hint("Flare")}) & clear 3 AAA sites! (0/6)");
                     }
@@ -217,7 +222,7 @@ namespace BlockfallSkies
                         gm.TriggerCheckpointToast();
                         SpawnHelicopters();
                         _seq.SetBeat(2, MissionMode.Combat, "Destroy 10 Attack Helicopters & 4 Rooftop AA!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "We can see the turns! Wait, attack choppers hiding between the coastal towers!", 4.2f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "Wait, the flare glow behind us just lit up ten choppers hiding in the ridge shadows and blinded their optics!", 4.6f);
                         DialogueSystem.Instance.Enqueue(SpeakerId.Drenn, "Recon Two, verify cargo on that road. Command was told those tankers carry jet fuel.", 4.2f);
                     }
                     break;
