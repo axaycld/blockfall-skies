@@ -77,24 +77,25 @@ namespace BlockfallSkies
 
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
+            // Bloom ONLY triggers on genuine HDR emissive lights (> 1.35) — NEVER on regular lit roofs/planes!
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.92f);
-            bloom.intensity.Override(0.95f);
-            bloom.scatter.Override(0.76f);
-            bloom.clamp.Override(7.5f);
+            bloom.threshold.Override(1.35f);
+            bloom.intensity.Override(0.65f);
+            bloom.scatter.Override(0.72f);
+            bloom.clamp.Override(6.5f);
             bloom.highQualityFiltering.Override(true);
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.28f);
-            colorAdj.contrast.Override(14f);
-            colorAdj.saturation.Override(12f);
+            colorAdj.postExposure.Override(0.05f);
+            colorAdj.contrast.Override(16f);
+            colorAdj.saturation.Override(6f);
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.18f);
-            vig.smoothness.Override(0.45f);
+            vig.intensity.Override(0.22f);
+            vig.smoothness.Override(0.48f);
 
             vol.profile = profile;
         }
@@ -112,27 +113,17 @@ namespace BlockfallSkies
                 mainLight = lgo.AddComponent<Light>();
                 mainLight.type = LightType.Directional;
             }
-            // Exact Ref Image 2 Lighting: crisp silver-blue moonlight key + warm golden city under-bounce!
-            mainLight.transform.rotation = Quaternion.Euler(34f, -40f, 0f);
-            mainLight.color = Palette.Hex("#B8D4FF");
-            mainLight.intensity = 1.05f;
+            // Realistic physical night moonlight: single crisp directional key light + deep night shadow sides!
+            mainLight.transform.rotation = Quaternion.Euler(32f, -42f, 0f);
+            mainLight.color = Palette.Hex("#B6D0FA");
+            mainLight.intensity = 1.18f;
             mainLight.shadows = LightShadows.Soft;
-            mainLight.shadowStrength = 0.72f;
-
-            // Warm golden-amber city street bounce illuminating aircraft bellies & lower building facades
-            var cityFillGo = new GameObject("CityUnderbounceLight");
-            cityFillGo.transform.SetParent(transform, false);
-            var cityFill = cityFillGo.AddComponent<Light>();
-            cityFill.type = LightType.Directional;
-            cityFill.transform.rotation = Quaternion.Euler(-26f, 145f, 0f);
-            cityFill.color = Palette.Hex("#FFB060");
-            cityFill.intensity = 0.68f;
-            cityFill.shadows = LightShadows.None;
+            mainLight.shadowStrength = 0.85f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Palette.Hex("#1A2942");
-            RenderSettings.ambientEquatorColor = Palette.Hex("#162134");
-            RenderSettings.ambientGroundColor = Palette.Hex("#3B2613");
+            RenderSettings.ambientSkyColor = Palette.Hex("#0E182B");
+            RenderSettings.ambientEquatorColor = Palette.Hex("#080E1A");
+            RenderSettings.ambientGroundColor = Palette.Hex("#0C0A09");
         }
 
         private void BuildStormClouds()
