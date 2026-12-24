@@ -673,7 +673,7 @@ namespace BlockfallSkies
                 {
                     Player.IsLockedOnByEnemy = false;
                     Vector3 side = Random.value > 0.5f ? Player.transform.right : -Player.transform.right;
-                    PlayerPlane.DamageAtWorldPoint(Player.transform.position + side * 2f, 4);
+                    PlayerPlane.DamageAtWorldPoint(Player.transform.position + side * 2f, 2);
                     RadioLine = "Pip: Wing hit! Compensate roll!";
                 }
             }

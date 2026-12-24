@@ -808,8 +808,8 @@ namespace BlockfallSkies
             {
                 if (Vector3.Distance(transform.position, gm.Player.transform.position) < 3.4f)
                 {
-                    // Reduced chase damage: armored C-130 absorbs grazing hits; only ~45% of hits chip 1 cell
-                    if (Random.value < 0.45f)
+                    // 50% further reduced chase damage: armored C-130 absorbs ~78% of grazing hits; only ~22% chip 1 cell
+                    if (Random.value < 0.22f)
                         gm.PlayerPlane.DamageAtWorldPoint(transform.position, 1);
                     Destroy(gameObject);
                 }
