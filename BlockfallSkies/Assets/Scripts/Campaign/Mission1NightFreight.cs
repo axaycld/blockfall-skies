@@ -391,33 +391,33 @@ namespace BlockfallSkies
                     }
                     break;
 
-                case 7: // 3-Stage Escalating Drone Pursuit (220s total, NO countdown timer shown!)
+                case 7: // 3-Stage Escalating Drone Pursuit (165s / 2m 45s total, NO countdown timer shown!)
                     _chaseTimer += Time.deltaTime;
-                    if (_chaseStage == 1 && _chaseTimer >= 70f)
+                    if (_chaseStage == 1 && _chaseTimer >= 52f)
                     {
                         _chaseStage = 2;
                         AddDronesToSwarm(playerTf, 2);
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Two more hunters dropping in! Wait, look at that bank angle between the towers. Who taught this pilot?", 4.4f);
                     }
-                    if (!_wingClipTriggered && _chaseTimer >= 115f)
+                    if (!_wingClipTriggered && _chaseTimer >= 86f)
                     {
                         _wingClipTriggered = true;
                         gm.PlayerPlane.DamageAtWorldPoint(playerTf.position + playerTf.right * 3f, 4);
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Right wing clipped! Whoever is flying that box, hold together, interceptors are launching from Highway Nine!", 4.4f);
                     }
-                    if (_chaseStage == 2 && _chaseTimer >= 150f)
+                    if (_chaseStage == 2 && _chaseTimer >= 112f)
                     {
                         _chaseStage = 3;
                         AddDronesToSwarm(playerTf, 2);
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Eight drones closing to knife range! Stay below the rooftops, Patchwork Lead is pushing full afterburner!", 4.4f);
                     }
-                    if (!_lineC && _chaseTimer >= 190f)
+                    if (!_lineC && _chaseTimer >= 135f)
                     {
                         _lineC = true;
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "We see your smoke trail over District Four! Hang on, thirty seconds out!", 4.0f);
                     }
 
-                    float dist = _chaseStage == 3 ? Mathf.Lerp(26f, 14f, (_chaseTimer - 150f) / 70f) : 34f;
+                    float dist = _chaseStage == 3 ? Mathf.Lerp(26f, 14f, (_chaseTimer - 112f) / 53f) : 34f;
                     UpdateSwarmPursuitAI(playerTf, dist, _chaseStage >= 2);
 
                     // Periodic missile lock warning from the chasing drones (flares R/X break lock!)
@@ -437,7 +437,7 @@ namespace BlockfallSkies
                     }
 
                     _seq.SetObjective($"Stay in control and stay alive below 62m until help arrives! ({gm.Player.Hint("Flare")} Flare)");
-                    if (_chaseTimer >= 220f)
+                    if (_chaseTimer >= 165f)
                     {
                         StartNearDeathRescueCutscene(playerTf);
                     }
