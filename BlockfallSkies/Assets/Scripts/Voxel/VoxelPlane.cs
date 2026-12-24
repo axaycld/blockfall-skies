@@ -102,8 +102,9 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // High-density 650-voxel C-130 Cargo Plane hero mesh (matching Image 2!)
+            // High-density 750-voxel C-130 Cargo Plane hero mesh + 4 spinning propellers (Ref Image 1!)
             _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroC130Mesh", MicroVoxelHeroModels.BuildC130CargoMesh());
+            MicroVoxelHeroModels.AttachC130Propellers(_heroMeshObj.transform);
 
             for (int z = -5; z <= 5; z++)
                 AddTrackerCell(0, 0, z, z >= 3 ? VoxelRole.Cockpit : VoxelRole.Fuselage, Palette.CargoCamoLight);

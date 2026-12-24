@@ -91,24 +91,19 @@ namespace BlockfallSkies
             }
             else if (visualKind == TargetVisualKind.AttackHelicopter)
             {
-                // Real voxel gunship helicopter with cockpit, stub wings, tail boom, and spinning rotor
-                float s = 1.15f;
-                for (int z = -3; z <= 2; z++) AddShellBlock(0, 0, z, s, hullMat);
-                AddShellBlock(0, 0, 3, s, accentMat); // Nose sensor/cockpit
-                AddShellBlock(-1, 0, 0, s, accentMat); // Left missile pod
-                AddShellBlock(1, 0, 0, s, accentMat);  // Right missile pod
-                AddShellBlock(0, 1, -3, s, hullMat);   // Tail fin
+                var hm = MicroVoxelHeroModels.AttachMesh(transform, "HeliMicroMesh", MicroVoxelHeroModels.BuildAttackHelicopterMesh());
+                _shell.Add(new ShellBlock { Tf = hm.transform, HomeLocalPos = Vector3.zero });
 
                 var rotor = new GameObject("MainRotor");
                 rotor.transform.SetParent(transform, false);
-                rotor.transform.localPosition = new Vector3(0f, s * 1.1f, 0f);
+                rotor.transform.localPosition = new Vector3(0f, 0.85f, 0.2f);
                 for (int r = -3; r <= 3; r++)
                 {
                     if (r == 0) continue;
                     var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     b.transform.SetParent(rotor.transform, false);
-                    b.transform.localPosition = new Vector3(r * 1.0f, 0f, 0f);
-                    b.transform.localScale = new Vector3(1.0f, 0.18f, 0.45f);
+                    b.transform.localPosition = new Vector3(r * 0.85f, 0f, 0f);
+                    b.transform.localScale = new Vector3(0.85f, 0.14f, 0.32f);
                     b.GetComponent<MeshRenderer>().sharedMaterial = hullMat;
                     Destroy(b.GetComponent<Collider>());
                 }
@@ -116,15 +111,8 @@ namespace BlockfallSkies
             }
             else if (visualKind == TargetVisualKind.HeavyBomber)
             {
-                // Wide twin-engine swept-wing heavy bomber
-                float s = 1.35f;
-                for (int z = -3; z <= 4; z++) AddShellBlock(0, 0, z, s, hullMat);
-                AddShellBlock(0, 1, -3, s, accentMat);
-                for (int x = 1; x <= 4; x++)
-                {
-                    AddShellBlock(-x, 0, 1 - x / 2, s, x == 2 ? accentMat : hullMat);
-                    AddShellBlock(x, 0, 1 - x / 2, s, x == 2 ? accentMat : hullMat);
-                }
+                var bm = MicroVoxelHeroModels.AttachMesh(transform, "BomberMicroMesh", MicroVoxelHeroModels.BuildHeavyBomberMesh());
+                _shell.Add(new ShellBlock { Tf = bm.transform, HomeLocalPos = Vector3.zero });
             }
             else if (visualKind == TargetVisualKind.AaTurret)
             {
@@ -137,23 +125,8 @@ namespace BlockfallSkies
             }
             else if (isLatticeLinked || visualKind == TargetVisualKind.LatticeRebuilder)
             {
-                float s = 1.25f;
-                for (int z = -3; z <= 3; z++)
-                {
-                    AddShellBlock(0, 0, z, s, hullMat);
-                    if (Mathf.Abs(z) <= 2)
-                    {
-                        AddShellBlock(-1, 0, z, s, hullMat);
-                        AddShellBlock(1, 0, z, s, hullMat);
-                    }
-                }
-                for (int i = -1; i <= 1; i += 2)
-                {
-                    AddShellBlock(i * 2, 1, 0, s, accentMat);
-                    AddShellBlock(i * 2, -1, 0, s, accentMat);
-                    AddShellBlock(i * 3, 0, -1, s, hullMat);
-                    AddShellBlock(i * 3, 0, 1, s, hullMat);
-                }
+                var rm = MicroVoxelHeroModels.AttachMesh(transform, "RebuilderMicroMesh", MicroVoxelHeroModels.BuildLatticeRebuilderMesh());
+                _shell.Add(new ShellBlock { Tf = rm.transform, HomeLocalPos = Vector3.zero });
             }
             else
             {

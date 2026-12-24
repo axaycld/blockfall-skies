@@ -264,8 +264,9 @@ namespace BlockfallSkies
                     Color pillarCol = Color.Lerp(Palette.EngineGlow, Palette.LatticeCore, redT);
                     foreach (var m in _pillarMats)
                     {
-                        m.SetColor("_BaseColor", pillarCol);
-                        m.SetColor("_EmissionColor", pillarCol * 2.4f);
+                        if (m.HasProperty("_AlertGlow")) m.SetFloat("_AlertGlow", redT);
+                        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", pillarCol);
+                        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", pillarCol * 2.4f);
                     }
 
                     if (!_blackoutLinePlayed && _seq.BeatElapsed >= 2.2f)

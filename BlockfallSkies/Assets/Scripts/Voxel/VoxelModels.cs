@@ -75,62 +75,30 @@ namespace BlockfallSkies
         }
 
         /// <summary>
-        /// Detailed voxel city building matching the reference: concrete walls, roof parapet,
-        /// individual glowing cream-gold window panes on all 4 faces, and neon rooftop billboards.
+        /// High-density micro-voxel city building matching Ref Image 1:
+        /// stepped setbacks, dark concrete shell, and separate HDR lit windows/neon mesh (for M1 blackout).
         /// </summary>
         public static GameObject CreateCityBuilding(Vector3 pos, int floors, float width, bool litWindows, List<GameObject> windowStore = null)
         {
             var root = new GameObject("ValmoraBuilding");
             root.transform.position = pos;
+            root.transform.rotation = Quaternion.Euler(0f, Random.Range(0, 4) * 90f, 0f);
 
-            float floorH = 5.2f;
-            float totalH = floors * floorH;
-            Color wallCol = (floors % 2 == 0) ? Palette.HullSecondary : Palette.Hex("#2C3340");
+            int variant = Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % 4;
+            var (shellMesh, lightsMesh) = MicroVoxelHeroModels.GetCityBuildingArchetype(variant);
 
-            // Main building body (1 collider)
-            Part(root.transform, "Core", new Vector3(0f, totalH * 0.5f, 0f), new Vector3(width, totalH, width), wallCol, false, true);
+            float sx = Mathf.Clamp(width / 13.5f, 0.78f, 1.35f);
+            float sy = Mathf.Clamp(floors / 4.2f, 0.65f, 1.55f);
+            root.transform.localScale = new Vector3(sx, sy, sx);
 
-            // Stepped roof parapet + rooftop structures
-            Part(root.transform, "RoofSlab", new Vector3(0f, totalH + 0.6f, 0f), new Vector3(width + 0.9f, 1.2f, width + 0.9f), Palette.SkyHorizon);
-            Part(root.transform, "RoofHVAC", new Vector3(width * 0.22f, totalH + 1.8f, -width * 0.18f), new Vector3(2.6f, 1.6f, 2.6f), Palette.PatchKorrin);
-            if (floors >= 5)
-                Part(root.transform, "Spire", new Vector3(0f, totalH + 4.5f, 0f), new Vector3(1.1f, 7f, 1.1f), Palette.PatchKorrin);
+            var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
+            var col = shellGo.AddComponent<BoxCollider>();
+            col.center = shellMesh.bounds.center;
+            col.size = shellMesh.bounds.size;
 
-            // Individual square glowing windows on front/back/left/right facades
-            Color warmWin = Palette.Hex("#FFF1B8");
-            int cols = width >= 13f ? 3 : 2;
-            float spacing = width / (cols + 0.6f);
-            float halfW = width * 0.5f + 0.18f;
-
-            for (int f = 1; f < floors; f++)
-            {
-                float y = f * floorH - 1.2f;
-                for (int c = 0; c < cols; c++)
-                {
-                    // Skip a few windows randomly for realistic lived-in city pattern
-                    if ((f * 7 + c * 3 + (int)pos.x) % 5 == 0) continue;
-                    float offset = (c - (cols - 1) * 0.5f) * spacing;
-                    var wf = Part(root.transform, "WinBand", new Vector3(offset, y, halfW), new Vector3(1.9f, 1.9f, 0.35f), warmWin, litWindows, false, 1.8f);
-                    var wb = Part(root.transform, "WinBand", new Vector3(offset, y, -halfW), new Vector3(1.9f, 1.9f, 0.35f), warmWin, litWindows, false, 1.8f);
-                    var wl = Part(root.transform, "WinBand", new Vector3(-halfW, y, offset), new Vector3(0.35f, 1.9f, 1.9f), warmWin, litWindows, false, 1.8f);
-                    var wr = Part(root.transform, "WinBand", new Vector3(halfW, y, offset), new Vector3(0.35f, 1.9f, 1.9f), warmWin, litWindows, false, 1.8f);
-                    if (windowStore != null)
-                    {
-                        windowStore.Add(wf);
-                        windowStore.Add(wb);
-                        windowStore.Add(wl);
-                        windowStore.Add(wr);
-                    }
-                }
-            }
-
-            // Bright neon billboard / storefront sign
-            if (floors >= 3)
-            {
-                Color signCol = (floors % 3 == 0) ? Palette.EngineGlow : (floors % 3 == 1 ? Palette.Hex("#FF6B9D") : Palette.TargetAccent);
-                var sign = Part(root.transform, "ShopSign", new Vector3(0f, 3.0f, halfW + 0.15f), new Vector3(width * 0.5f, 1.6f, 0.4f), signCol, litWindows, false, 2.2f);
-                windowStore?.Add(sign);
-            }
+            var winGo = MicroVoxelHeroModels.AttachMesh(root.transform, "WinBand", lightsMesh);
+            winGo.SetActive(litWindows);
+            windowStore?.Add(winGo);
 
             return root;
         }
@@ -146,49 +114,64 @@ namespace BlockfallSkies
             return root;
         }
 
+        private static Material _beamShaderMat;
+
+        private static Material BeamShaderMat
+        {
+            get
+            {
+                if (_beamShaderMat == null)
+                {
+                    Shader s = Shader.Find("BlockfallSkies/VoxelEnergyBeam") ?? Shader.Find("Universal Render Pipeline/Unlit");
+                    _beamShaderMat = new Material(s);
+                }
+                return _beamShaderMat;
+            }
+        }
+
         /// <summary>
-        /// Ornate multi-spire Lattice Sky Citadel matching the reference: stepped wide hull,
-        /// 4 side thruster beams, warm top-deck lights, red spire beacons, and dual-core white-cyan beam.
+        /// Ornate multi-spire micro-voxel Lattice Sky Citadel matching Ref Images 1 & 2:
+        /// ~1,300 micro-voxel citadel hull + volumetric Fresnel plasma beam + crackling blue-white lightning arcs.
         /// </summary>
         public static GameObject CreateLatticeCitadel(string name, Vector3 pos)
         {
             var root = new GameObject(name);
             root.transform.position = pos;
 
-            // Wide stepped octagonal-feel floating citadel
-            Part(root.transform, "LowerDeck", Vector3.zero, new Vector3(68f, 6f, 68f), Palette.HullSecondary, false, true);
-            Part(root.transform, "CrossDeckA", new Vector3(0f, 1f, 0f), new Vector3(88f, 4f, 28f), Palette.PatchKorrin, false, true);
-            Part(root.transform, "CrossDeckB", new Vector3(0f, 1f, 0f), new Vector3(28f, 4f, 88f), Palette.PatchKorrin, false, true);
-            Part(root.transform, "MidTier", new Vector3(0f, 8f, 0f), new Vector3(44f, 8f, 44f), Palette.PatchKorrin, false, true);
-            Part(root.transform, "UpperTier", new Vector3(0f, 16f, 0f), new Vector3(24f, 8f, 24f), Palette.HullSecondary, false, true);
+            // High-density micro-voxel floating fortress (with per-instance PBR material for M1 red alert glow!)
+            var citadelMat = MicroVoxelHeroModels.CreateInstanceMat();
+            var hullGo = MicroVoxelHeroModels.AttachMesh(root.transform, "CitadelHull", MicroVoxelHeroModels.BuildLatticeCitadelMesh(), citadelMat);
+            var col = hullGo.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 4f, 0f);
+            col.size = new Vector3(72f, 22f, 72f);
 
-            // Multiple spires with tiny glowing red aviation tips + warm golden deck lights
-            Vector3[] spireOffsets =
+            // 4 Side volumetric thruster plasma beams
+            float sideOff = 11f * 2.2f;
+            Vector3[] sideDirs = { new(-sideOff, -26f, -sideOff), new(sideOff, -26f, -sideOff), new(-sideOff, -26f, sideOff), new(sideOff, -26f, sideOff) };
+            for (int i = 0; i < sideDirs.Length; i++)
             {
-                new(0f, 24f, 0f),
-                new(-18f, 16f, -18f), new(18f, 16f, -18f),
-                new(-18f, 16f, 18f), new(18f, 16f, 18f)
-            };
-            for (int i = 0; i < spireOffsets.Length; i++)
-            {
-                float h = i == 0 ? 22f : 14f;
-                Part(root.transform, $"Spire_{i}", spireOffsets[i] + Vector3.up * (h * 0.5f), new Vector3(3.2f, h, 3.2f), Palette.PatchKorrin);
-                Part(root.transform, $"Beacon_{i}", spireOffsets[i] + Vector3.up * (h + 1.2f), new Vector3(1.8f, 1.8f, 1.8f), Palette.LatticeCore, true, false, 3.0f);
+                var sb = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                sb.name = $"SideBeam_{i}";
+                sb.transform.SetParent(root.transform, false);
+                sb.transform.localPosition = sideDirs[i];
+                sb.transform.localScale = new Vector3(2.8f, 28f, 2.8f);
+                Object.Destroy(sb.GetComponent<Collider>());
+                sb.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
             }
 
-            // 4 side cyan thruster emitter beams + underside cyan glow
-            for (int i = 0; i < 4; i++)
-            {
-                float ang = i * 90f * Mathf.Deg2Rad;
-                Vector3 dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                Part(root.transform, $"SideEmitter_{i}", dir * 28f - Vector3.up * 4f, new Vector3(6f, 3f, 6f), Palette.EngineGlow, true, false, 2.2f);
-                Part(root.transform, $"SideBeam_{i}", dir * 28f - Vector3.up * 26f, new Vector3(2.2f, 44f, 2.2f), Palette.EngineGlow, true, false, 1.8f);
-            }
+            // Massive volumetric soft-edge central energy beam (white-hot core + glowing cyan outer aura)
+            var mainBeam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            mainBeam.name = "EnergyBeamVolumetric";
+            mainBeam.transform.SetParent(root.transform, false);
+            mainBeam.transform.localPosition = new Vector3(0f, -pos.y * 0.5f, 0f);
+            mainBeam.transform.localScale = new Vector3(17f, pos.y * 0.5f, 17f);
+            Object.Destroy(mainBeam.GetComponent<Collider>());
+            mainBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
 
-            // Dual-layer luminous central energy beam (white-hot inner core + wide cyan outer glow)
-            Part(root.transform, "ReactorRing", new Vector3(0f, -5f, 0f), new Vector3(24f, 4f, 24f), Palette.EngineGlow, true, false, 2.6f);
-            Part(root.transform, "EnergyBeamCore", new Vector3(0f, -pos.y * 0.5f, 0f), new Vector3(8.5f, pos.y, 8.5f), Palette.Hex("#E8FAFF"), true, false, 3.2f);
-            Part(root.transform, "EnergyBeamHalo", new Vector3(0f, -pos.y * 0.5f, 0f), new Vector3(14f, pos.y, 14f), Palette.EngineGlow, true, false, 2.0f);
+            // Crackling animated electric lightning bolts arcing down the beam into the city!
+            var fx = root.AddComponent<LatticeBeamFX>();
+            fx.beamHeight = pos.y;
+            fx.beamRadius = 7.5f;
 
             return root;
         }

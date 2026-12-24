@@ -122,6 +122,8 @@ namespace BlockfallSkies
         private void Start()
         {
             SetupEnvironment();
+            var visuals = GetComponent<CinematicVisuals>() ?? gameObject.AddComponent<CinematicVisuals>();
+            visuals.Initialize();
             SpawnPlayer();
             ShowBriefing(1);
         }
@@ -412,14 +414,14 @@ namespace BlockfallSkies
                 road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
             }
 
-            // Detailed Valmora Voxel City Buildings (individual lit windows, roof slabs, neon signs)
-            for (int b = 0; b < 58; b++)
+            // Dense Valmora Micro-Voxel Night Metropolis (125 varied buildings with HDR windows & neon signs)
+            for (int b = 0; b < 125; b++)
             {
-                float x = Random.Range(-210f, 210f);
+                float x = Random.Range(-220f, 220f);
                 if (Mathf.Abs(x) < 28f) x += (x >= 0f ? 32f : -32f);
-                float z = Random.Range(-240f, 175f);
+                float z = Random.Range(-245f, 190f);
                 int floors = Random.Range(2, 7);
-                VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, Random.Range(11f, 17f), true);
+                VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, Random.Range(10.5f, 17.5f), true);
             }
         }
 
