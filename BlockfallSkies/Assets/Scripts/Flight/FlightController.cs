@@ -220,9 +220,9 @@ namespace BlockfallSkies
             float bankAmount = -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad);
             transform.Rotate(Vector3.up, bankAmount * baseYaw * Time.deltaTime, Space.World);
 
-            // Move forward & clamp floor (runway deck at 3.0m when on Airbase Runway 01, else 14m sea floor)
+            // Move forward & clamp floor (runway deck at 4.2m for scaled C-130 wheels, else 16m sea floor)
             transform.position += transform.forward * (_speed * Time.deltaTime);
-            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f) ? 3.0f : 14f;
+            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f) ? 4.2f : 16f;
             if (transform.position.y < floorY)
             {
                 Vector3 p = transform.position;

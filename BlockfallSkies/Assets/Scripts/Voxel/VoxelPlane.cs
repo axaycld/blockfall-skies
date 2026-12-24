@@ -74,8 +74,9 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // High-density micro-voxel Patchwork Fighter hero mesh (matching Image 3!)
+            // High-density micro-voxel Patchwork Fighter hero mesh (matching Image 3!) scaled up to monumental size
             _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroPatchworkMesh", MicroVoxelHeroModels.BuildPatchworkFighterMesh());
+            _heroMeshObj.transform.localScale = Vector3.one * 1.75f;
 
             // Invisible structural damage tracker cells (outer wingtips & scars spawn debris on hit!)
             for (int z = -4; z <= 4; z++)
@@ -102,9 +103,10 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // High-density 750-voxel C-130 Cargo Plane hero mesh + 4 spinning propellers (Ref Image 1!)
+            // High-density C-130 Cargo Plane hero mesh + 4 spinning propellers scaled to real-world heavy transport size!
             _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroC130Mesh", MicroVoxelHeroModels.BuildC130CargoMesh());
             MicroVoxelHeroModels.AttachC130Propellers(_heroMeshObj.transform);
+            _heroMeshObj.transform.localScale = Vector3.one * 1.85f;
 
             for (int z = -5; z <= 5; z++)
                 AddTrackerCell(0, 0, z, z >= 3 ? VoxelRole.Cockpit : VoxelRole.Fuselage, Palette.CargoCamoLight);
@@ -116,7 +118,7 @@ namespace BlockfallSkies
             AddTrackerCell(-3, 1, 2, VoxelRole.Engine, Palette.HullSecondary);
             AddTrackerCell(3, 1, 2, VoxelRole.Engine, Palette.HullSecondary);
 
-            SetupWingtipTrails();
+            SetupWingtipTrails(true);
             RecountStats();
         }
 
@@ -145,10 +147,14 @@ namespace BlockfallSkies
             RecountStats();
         }
 
-        private void SetupWingtipTrails()
+        private void SetupWingtipTrails(bool isCargo = false)
         {
-            if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", new Vector3(-5.8f, 0.85f, -0.35f));
-            if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", new Vector3(5.8f, 0.85f, -0.35f));
+            Vector3 leftPos  = isCargo ? new Vector3(-10.9f, 1.62f, 0.7f) : new Vector3(-6.0f, 0.0f, -1.0f);
+            Vector3 rightPos = isCargo ? new Vector3( 10.9f, 1.62f, 0.7f) : new Vector3( 6.0f, 0.0f, -1.0f);
+            if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", leftPos);
+            else _leftTrail.transform.localPosition = leftPos;
+            if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", rightPos);
+            else _rightTrail.transform.localPosition = rightPos;
         }
 
         private TrailRenderer CreateTrail(string trailName, Vector3 localPos)

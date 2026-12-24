@@ -65,7 +65,7 @@ namespace BlockfallSkies
 
             gm.PlayerPlane.BuildCargoFreighter();
             gm.Player.SetCargoHandling(true);
-            gm.Player.ResetFlight(new Vector3(0f, 3.0f, -340f), Quaternion.identity, 0f);
+            gm.Player.ResetFlight(new Vector3(0f, 4.2f, -340f), Quaternion.identity, 0f);
             gm.SetIntroOverviewCamera(true);
 
             _seq.StartMission();

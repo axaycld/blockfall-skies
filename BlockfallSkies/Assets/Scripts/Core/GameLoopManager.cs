@@ -762,7 +762,7 @@ namespace BlockfallSkies
 
             Quaternion lookRot = Quaternion.Euler(Player.FreeLookAngles.y, Player.FreeLookAngles.x, 0f);
             bool isCargo = CurrentMissionNumber == 1;
-            Vector3 chaseBaseOffset = isCargo ? new Vector3(0f, 3.8f, -25.5f) : new Vector3(0f, 3.2f, -19.5f);
+            Vector3 chaseBaseOffset = isCargo ? new Vector3(0f, 5.4f, -34.0f) : new Vector3(0f, 4.0f, -24.5f);
             Vector3 orbitOffset = Player.transform.rotation * lookRot * chaseBaseOffset;
             Vector3 chasePos = Player.transform.position + orbitOffset;
             Vector3 chaseLook = (Player.FollowTargetHeld && Player.CurrentTarget != null && Player.CurrentTarget.IsAlive && !Player.IsFreeLooking)
