@@ -103,8 +103,12 @@ namespace BlockfallSkies
 
             var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
             var col = shellGo.AddComponent<BoxCollider>();
-            col.center = shellMesh.bounds.center;
-            col.size = shellMesh.bounds.size;
+            // Tight body collider (excludes thin rooftop spires/billboards so planes never clip invisible air!)
+            Vector3 bSize = shellMesh.bounds.size;
+            Vector3 bCenter = shellMesh.bounds.center;
+            if (isHeroTower) { bSize.y *= 0.72f; bCenter.y = bSize.y * 0.5f; }
+            col.center = bCenter;
+            col.size = new Vector3(bSize.x * 0.80f, bSize.y * 0.92f, bSize.z * 0.80f);
 
             var winGo = MicroVoxelHeroModels.AttachMesh(root.transform, "WinBand", lightsMesh);
             winGo.SetActive(litWindows);

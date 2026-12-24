@@ -175,7 +175,7 @@ namespace BlockfallSkies
     public static class MicroVoxelHeroModels
     {
         private static Material _pbrMat;
-        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh;
+        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh, _islandMesh, _bayBridgeMesh, _cargoShipMesh, _lighthouseMesh, _craneMesh;
         private static readonly Dictionary<int, (Mesh shell, Mesh lights)> _buildingCache = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -183,6 +183,7 @@ namespace BlockfallSkies
         {
             _pbrMat = null;
             _c130Mesh = _fighterMesh = _droneMesh = _bomberMesh = _heliMesh = _rebuilderMesh = _citadelMesh = _propMesh = _cruiserMesh = _hangarMesh = _atcMesh = null;
+            _islandMesh = _bayBridgeMesh = _cargoShipMesh = _lighthouseMesh = _craneMesh = null;
             _buildingCache.Clear();
         }
 
@@ -1075,6 +1076,280 @@ namespace BlockfallSkies
             var pair = (shell.BuildMesh($"HeroBldgShell_{variant}"), lights.BuildMesh($"HeroBldgLights_{variant}"));
             _buildingCache[variant] = pair;
             return pair;
+        }
+
+        /// <summary>
+        /// Organic Sculpted Valmora Bay Archipelago Island Terrain (ZERO giant rectangle!):
+        /// - Natural curving crescent harbor bay, sandy/rocky shoreline cliffs,
+        /// - Flat urban coastal plateau (z: 180..1100) with open green Central Park & plazas,
+        /// - Dramatic stepped northern highland hills & pine ridges (y up to 165m!),
+        /// - South-West Cargo Airbase Peninsula + 3 Outer Archipelago Islands!
+        /// </summary>
+        public static float SampleIslandElevation(float wx, float wz, out int biome)
+        {
+            // biome: 0 = ocean, 1 = rocky coast/sand, 2 = urban/airbase concrete, 3 = green park/grass, 4 = highland cliff/mountain
+            biome = 0;
+
+            // 1) South Cargo Airbase Peninsula (organic headland around x: -175..195, z: -490..-15)
+            float airDx = (wx - 15f) / 185f;
+            float airDz = (wz + 255f) / 245f;
+            float airShape = airDx * airDx + airDz * airDz + 0.14f * Mathf.Sin(wx * 0.018f) * Mathf.Cos(wz * 0.015f);
+            if (airShape < 1.0f)
+            {
+                biome = (airShape > 0.84f) ? 1 : 2;
+                return airShape > 0.90f ? 2.5f : 1.0f;
+            }
+
+            // 2) Main Valmora Crescent Island (organic coastline curving around Harbor Bay + Northern Highland Ridge!)
+            float noiseCoast = Mathf.Sin(wx * 0.0042f + 0.7f) * 150f + Mathf.Cos(wz * 0.0051f - 0.4f) * 120f + Mathf.Sin((wx + wz) * 0.009f) * 65f;
+            float dx = (wx - 40f) / 1280f;
+            float dz = (wz - 920f) / 860f;
+            float radial = dx * dx + dz * dz + (noiseCoast / 1450f);
+
+            // Carve a natural crescent Valmora Harbor Bay on the south edge (around x: -320..360, z: 50..360)!
+            float bayDx = (wx - 10f) / 360f;
+            float bayDz = (wz - 110f) / 240f;
+            float bayCarve = Mathf.Exp(-(bayDx * bayDx + bayDz * bayDz) * 1.4f);
+            radial += bayCarve * 0.42f;
+
+            if (radial < 1.0f)
+            {
+                // Outer rocky coast rim
+                if (radial > 0.88f)
+                {
+                    biome = 1;
+                    return 3.5f + Mathf.PerlinNoise(wx * 0.01f + 3f, wz * 0.01f + 3f) * 5f;
+                }
+
+                // Northern Mountainous Highlands & Cliffs (z > 1120 or outer flanks |x| > 820)
+                float hillMask = Mathf.Clamp01((wz - 1060f) / 420f) + Mathf.Clamp01((Mathf.Abs(wx) - 820f) / 320f) * 0.65f;
+                if (hillMask > 0.08f)
+                {
+                    float n1 = Mathf.PerlinNoise(wx * 0.0028f + 11f, wz * 0.0028f + 7f);
+                    float n2 = Mathf.PerlinNoise(wx * 0.0075f + 23f, wz * 0.0075f + 19f);
+                    float elev = 10f + hillMask * (38f + n1 * 125f + n2 * 36f);
+                    biome = elev > 62f ? 4 : 3;
+                    return elev;
+                }
+
+                // Open Green Central Park & Coastal Promenades (breathing space inside the city!)
+                float parkDist = new Vector2((wx + 240f) / 185f, (wz - 690f) / 145f).magnitude;
+                float eastParkDist = new Vector2((wx - 480f) / 150f, (wz - 520f) / 120f).magnitude;
+                if (parkDist < 1.0f || eastParkDist < 1.0f)
+                {
+                    biome = 3;
+                    float hill = Mathf.PerlinNoise(wx * 0.012f, wz * 0.012f) * 8f;
+                    return 3.5f + hill;
+                }
+
+                // Urban Valmora Mainland Plateau
+                biome = 2;
+                return 1.2f;
+            }
+
+            // 3) Outer Archipelago Islands (West Lighthouse Island, East Defense Atoll, South-East Breakwater Island!)
+            (Vector2 c, float rx, float rz, float maxH)[] outerIslands =
+            {
+                (new Vector2(-620f, -120f), 195f, 155f, 36f),  // West Lighthouse Island
+                (new Vector2(680f, -60f),   230f, 175f, 44f),  // East Pine & Radar Atoll
+                (new Vector2(-540f, -540f), 165f, 130f, 24f)   // South-West Breakwater Isle
+            };
+            foreach (var isl in outerIslands)
+            {
+                float ix = (wx - isl.c.x) / isl.rx;
+                float iz = (wz - isl.c.y) / isl.rz;
+                float d2 = ix * ix + iz * iz + 0.16f * Mathf.Sin(wx * 0.025f) * Mathf.Cos(wz * 0.022f);
+                if (d2 < 1.0f)
+                {
+                    float h = Mathf.Clamp01(1f - d2) * isl.maxH;
+                    biome = h > 22f ? 4 : (h > 5f ? 3 : 1);
+                    return 2.5f + h;
+                }
+            }
+
+            return 0f;
+        }
+
+        /// <summary>Builds the organic stepped-voxel Valmora Archipelago terrain mesh (cliffs, beaches, hills & islands!).</summary>
+        public static Mesh BuildValmoraArchipelagoMesh()
+        {
+            if (_islandMesh != null) return _islandMesh;
+            float cell = 28f;
+            float stepY = 10f;
+            var g = new VoxelGridBuilder(cell, false);
+
+            Color cSand  = Palette.Hex("#47443B");
+            Color cRock  = Palette.Hex("#2F3642");
+            Color cCliff = Palette.Hex("#3F4958");
+            Color cGrass = Palette.Hex("#243B2A");
+            Color cPark  = Palette.Hex("#2D4A33");
+            Color cUrban = Palette.Hex("#1A202B");
+
+            for (int gx = -56; gx <= 56; gx++)
+            for (int gz = -26; gz <= 68; gz++)
+            {
+                float wx = gx * cell;
+                float wz = gz * cell;
+                float elev = SampleIslandElevation(wx, wz, out int biome);
+                if (biome == 0) continue;
+
+                // Keep flat urban/airbase plateau thin (covered by textured VoxelCityGround),
+                // and sculpt rich multi-level voxel cliffs, rocky shores, green parks & highland hills!
+                int topY = biome == 2 ? 0 : Mathf.Max(0, Mathf.RoundToInt(elev / stepY));
+                for (int y = 0; y <= topY; y++)
+                {
+                    // Skip underground interior voxels below topY - 2 for lean triangle count
+                    if (y < topY - 2 && y > 0) continue;
+                    Color col;
+                    if (biome == 2) col = cUrban;
+                    else if (biome == 1) col = (y == 0) ? cSand : cRock;
+                    else if (biome == 3) col = (y == topY) ? ((gx + gz) % 2 == 0 ? cPark : cGrass) : cRock;
+                    else col = (y == topY && topY < 8) ? cGrass : (y % 2 == 0 ? cCliff : cRock);
+
+                    g.Set(gx, y, gz, col);
+                }
+            }
+
+            _islandMesh = g.BuildMesh("ValmoraArchipelago_Terrain");
+            return _islandMesh;
+        }
+
+        /// <summary>Long Illuminated Suspension Bay Bridge connecting the Cargo Airbase to Downtown Valmora!</summary>
+        public static Mesh BuildBayBridgeMesh()
+        {
+            if (_bayBridgeMesh != null) return _bayBridgeMesh;
+            var g = new VoxelGridBuilder(2.2f, true);
+            Color cDeck  = Palette.Hex("#232A36");
+            Color cSteel = Palette.Hex("#4B576B");
+            Color cTower = Palette.Hex("#6B7A90");
+            Color cLamp  = Palette.Hex("#FFD684");
+            Color cRed   = Palette.LatticeCore;
+
+            // Long bridge deck (Z: -55..55 -> 242m span across the harbor!)
+            for (int z = -55; z <= 55; z++)
+            {
+                for (int x = -4; x <= 4; x++)
+                {
+                    g.Set(x, 4, z, (Mathf.Abs(x) == 4) ? cSteel : cDeck);
+                }
+                if (z % 8 == 0)
+                {
+                    g.MirrorX(4, 6, z, cLamp, true, 0.80f);
+                    g.MirrorX(4, 5, z, cSteel);
+                }
+            }
+            // Twin towering suspension bridge pylons + red aircraft warning lights + suspension cables
+            int[] pylonZ = { -26, 26 };
+            foreach (int pz in pylonZ)
+            {
+                for (int y = 0; y <= 24; y++) g.MirrorX(5, y, pz, y % 3 == 0 ? cTower : cSteel);
+                g.Box(-5, 16, pz, 5, 17, pz, cTower);
+                g.Box(-5, 23, pz, 5, 24, pz, cTower);
+                g.MirrorX(5, 25, pz, cRed, true, 0.92f);
+            }
+            // Sweeping catenary suspension cables
+            for (int z = -52; z <= 52; z++)
+            {
+                float d1 = Mathf.Abs(z + 26f);
+                float d2 = Mathf.Abs(z - 26f);
+                float nearest = Mathf.Min(d1, d2);
+                int cy = Mathf.Clamp(Mathf.RoundToInt(23f - nearest * nearest * 0.025f), 6, 23);
+                g.MirrorX(5, cy, z, cSteel);
+            }
+
+            _bayBridgeMesh = g.BuildMesh("ValmoraBayBridge_AO");
+            return _bayBridgeMesh;
+        }
+
+        /// <summary>Moored Harbor Cargo Ship with stacked containers & bridge lights!</summary>
+        public static Mesh BuildCargoShipMesh()
+        {
+            if (_cargoShipMesh != null) return _cargoShipMesh;
+            var g = new VoxelGridBuilder(1.6f, true);
+            Color cHull  = Palette.Hex("#252C38");
+            Color cRedH  = Palette.Hex("#6B2B25");
+            Color cDeck  = Palette.Hex("#3C4656");
+            Color cWhite = Palette.Hex("#9EA8B5");
+            Color cBlue  = Palette.Hex("#2E5278");
+            Color cAmber = Palette.Hex("#B87B35");
+            Color cWarm  = Palette.Hex("#FFE094");
+
+            for (int z = -18; z <= 18; z++)
+            {
+                int hw = z > 13 ? 2 : (z > 9 ? 3 : 4);
+                for (int x = -hw; x <= hw; x++)
+                {
+                    g.Set(x, 0, z, cRedH);
+                    g.Set(x, 1, z, cHull);
+                    g.Set(x, 2, z, cDeck);
+                }
+            }
+            // Stacked colored shipping containers
+            for (int z = -8; z <= 10; z += 4)
+            for (int x = -3; x <= 3; x += 2)
+            {
+                Color c = ((x + z) % 3 == 0) ? cRedH : (((x + z) % 2 == 0) ? cBlue : cAmber);
+                g.Box(x, 3, z, x + 1, 5, z + 2, c);
+            }
+            // Stern bridge superstructure + glowing bridge windows & nav lights
+            g.Box(-3, 3, -16, 3, 9, -11, cWhite);
+            for (int x = -2; x <= 2; x++) g.Set(x, 8, -10, cWarm, true, 0.80f);
+            g.Set(0, 11, -13, Palette.LatticeCore, true, 0.90f);
+
+            _cargoShipMesh = g.BuildMesh("HarborCargoShip_AO");
+            return _cargoShipMesh;
+        }
+
+        /// <summary>Coastal Island Lighthouse Tower with bright glowing beacon lantern!</summary>
+        public static Mesh BuildLighthouseMesh()
+        {
+            if (_lighthouseMesh != null) return _lighthouseMesh;
+            var g = new VoxelGridBuilder(1.2f, false);
+            Color cWhite = Palette.Hex("#CBD5E1");
+            Color cRed   = Palette.Hex("#9B2C2C");
+            Color cDark  = Palette.Hex("#1E242E");
+            Color cGlow  = Palette.Hex("#FFF3C4");
+
+            for (int y = 0; y <= 22; y++)
+            {
+                int r = y < 8 ? 3 : 2;
+                Color stripe = ((y / 4) % 2 == 0) ? cWhite : cRed;
+                for (int x = -r; x <= r; x++)
+                for (int z = -r; z <= r; z++)
+                {
+                    if (Mathf.Abs(x) == r && Mathf.Abs(z) == r) continue;
+                    g.Set(x, y, z, stripe);
+                }
+            }
+            g.Box(-3, 23, -3, 3, 23, 3, cDark);
+            g.Box(-2, 24, -2, 2, 26, 2, cGlow, true, 0.94f);
+            g.Box(-2, 27, -2, 2, 28, 2, cRed);
+
+            _lighthouseMesh = g.BuildMesh("CoastalLighthouse_AO");
+            return _lighthouseMesh;
+        }
+
+        /// <summary>Harbor Port Container Gantry Crane (industrial port silhouette!).</summary>
+        public static Mesh BuildHarborCraneMesh()
+        {
+            if (_craneMesh != null) return _craneMesh;
+            var g = new VoxelGridBuilder(1.3f, true);
+            Color cOrange = Palette.Hex("#B85828");
+            Color cDark   = Palette.Hex("#2A313E");
+            Color cWarn   = Palette.Hex("#FFD675");
+
+            for (int y = 0; y <= 20; y++)
+            {
+                g.MirrorX(3, y, -3, cOrange);
+                g.MirrorX(3, y,  3, cOrange);
+            }
+            g.Box(-3, 14, -14, 3, 15, 16, cOrange); // Long horizontal crane boom out over the dock!
+            g.Box(-2, 16, -2, 2, 18, 2, cDark);
+            g.Set(0, 21, 0, Palette.LatticeCore, true, 0.90f);
+            g.Set(0, 14, 16, cWarn, true, 0.85f);
+
+            _craneMesh = g.BuildMesh("HarborCrane_AO");
+            return _craneMesh;
         }
     }
 }

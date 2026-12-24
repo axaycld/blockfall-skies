@@ -56,6 +56,7 @@ namespace BlockfallSkies
         public bool WeaponsAllowed { get; private set; } = true;
         public InputDeviceType ActiveInput { get; private set; } =
             (Application.isMobilePlatform && !Application.isEditor) ? InputDeviceType.Touch : InputDeviceType.KeyboardMouse;
+        private float _collisionCooldown;
         private bool _isHeavyCargo;
         private bool _cutsceneTakeoff;
 
@@ -136,6 +137,7 @@ namespace BlockfallSkies
             _gunTimer -= Time.deltaTime;
             _missileTimer -= Time.deltaTime;
             _flareTimer -= Time.deltaTime;
+            if (_collisionCooldown > 0f) _collisionCooldown -= Time.deltaTime;
 
             ReadFlightInput(out float pitchIn, out float rollIn, out float yawIn, out float throttleIn,
                 out bool fireGuns, out bool fireMissile, out bool switchTarget, out bool flare, out bool followHeld);
@@ -217,9 +219,9 @@ namespace BlockfallSkies
             float bankAmount = -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad);
             transform.Rotate(Vector3.up, bankAmount * baseYaw * Time.deltaTime, Space.World);
 
-            // Move forward & clamp floor (runway deck at 6.2m when slow, else 12m sea floor)
+            // Move forward & clamp floor (runway deck at 3.0m when on Airbase Runway 01, else 12m sea floor)
             transform.position += transform.forward * (_speed * Time.deltaTime);
-            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 16f && transform.position.z < -40f) ? 6.2f : 12f;
+            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f) ? 3.0f : 12f;
             if (transform.position.y < floorY)
             {
                 Vector3 p = transform.position;
@@ -230,21 +232,24 @@ namespace BlockfallSkies
                 if (pAng > 0f) transform.rotation = Quaternion.Euler(0f, e.y, e.z);
             }
 
-            // Real solid-world collision check against buildings, towers, and platforms
-            if (ControlAllowed && _speed > 18f)
+            // Solid-world collision check with 1.5s invulnerability cooldown (prevents multi-frame instant-death!)
+            if (ControlAllowed && _speed > 18f && _collisionCooldown <= 0f)
             {
-                Collider[] hits = Physics.OverlapSphere(transform.position, _isHeavyCargo ? 3.2f : 2.2f);
+                Collider[] hits = Physics.OverlapSphere(transform.position, _isHeavyCargo ? 2.6f : 2.0f);
                 foreach (var h in hits)
                 {
                     if (h.GetComponent<VoxelTarget>() != null) continue;
-                    // Ignore runway floor when taxiing/taking off on Highway Nine
-                    if (h.transform.position.y < 3.5f && transform.position.y < 9f) continue;
+                    if (h.name.Contains("Terrain") || h.name.Contains("Island")) continue;
+                    if (h.transform.position.y < 4.5f && transform.position.y < 10f) continue;
 
-                    _plane.DamageAtWorldPoint(h.ClosestPoint(transform.position), 8);
+                    _collisionCooldown = 1.5f;
+                    _plane.DamageAtWorldPoint(h.ClosestPoint(transform.position), 3);
                     Vector3 pushOut = (transform.position - h.ClosestPoint(transform.position)).normalized;
                     if (pushOut.sqrMagnitude < 0.01f) pushOut = Vector3.up;
-                    transform.position += pushOut * 5.5f;
-                    transform.rotation = Quaternion.LookRotation(Vector3.Slerp(transform.forward, pushOut, 0.55f), Vector3.up);
+                    Vector3 safeDir = (pushOut + Vector3.up * 0.85f).normalized;
+                    transform.position += safeDir * 11f;
+                    transform.rotation = Quaternion.LookRotation(Vector3.Slerp(transform.forward, safeDir, 0.45f), Vector3.up);
+                    DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Hull scrape! Pull up, watch the structures!", 2.5f);
                     break;
                 }
             }
