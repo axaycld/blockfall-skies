@@ -31,6 +31,7 @@ namespace BlockfallSkies
         }
 
         private readonly List<VoxelCell> _cells = new();
+        private GameObject _heroMeshObj;
         private Material _flatMat;
         private Material _glowMat;
         private MaterialPropertyBlock _mpb;
@@ -70,49 +71,21 @@ namespace BlockfallSkies
                 if (cell.BlockObj != null) Destroy(cell.BlockObj);
             }
             _cells.Clear();
+            if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // Uniform 1:1:1 cube grid fuselage spine (Z: -5 to +6)
-            for (int z = -5; z <= 6; z++)
-            {
-                bool isCockpit = (z >= 1 && z <= 3);
-                Color col = z >= 5 ? Palette.HullSecondary : Palette.HullPrimary;
-                AddVoxel(0, 0, z, isCockpit ? VoxelRole.Cockpit : VoxelRole.Fuselage, col, false);
+            // High-density micro-voxel Patchwork Fighter hero mesh (matching Image 3!)
+            _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroPatchworkMesh", MicroVoxelHeroModels.BuildPatchworkFighterMesh());
 
-                if (isCockpit)
-                    AddVoxel(0, 1, z, VoxelRole.Cockpit, Palette.EngineGlow, true);
-
-                if (z >= -4 && z <= 2)
-                {
-                    AddVoxel(-1, 0, z, VoxelRole.Fuselage, Palette.HullSecondary);
-                    AddVoxel(1, 0, z, VoxelRole.Fuselage, Palette.HullSecondary);
-                }
-            }
-
-            // Twin glowing engine nozzles
-            AddVoxel(-1, 0, -5, VoxelRole.Engine, Palette.EngineGlow, true);
-            AddVoxel(1, 0, -5, VoxelRole.Engine, Palette.EngineGlow, true);
-
-            // Twin vertical tail fins (Patchwork amber tip)
-            for (int y = 1; y <= 2; y++)
-            {
-                AddVoxel(-1, y, -4, VoxelRole.Fuselage, y == 2 ? Palette.PatchMismatched : Palette.HullSecondary);
-                AddVoxel(1, y, -4, VoxelRole.Fuselage, y == 2 ? Palette.PatchMismatched : Palette.HullSecondary);
-            }
-
-            // Fuselage & Wings: inner wing roots (|x| <= 4) marked as structural spars so plane never turns into a wingless brick
+            // Invisible structural damage tracker cells (outer wingtips & scars spawn debris on hit!)
+            for (int z = -4; z <= 4; z++)
+                AddTrackerCell(0, 0, z, z == 2 ? VoxelRole.Cockpit : VoxelRole.Fuselage, Palette.HullPrimary);
+            AddTrackerCell(-1, 0, -5, VoxelRole.Engine, Palette.EngineGlow);
+            AddTrackerCell(1, 0, -5, VoxelRole.Engine, Palette.EngineGlow);
             for (int x = 2; x <= 6; x++)
             {
-                int zStart = -4 + (x - 2) / 2;
-                int chord = Mathf.Max(1, 4 - (x - 2) / 2);
-                for (int c = 0; c < chord; c++)
-                {
-                    int z = zStart + c;
-                    bool spar = (x <= 3 && c == 1);
-                    AddVoxel(-x, 0, z, VoxelRole.LeftWing, Palette.HullPrimary, false, spar);
-                    Color rCol = (x >= 5) ? Palette.PatchKorrin : Palette.HullPrimary;
-                    AddVoxel(x, 0, z, VoxelRole.RightWing, rCol, false, spar);
-                }
+                AddTrackerCell(-x, 0, 0, VoxelRole.LeftWing, Palette.HullPrimary, x <= 3);
+                AddTrackerCell(x, 0, 0, VoxelRole.RightWing, Palette.PatchKorrin, x <= 3);
             }
 
             SetupWingtipTrails();
@@ -126,65 +99,40 @@ namespace BlockfallSkies
                 if (cell.BlockObj != null) Destroy(cell.BlockObj);
             }
             _cells.Clear();
+            if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // C-130 style voxel cargo plane (mottled olive/sage camo, tall stepped tail, 4 engines)
-            for (int z = -6; z <= 6; z++)
-            {
-                int maxY = (z <= 3) ? 2 : 1;
-                for (int y = 0; y <= maxY; y++)
-                {
-                    bool cockpit = (z >= 4 && y == 1);
-                    Color c = cockpit ? Palette.EngineGlow : (((xSum(0, y, z)) % 2 == 0) ? Palette.CargoCamoLight : Palette.CargoCamoDark);
-                    AddVoxel(0, y, z, cockpit ? VoxelRole.Cockpit : VoxelRole.Fuselage, c, cockpit);
+            // High-density 650-voxel C-130 Cargo Plane hero mesh (matching Image 2!)
+            _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroC130Mesh", MicroVoxelHeroModels.BuildC130CargoMesh());
 
-                    if (z >= -4 && z <= 4 && y <= 1)
-                    {
-                        AddVoxel(-1, y, z, VoxelRole.Fuselage, ((y + z) % 2 == 0) ? Palette.CargoCamoDark : Palette.CargoCamoLight);
-                        AddVoxel(1, y, z, VoxelRole.Fuselage, ((y + z) % 2 != 0) ? Palette.CargoCamoDark : Palette.CargoCamoLight);
-                    }
-                }
-            }
-
-            // Tall stepped vertical tail fin
-            for (int y = 3; y <= 6; y++)
-            {
-                AddVoxel(0, y, -5, VoxelRole.Fuselage, y % 2 == 0 ? Palette.CargoCamoLight : Palette.CargoCamoDark);
-                if (y <= 5) AddVoxel(0, y, -6, VoxelRole.Fuselage, Palette.CargoCamoDark);
-            }
-            // Horizontal stabilizers
-            for (int x = 1; x <= 3; x++)
-            {
-                AddVoxel(-x, 2, -5, VoxelRole.Fuselage, Palette.CargoCamoDark);
-                AddVoxel(x, 2, -5, VoxelRole.Fuselage, Palette.CargoCamoDark);
-            }
-
-            // Broad high-mounted cargo wings (X: 2..8) with green/red wingtip nav lights
+            for (int z = -5; z <= 5; z++)
+                AddTrackerCell(0, 0, z, z >= 3 ? VoxelRole.Cockpit : VoxelRole.Fuselage, Palette.CargoCamoLight);
             for (int x = 2; x <= 8; x++)
             {
-                int zMin = -1;
-                int zMax = x <= 5 ? 2 : 1;
-                for (int z = zMin; z <= zMax; z++)
-                {
-                    bool tip = (x == 8 && z == 1);
-                    bool spar = (x <= 5 && z == 0);
-                    Color lCol = tip ? Palette.LatticeCore : (((x + z) % 2 == 0) ? Palette.CargoCamoLight : Palette.CargoCamoDark);
-                    Color rCol = tip ? Palette.EngineGlow : (((x + z) % 2 != 0) ? Palette.CargoCamoLight : Palette.CargoCamoDark);
-                    AddVoxel(-x, 2, z, VoxelRole.LeftWing, lCol, tip, spar);
-                    AddVoxel(x, 2, z, VoxelRole.RightWing, rCol, tip, spar);
-                }
+                AddTrackerCell(-x, 2, 0, VoxelRole.LeftWing, Palette.CargoCamoDark, x <= 4);
+                AddTrackerCell(x, 2, 0, VoxelRole.RightWing, Palette.CargoCamoLight, x <= 4);
             }
-
-            // 4 wing-mounted turboprop engines
-            int[] engX = { -5, -3, 3, 5 };
-            foreach (int ex in engX)
-            {
-                AddVoxel(ex, 1, 2, VoxelRole.Engine, Palette.HullSecondary, false);
-                AddVoxel(ex, 1, 3, VoxelRole.Engine, Palette.TargetAccent, true);
-            }
+            AddTrackerCell(-3, 1, 2, VoxelRole.Engine, Palette.HullSecondary);
+            AddTrackerCell(3, 1, 2, VoxelRole.Engine, Palette.HullSecondary);
 
             SetupWingtipTrails();
             RecountStats();
+        }
+
+        private void AddTrackerCell(int x, int y, int z, VoxelRole role, Color color, bool isSpar = false)
+        {
+            var go = new GameObject($"Cell_{x}_{y}_{z}");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(x * voxelSize, y * voxelSize, z * voxelSize);
+            _cells.Add(new VoxelCell
+            {
+                GridPos = new Vector3Int(x, y, z),
+                Role = role,
+                BaseColor = color,
+                BlockObj = go,
+                Intact = true,
+                IsSpar = isSpar
+            });
         }
 
         private static int xSum(int x, int y, int z) => Mathf.Abs(x + y * 3 + z * 7);
@@ -270,12 +218,14 @@ namespace BlockfallSkies
                 cell.Intact = false;
                 if (cell.IsSpar)
                 {
-                    // Keep charred, jagged wing spar visible (0.6x scale, dark scarred tint)
-                    cell.BlockObj.transform.localScale = Vector3.one * (voxelSize * 0.62f);
                     var mr = cell.BlockObj.GetComponent<MeshRenderer>();
-                    mr.sharedMaterial = _flatMat;
-                    _mpb.SetColor("_BaseColor", Palette.HullSecondary);
-                    mr.SetPropertyBlock(_mpb);
+                    if (mr != null)
+                    {
+                        cell.BlockObj.transform.localScale = Vector3.one * (voxelSize * 0.62f);
+                        mr.sharedMaterial = _flatMat;
+                        _mpb.SetColor("_BaseColor", Palette.HullSecondary);
+                        mr.SetPropertyBlock(_mpb);
+                    }
                 }
                 else
                 {
@@ -330,11 +280,14 @@ namespace BlockfallSkies
                     c.Intact = false;
                     if (c.IsSpar)
                     {
-                        c.BlockObj.transform.localScale = Vector3.one * (voxelSize * 0.62f);
                         var mr = c.BlockObj.GetComponent<MeshRenderer>();
-                        mr.sharedMaterial = _flatMat;
-                        _mpb.SetColor("_BaseColor", Palette.HullSecondary);
-                        mr.SetPropertyBlock(_mpb);
+                        if (mr != null)
+                        {
+                            c.BlockObj.transform.localScale = Vector3.one * (voxelSize * 0.62f);
+                            mr.sharedMaterial = _flatMat;
+                            _mpb.SetColor("_BaseColor", Palette.HullSecondary);
+                            mr.SetPropertyBlock(_mpb);
+                        }
                     }
                     else
                     {
@@ -357,8 +310,11 @@ namespace BlockfallSkies
                 cell.BaseColor = scarColor;
                 cell.BlockObj.SetActive(true);
                 var mr = cell.BlockObj.GetComponent<MeshRenderer>();
-                _mpb.SetColor("_BaseColor", scarColor);
-                mr.SetPropertyBlock(_mpb);
+                if (mr != null)
+                {
+                    _mpb.SetColor("_BaseColor", scarColor);
+                    mr.SetPropertyBlock(_mpb);
+                }
                 repaired++;
             }
             RecountStats();

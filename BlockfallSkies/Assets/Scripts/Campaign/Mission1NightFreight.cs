@@ -664,19 +664,12 @@ namespace BlockfallSkies
 
         private void AddDronesToSwarmAt(Vector3 center, int count)
         {
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var mat = new Material(flat);
-            mat.SetColor("_BaseColor", Palette.LatticeCore);
-            mat.SetColor("_EmissionColor", Palette.LatticeCore * 1.9f);
-
+            Mesh droneMesh = MicroVoxelHeroModels.BuildKorrinHunterDroneMesh();
             for (int i = 0; i < count; i++)
             {
-                var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                d.name = $"KorrinDrone_{_droneSwarm.Count}";
+                var d = new GameObject($"KorrinDrone_{_droneSwarm.Count}");
                 d.transform.position = center + new Vector3((i - 1.5f) * 10f, (i % 2) * 4f, -Mathf.Abs(i - 1.5f) * 6f);
-                d.transform.localScale = Vector3.one * 2.8f;
-                Destroy(d.GetComponent<Collider>());
-                d.GetComponent<MeshRenderer>().sharedMaterial = mat;
+                MicroVoxelHeroModels.AttachMesh(d.transform, "DroneMesh", droneMesh);
                 _droneSwarm.Add(d);
             }
         }

@@ -157,13 +157,9 @@ namespace BlockfallSkies
             }
             else
             {
-                float s = 1.1f;
-                for (int z = -2; z <= 2; z++) AddShellBlock(0, 0, z, s, hullMat);
-                AddShellBlock(-1, 0, 0, s, hullMat);
-                AddShellBlock(1, 0, 0, s, hullMat);
-                AddShellBlock(-2, 0, -1, s, accentMat);
-                AddShellBlock(2, 0, -1, s, accentMat);
-                AddShellBlock(0, 1, -2, s, accentMat);
+                // High-density Red-Eyed Insectoid Korrin Hunter Drone (Image 3!)
+                var dm = MicroVoxelHeroModels.AttachMesh(transform, "HunterDroneMesh", MicroVoxelHeroModels.BuildKorrinHunterDroneMesh());
+                _shell.Add(new ShellBlock { Tf = dm.transform, HomeLocalPos = Vector3.zero });
             }
 
             var col = gameObject.AddComponent<SphereCollider>();
