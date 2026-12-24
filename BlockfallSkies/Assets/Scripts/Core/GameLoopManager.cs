@@ -586,7 +586,7 @@ namespace BlockfallSkies
         {
             UpdateCamera();
             if (CheckpointToastTimer > 0f) CheckpointToastTimer -= Time.deltaTime;
-            if (State != LoopState.Playing) return;
+            if (State != LoopState.Playing || PlayerPlane == null || Player == null) return;
 
             MissionTimer += Time.deltaTime;
             bool combatActive = !IsCampaignMode || (Sequencer != null && Sequencer.CurrentMode == MissionMode.Combat);

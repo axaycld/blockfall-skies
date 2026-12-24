@@ -178,6 +178,14 @@ namespace BlockfallSkies
         private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh;
         private static readonly Dictionary<int, (Mesh shell, Mesh lights)> _buildingCache = new();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCaches()
+        {
+            _pbrMat = null;
+            _c130Mesh = _fighterMesh = _droneMesh = _bomberMesh = _heliMesh = _rebuilderMesh = _citadelMesh = _propMesh = _cruiserMesh = _hangarMesh = _atcMesh = null;
+            _buildingCache.Clear();
+        }
+
         public static Material PbrMat
         {
             get
@@ -843,7 +851,8 @@ namespace BlockfallSkies
         public static (Mesh shell, Mesh lights) GetCityBuildingArchetype(int variant)
         {
             variant = Mathf.Abs(variant) % 5;
-            if (_buildingCache.TryGetValue(variant, out var cached)) return cached;
+            if (_buildingCache.TryGetValue(variant, out var cached) && cached.shell != null && cached.lights != null)
+                return cached;
 
             var shell = new VoxelGridBuilder(0.88f, false);
             var lights = new VoxelGridBuilder(0.88f, false);

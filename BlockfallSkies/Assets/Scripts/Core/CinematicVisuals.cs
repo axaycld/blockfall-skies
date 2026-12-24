@@ -338,6 +338,9 @@ namespace BlockfallSkies
         private float _reseedTimer;
         private static Material _arcMat;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetArcMat() => _arcMat = null;
+
         private void Start()
         {
             if (_arcMat == null)

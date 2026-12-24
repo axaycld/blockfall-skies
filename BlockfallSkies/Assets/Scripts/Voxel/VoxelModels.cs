@@ -24,6 +24,14 @@ namespace BlockfallSkies
         private static readonly Dictionary<Color32, Material> _emissiveCache = new();
         private static MaterialPropertyBlock _mpb;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCaches()
+        {
+            _flatMat = null;
+            _beamShaderMat = null;
+            _emissiveCache.Clear();
+        }
+
         private static Material FlatMat
         {
             get
