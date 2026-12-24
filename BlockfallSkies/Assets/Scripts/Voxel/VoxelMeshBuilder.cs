@@ -143,12 +143,12 @@ namespace BlockfallSkies
         {
             if (_c130Mesh != null) return _c130Mesh;
             var g = new VoxelGridBuilder(0.24f);
-            Color cLight = Palette.Hex("#93A084");
-            Color cMid   = Palette.Hex("#5B6750");
-            Color cDark  = Palette.Hex("#394334");
-            Color cGlass = Palette.Hex("#162334");
-            Color cSteel = Palette.Hex("#4B5563");
-            Color cWheel = Palette.Hex("#1B1F26");
+            Color cLight = Palette.Hex("#6B775C");
+            Color cMid   = Palette.Hex("#47523D");
+            Color cDark  = Palette.Hex("#2C3426");
+            Color cGlass = Palette.Hex("#0E1726");
+            Color cSteel = Palette.Hex("#363E4A");
+            Color cWheel = Palette.Hex("#14171D");
             Color cRed   = Palette.LatticeCore;
             Color cGreen = Palette.Hex("#34D399");
 
@@ -158,75 +158,83 @@ namespace BlockfallSkies
                 return h < 4 ? cLight : (h < 8 ? cMid : cDark);
             }
 
-            // Rounded stepped fuselage (Z: -16 to +15)
-            for (int z = -15; z <= 12; z++)
+            // Muscular, chunky rounded twin-deck C-130 fuselage (width 7, height 7 -> looks heavy from behind!)
+            for (int z = -16; z <= 13; z++)
             {
-                int hw = z > 9 ? 1 : (z < -11 ? 1 : 2);
-                int hh = z > 10 ? 1 : (z < -12 ? 1 : 2);
+                int hw = z > 10 ? 1 : (z > 7 ? 2 : (z < -12 ? 1 : (z < -9 ? 2 : 3)));
+                int hh = z > 11 ? 1 : (z > 8 ? 2 : (z < -13 ? 1 : (z < -9 ? 2 : 3)));
                 for (int x = -hw; x <= hw; x++)
                 for (int y = -hh; y <= hh; y++)
                 {
-                    if (Mathf.Abs(x) == 2 && Mathf.Abs(y) == 2) continue;
-                    if (z < -8 && y < -1) continue;
+                    if (Mathf.Abs(x) == 3 && Mathf.Abs(y) == 3) continue;
+                    if (Mathf.Abs(x) == 3 && Mathf.Abs(y) == 2 && z < -6) continue;
+                    if (z < -7 && y < -1) continue; // Upswept rear cargo ramp!
                     g.Set(x, y, z, Camo(x, y, z));
                 }
             }
             // Side cargo door + small cabin portholes
-            g.MirrorX(2, -1, -4, cDark);
-            g.MirrorX(2, 0, -4, cDark);
-            g.MirrorX(2, 0, 2, cGlass);
-            g.MirrorX(2, 0, 5, cGlass);
+            g.MirrorX(3, -1, -4, cDark);
+            g.MirrorX(3, 0, -4, cDark);
+            g.MirrorX(3, 0, 2, cGlass);
+            g.MirrorX(3, 0, 5, cGlass);
 
             // Nose cone + dark multi-pane cockpit windshield
-            g.Box(-1, -1, 13, 1, 0, 14, cDark);
-            g.Set(0, -1, 15, cWheel);
-            g.Box(-1, 1, 10, 1, 1, 12, cGlass);
+            g.Box(-1, -1, 14, 1, 0, 15, cDark);
+            g.Set(0, -1, 16, cWheel);
+            g.Box(-1, 1, 10, 1, 2, 12, cGlass);
             g.MirrorX(2, 1, 9, cGlass);
 
-            // Tall swept C-130 vertical tail fin + glowing red top strobe
-            for (int y = 2; y <= 11; y++)
+            // Tall, thick swept C-130 vertical tail fin + glowing red top strobe
+            for (int y = 2; y <= 13; y++)
             {
-                int zFront = -10 - (y - 2) / 2;
-                for (int z = -15; z <= zFront; z++)
-                    g.Set(0, y, z, Camo(0, y, z));
+                int zFront = -9 - (y - 2) / 2;
+                int halfThick = y < 6 ? 1 : 0;
+                for (int x = -halfThick; x <= halfThick; x++)
+                for (int z = -16; z <= zFront; z++)
+                    g.Set(x, y, z, Camo(x, y, z));
             }
-            g.Set(0, 12, -15, cRed, true, 0.90f);
+            g.Set(0, 14, -16, cRed, true, 0.90f);
 
             // Horizontal tail stabilizers
-            for (int x = 1; x <= 7; x++)
-            for (int z = -15; z <= -12 - x / 3; z++)
+            for (int x = 1; x <= 8; x++)
+            for (int z = -16; z <= -12 - x / 3; z++)
                 g.MirrorX(x, 2, z, Camo(x, 2, z));
 
-            // High-mounted wide cargo wings (X: 2..19) + green/red wingtip nav lights
-            for (int x = 2; x <= 19; x++)
+            // High-mounted wide thick cargo wings (X: 3..20, 2 voxels thick near root!) + nav lights
+            for (int x = 3; x <= 20; x++)
             {
-                int zBack = -4 + (x - 2) / 5;
-                int zFront = 4 - (x - 2) / 6;
+                int zBack = -4 + (x - 3) / 5;
+                int zFront = 5 - (x - 3) / 5;
                 for (int z = zBack; z <= zFront; z++)
                 {
-                    g.Set(-x, 2, z, Camo(-x, 2, z));
-                    g.Set(x, 2, z, Camo(x, 2, z));
+                    g.Set(-x, 3, z, Camo(-x, 3, z));
+                    g.Set(x, 3, z, Camo(x, 3, z));
+                    if (x <= 12)
+                    {
+                        g.Set(-x, 2, z, Camo(-x, 2, z));
+                        g.Set(x, 2, z, Camo(x, 2, z));
+                    }
                 }
             }
-            g.Set(-19, 2, 1, cRed, true, 0.88f);
-            g.Set(19, 2, 1, cGreen, true, 0.88f);
+            g.Set(-20, 3, 1, cRed, true, 0.88f);
+            g.Set(20, 3, 1, cGreen, true, 0.88f);
 
             // 4 Turboprop engine nacelles + exhaust ports
-            int[] engX = { 6, 12 };
+            int[] engX = { 7, 13 };
             foreach (int ex in engX)
             {
-                for (int z = 0; z <= 6; z++)
+                for (int z = 0; z <= 7; z++)
                 {
-                    g.MirrorX(ex, 1, z, cSteel);
-                    g.MirrorX(ex, 0, z, cDark);
+                    g.MirrorX(ex, 2, z, cSteel);
+                    g.MirrorX(ex, 1, z, cDark);
                 }
-                g.MirrorX(ex, 1, 7, cWheel);
+                g.MirrorX(ex, 2, 8, cWheel);
             }
 
             // Underbelly landing gear sponsons + twin dark wheels
-            for (int z = -3; z <= 2; z++) g.MirrorX(2, -2, z, cDark);
-            g.MirrorX(2, -3, -2, cWheel);
-            g.MirrorX(2, -3, 1, cWheel);
+            for (int z = -4; z <= 3; z++) g.MirrorX(3, -3, z, cDark);
+            g.MirrorX(3, -4, -2, cWheel);
+            g.MirrorX(3, -4, 1, cWheel);
 
             _c130Mesh = g.BuildMesh("C130_MicroVoxel");
             return _c130Mesh;
@@ -250,11 +258,11 @@ namespace BlockfallSkies
             }
 
             float s = 0.24f;
-            float[] xs = { -12f, -6f, 6f, 12f };
+            float[] xs = { -13f, -7f, 7f, 13f };
             for (int i = 0; i < xs.Length; i++)
             {
                 var p = AttachMesh(parent, $"Prop_{i}", _propMesh);
-                p.transform.localPosition = new Vector3(xs[i] * s, 1f * s, 7.6f * s);
+                p.transform.localPosition = new Vector3(xs[i] * s, 2f * s, 8.6f * s);
                 var spin = p.AddComponent<C130PropSpinner>();
                 spin.speed = (i % 2 == 0) ? 1150f : -1150f;
             }
@@ -577,11 +585,11 @@ namespace BlockfallSkies
             var shell = new VoxelGridBuilder(1.6f);
             var lights = new VoxelGridBuilder(1.6f);
 
-            Color wallA = variant % 2 == 0 ? Palette.Hex("#262E3D") : Palette.Hex("#1F2633");
-            Color wallB = Palette.Hex("#364152");
-            Color roof  = Palette.Hex("#1A202C");
-            Color warm  = Palette.Hex("#FFF0B3");
-            Color cool  = Palette.Hex("#A8E6FF");
+            Color wallA = variant % 2 == 0 ? Palette.Hex("#202633") : Palette.Hex("#1A1F2B");
+            Color wallB = Palette.Hex("#2B3342");
+            Color roof  = Palette.Hex("#141923");
+            Color warm  = Palette.Hex("#FFD98A");
+            Color cool  = Palette.Hex("#88D4FF");
             Color neon  = variant == 0 ? Palette.EngineGlow : (variant == 1 ? Palette.Hex("#FF5E9C") : (variant == 2 ? Palette.TargetAccent : Palette.Hex("#60A5FA")));
 
             int w = variant == 1 ? 5 : 4;

@@ -20,7 +20,6 @@ namespace BlockfallSkies
 
         private struct TrafficCar { public Transform Tf; public Vector3 Dir; public float Speed; public float Limit; }
         private readonly List<TrafficCar> _traffic = new();
-        private readonly List<Transform> _rainDrops = new();
 
         public void Initialize()
         {
@@ -29,7 +28,6 @@ namespace BlockfallSkies
             BuildStormClouds();
             SetupSkyLightning();
             BuildCityTraffic();
-            BuildNightRain();
         }
 
         private void SetupPostProcessing()
@@ -53,23 +51,23 @@ namespace BlockfallSkies
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.82f);
-            bloom.intensity.Override(1.30f);
-            bloom.scatter.Override(0.76f);
-            bloom.clamp.Override(9f);
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.76f);
+            bloom.scatter.Override(0.78f);
+            bloom.clamp.Override(6f);
             bloom.highQualityFiltering.Override(true);
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.24f);
-            colorAdj.contrast.Override(16f);
-            colorAdj.saturation.Override(12f);
+            colorAdj.postExposure.Override(-0.08f);
+            colorAdj.contrast.Override(18f);
+            colorAdj.saturation.Override(8f);
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.25f);
-            vig.smoothness.Override(0.48f);
+            vig.intensity.Override(0.28f);
+            vig.smoothness.Override(0.52f);
 
             vol.profile = profile;
         }
@@ -87,26 +85,26 @@ namespace BlockfallSkies
                 mainLight = lgo.AddComponent<Light>();
                 mainLight.type = LightType.Directional;
             }
-            mainLight.transform.rotation = Quaternion.Euler(32f, -42f, 0f);
-            mainLight.color = Palette.Hex("#8FC2FF");
-            mainLight.intensity = 1.45f;
+            mainLight.transform.rotation = Quaternion.Euler(28f, -45f, 0f);
+            mainLight.color = Palette.Hex("#5B88C9");
+            mainLight.intensity = 0.45f;
             mainLight.shadows = LightShadows.Soft;
-            mainLight.shadowStrength = 0.65f;
+            mainLight.shadowStrength = 0.78f;
 
-            // Warm golden city-glow fill light bouncing up from Valmora streets onto aircraft bellies & skyscrapers
+            // Warm golden-amber city street bounce light illuminating aircraft bellies & lower facades (Ref Image 2!)
             var cityFillGo = new GameObject("CityUnderbounceLight");
             cityFillGo.transform.SetParent(transform, false);
             var cityFill = cityFillGo.AddComponent<Light>();
             cityFill.type = LightType.Directional;
-            cityFill.transform.rotation = Quaternion.Euler(-28f, 145f, 0f);
-            cityFill.color = Palette.Hex("#FFB066");
-            cityFill.intensity = 0.42f;
+            cityFill.transform.rotation = Quaternion.Euler(-34f, 145f, 0f);
+            cityFill.color = Palette.Hex("#FF9E47");
+            cityFill.intensity = 0.52f;
             cityFill.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Palette.Hex("#13223D");
-            RenderSettings.ambientEquatorColor = Palette.Hex("#111B2E");
-            RenderSettings.ambientGroundColor = Palette.Hex("#2E1F12");
+            RenderSettings.ambientSkyColor = Palette.Hex("#0B1324");
+            RenderSettings.ambientEquatorColor = Palette.Hex("#09101E");
+            RenderSettings.ambientGroundColor = Palette.Hex("#26170A");
         }
 
         private void BuildStormClouds()
@@ -203,7 +201,6 @@ namespace BlockfallSkies
             }
 
             UpdateCityTraffic();
-            UpdateNightRain();
         }
 
         private void BuildCityTraffic()
@@ -260,45 +257,6 @@ namespace BlockfallSkies
                 if (p.x > c.Limit) p.x = -c.Limit;
                 else if (p.x < -c.Limit) p.x = c.Limit;
                 c.Tf.position = p;
-            }
-        }
-
-        private void BuildNightRain()
-        {
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            var rainMat = new Material(unlit);
-            rainMat.color = new Color(0.55f, 0.72f, 0.92f, 0.45f);
-
-            var root = new GameObject("NightRainStreaks");
-            root.transform.SetParent(transform, false);
-            for (int i = 0; i < 42; i++)
-            {
-                var drop = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                drop.transform.SetParent(root.transform, false);
-                drop.transform.localScale = new Vector3(0.05f, 2.2f, 0.05f);
-                drop.transform.rotation = Quaternion.Euler(14f, 0f, 10f);
-                Destroy(drop.GetComponent<Collider>());
-                drop.GetComponent<MeshRenderer>().sharedMaterial = rainMat;
-                drop.transform.position = Random.insideUnitSphere * 45f;
-                _rainDrops.Add(drop.transform);
-            }
-        }
-
-        private void UpdateNightRain()
-        {
-            var cam = Camera.main;
-            if (cam == null) return;
-            Vector3 center = cam.transform.position + cam.transform.forward * 28f;
-            float dt = Time.deltaTime;
-            for (int i = 0; i < _rainDrops.Count; i++)
-            {
-                var d = _rainDrops[i];
-                if (d == null) continue;
-                d.position += new Vector3(-6f, -68f, -4f) * dt;
-                if ((d.position - center).sqrMagnitude > 2400f || d.position.y < center.y - 26f)
-                {
-                    d.position = center + new Vector3(Random.Range(-32f, 32f), Random.Range(12f, 32f), Random.Range(-28f, 32f));
-                }
             }
         }
 

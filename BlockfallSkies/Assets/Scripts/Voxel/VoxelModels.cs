@@ -146,26 +146,26 @@ namespace BlockfallSkies
             col.center = new Vector3(0f, 4f, 0f);
             col.size = new Vector3(72f, 22f, 72f);
 
-            // 4 Side volumetric thruster plasma beams
+            // 4 Subtle tapered side thruster plumes (Ref Image 2: delicate cyan exhaust jets, not stiff white poles!)
             float sideOff = 11f * 2.2f * 2.1f;
-            Vector3[] sideDirs = { new(-sideOff, -52f, -sideOff), new(sideOff, -52f, -sideOff), new(-sideOff, -52f, sideOff), new(sideOff, -52f, sideOff) };
+            Vector3[] sideDirs = { new(-sideOff, -34f, -sideOff), new(sideOff, -34f, -sideOff), new(-sideOff, -34f, sideOff), new(sideOff, -34f, sideOff) };
             for (int i = 0; i < sideDirs.Length; i++)
             {
                 var sb = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 sb.name = $"SideBeam_{i}";
                 sb.transform.SetParent(root.transform, false);
                 sb.transform.localPosition = sideDirs[i];
-                sb.transform.localScale = new Vector3(5.5f, 54f, 5.5f);
+                sb.transform.localScale = new Vector3(2.4f, 34f, 2.4f);
                 Object.Destroy(sb.GetComponent<Collider>());
                 sb.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
             }
 
-            // Massive volumetric soft-edge central energy beam (white-hot core + glowing cyan outer aura)
+            // Soft volumetric central plasma beam (translucent blue outer halo, delicate white-cyan core)
             var mainBeam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             mainBeam.name = "EnergyBeamVolumetric";
             mainBeam.transform.SetParent(root.transform, false);
             mainBeam.transform.localPosition = new Vector3(0f, -pos.y * 0.5f, 0f);
-            mainBeam.transform.localScale = new Vector3(32f, pos.y * 0.5f, 32f);
+            mainBeam.transform.localScale = new Vector3(28f, pos.y * 0.5f, 28f);
             Object.Destroy(mainBeam.GetComponent<Collider>());
             mainBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
 

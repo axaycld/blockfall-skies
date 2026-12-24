@@ -40,7 +40,7 @@ namespace BlockfallSkies
             _emberMat.SetColor("_BaseColor", Palette.HullSecondary);
 
             BuildHorizonMountains(flat);
-            BuildSearchlights(flat);
+            // Yellow vertical searchlight poles removed to match reference nocturnal skyline cleanly
         }
 
         private void BuildHorizonMountains(Shader flat)

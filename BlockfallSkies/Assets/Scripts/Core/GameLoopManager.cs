@@ -456,40 +456,42 @@ namespace BlockfallSkies
                 road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
             }
 
-            // 300-Building Stratified Valmora Metropolis:
-            // Downtown towering skyscrapers (80-155m) + Mid-rise districts (35-75m) + Outer harbor blocks (18-40m)
-            for (int b = 0; b < 300; b++)
+            // Wall-to-Wall Dense Valmora Metropolis on Structured City Blocks (ZERO empty black gaps!)
+            // 440+ packed buildings across Downtown Skyscrapers, Mid-rise Blocks & Outer Harbor Districts
+            for (int gx = -660; gx <= 660; gx += 48)
             {
-                float x = Random.Range(-710f, 710f);
-                float z = Random.Range(-680f, 720f);
-
-                // Keep Highway Nine runway & immediate takeoff lane completely clear!
-                if (Mathf.Abs(x) < 42f && z > -320f && z < 65f)
-                    x += (x >= 0f ? 48f : -48f);
-
-                float distFromCore = new Vector2(x, z - 60f).magnitude;
-                int floors;
-                float width;
-                if (distFromCore < 320f)
+                for (int gz = -620; gz <= 660; gz += 48)
                 {
-                    // Towering Downtown Financial Core
-                    floors = Random.Range(7, 15);
-                    width = Random.Range(15f, 24f);
-                }
-                else if (distFromCore < 540f)
-                {
-                    // Dense Mid-Rise City Districts
-                    floors = Random.Range(4, 10);
-                    width = Random.Range(13f, 20f);
-                }
-                else
-                {
-                    // Outer Waterfront & Industrial Blocks
-                    floors = Random.Range(2, 6);
-                    width = Random.Range(12f, 18f);
-                }
+                    // Skip major avenue intersections for clean street corridors
+                    if (Mathf.Abs(gx) % 140 < 16 || Mathf.Abs(gz) % 150 < 16) continue;
+                    // Keep Highway Nine runway & immediate takeoff lane completely clear!
+                    if (Mathf.Abs(gx) < 44 && gz > -320 && gz < 65) continue;
 
-                VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, width, true);
+                    float jx = gx + Random.Range(-7f, 7f);
+                    float jz = gz + Random.Range(-7f, 7f);
+                    float distFromCore = new Vector2(jx, jz - 60f).magnitude;
+                    if (distFromCore > 730f) continue;
+
+                    int floors;
+                    float width;
+                    if (distFromCore < 320f)
+                    {
+                        floors = Random.Range(5, 14);
+                        width = Random.Range(18f, 26f);
+                    }
+                    else if (distFromCore < 540f)
+                    {
+                        floors = Random.Range(3, 9);
+                        width = Random.Range(16f, 23f);
+                    }
+                    else
+                    {
+                        floors = Random.Range(2, 6);
+                        width = Random.Range(15f, 22f);
+                    }
+
+                    VoxelModels.CreateCityBuilding(new Vector3(jx, 0.4f, jz), floors, width, true);
+                }
             }
         }
 
