@@ -388,6 +388,7 @@ namespace BlockfallSkies
                 go.transform.position = new Vector3((i - 4.5f) * 48f, 60f + (i % 2) * 18f, 240f + (i % 3) * 45f);
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
+                vt.visualKind = i < 4 ? TargetVisualKind.AttackHelicopter : TargetVisualKind.HunterDrone;
                 vt.maxShellHp = i < 4 ? 55f : 34f;
                 vt.patrolRadius = 70f;
                 _waveTargets.Add(vt);
@@ -409,6 +410,7 @@ namespace BlockfallSkies
                 go.transform.position = spawnPos;
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
+                vt.visualKind = TargetVisualKind.HeavyBomber;
                 vt.maxShellHp = 75f;
                 vt.patrolSpeed = 12f;
                 vt.BomberDestination = new Vector3(0f, 10f, -150f);

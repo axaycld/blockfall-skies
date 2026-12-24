@@ -349,49 +349,7 @@ namespace BlockfallSkies
             {
                 float ang = (i / 6f) * Mathf.PI * 2f;
                 Vector3 basePos = new Vector3(Mathf.Cos(ang) * 320f, 185f + (i % 2) * 30f, Mathf.Sin(ang) * 320f);
-
-                var plat = new GameObject($"LatticePlatform_{i}");
-                plat.transform.position = basePos;
-
-                // Lower stepped tier (5x5 uniform 14m cubes) + upper tier (3x3)
-                for (int gx = -2; gx <= 2; gx++)
-                for (int gz = -2; gz <= 2; gz++)
-                {
-                    if (Mathf.Abs(gx) == 2 && Mathf.Abs(gz) == 2) continue;
-                    var cell = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    cell.transform.SetParent(plat.transform, false);
-                    cell.transform.localPosition = new Vector3(gx * 14f, 0f, gz * 14f);
-                    cell.transform.localScale = Vector3.one * 14f;
-                    cell.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
-                }
-                for (int gx = -1; gx <= 1; gx++)
-                for (int gz = -1; gz <= 1; gz++)
-                {
-                    var upper = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    upper.transform.SetParent(plat.transform, false);
-                    upper.transform.localPosition = new Vector3(gx * 14f, 14f, gz * 14f);
-                    upper.transform.localScale = Vector3.one * 14f;
-                    upper.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
-                }
-
-                // Central spire + red aviation beacon
-                for (int gy = 2; gy <= 3; gy++)
-                {
-                    var spire = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    spire.transform.SetParent(plat.transform, false);
-                    spire.transform.localPosition = new Vector3(0f, gy * 14f, 0f);
-                    spire.transform.localScale = Vector3.one * (gy == 3 ? 6f : 14f);
-                    Destroy(spire.GetComponent<Collider>());
-                    spire.GetComponent<MeshRenderer>().sharedMaterial = gy == 3 ? beaconMat : platformMat;
-                }
-
-                // Wide luminous cyan energy beam column pouring into the city
-                var beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                beam.transform.SetParent(plat.transform, false);
-                beam.transform.localPosition = new Vector3(0f, -basePos.y * 0.5f, 0f);
-                beam.transform.localScale = new Vector3(11f, basePos.y, 11f);
-                Destroy(beam.GetComponent<Collider>());
-                beam.GetComponent<MeshRenderer>().sharedMaterial = beamMat;
+                VoxelModels.CreateLatticeCitadel($"LatticePlatform_{i}", basePos);
             }
 
             // Valmora Highway Runway built from uniform 8m voxel tiles
@@ -418,21 +376,37 @@ namespace BlockfallSkies
                 }
             }
 
-            // Dense Valmora voxel city towers
-            for (int b = 0; b < 68; b++)
+            // City Road Grid
+            var roadMat = new Material(flatShader);
+            roadMat.SetColor("_BaseColor", Palette.HudPanel);
+            for (int rx = -180; rx <= 180; rx += 90)
             {
-                float x = Random.Range(-220f, 220f);
-                if (Mathf.Abs(x) < 26f) x += (x >= 0f ? 30f : -30f);
-                float z = Random.Range(-250f, 180f);
-                int stories = Random.Range(2, 6);
-                for (int y = 0; y < stories; y++)
-                {
-                    var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    blk.name = "ValmoraTower";
-                    blk.transform.position = new Vector3(x, 5f + y * 10f, z);
-                    blk.transform.localScale = Vector3.one * 10f;
-                    blk.GetComponent<MeshRenderer>().sharedMaterial = cityMat;
-                }
+                if (Mathf.Abs(rx) < 20) continue;
+                var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                road.name = "CityRoad";
+                road.transform.position = new Vector3(rx, 0.4f, -30f);
+                road.transform.localScale = new Vector3(14f, 0.8f, 440f);
+                Destroy(road.GetComponent<Collider>());
+                road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
+            }
+            for (int rz = -220; rz <= 160; rz += 95)
+            {
+                var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                road.name = "CityCrossRoad";
+                road.transform.position = new Vector3(0f, 0.4f, rz);
+                road.transform.localScale = new Vector3(420f, 0.8f, 14f);
+                Destroy(road.GetComponent<Collider>());
+                road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
+            }
+
+            // Detailed Valmora Voxel City Buildings (multi-story with facade windows & rooftop units)
+            for (int b = 0; b < 46; b++)
+            {
+                float x = Random.Range(-210f, 210f);
+                if (Mathf.Abs(x) < 28f) x += (x >= 0f ? 32f : -32f);
+                float z = Random.Range(-240f, 170f);
+                int floors = Random.Range(2, 7);
+                VoxelModels.CreateCityBuilding(new Vector3(x, 0f, z), floors, Random.Range(10f, 16f), true);
             }
         }
 

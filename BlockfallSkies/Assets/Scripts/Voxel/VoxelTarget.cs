@@ -11,6 +11,7 @@ namespace BlockfallSkies
     {
         public bool isLatticeLinked = true;
         public bool isBalloon = false;
+        public TargetVisualKind visualKind = TargetVisualKind.HunterDrone;
         public bool isSideTarget = false;
         public bool showRadarJam = false;
         public float maxShellHp = 40f;
@@ -32,6 +33,7 @@ namespace BlockfallSkies
 
         private readonly List<ShellBlock> _shell = new();
         private GameObject _coreObj;
+        private Transform _rotorTf;
         private float _shellHp;
         private float _coreHp;
         private float _rebuildTimer;
@@ -76,13 +78,64 @@ namespace BlockfallSkies
             _coreObj.GetComponent<MeshRenderer>().sharedMaterial = coreMat;
             _coreObj.SetActive(!isLatticeLinked);
 
-            if (isBalloon)
+            if (isBalloon || visualKind == TargetVisualKind.Balloon)
             {
-                float s = 1.6f;
-                AddShellBlock(0, 0, 0, s, accentMat);
-                AddShellBlock(0, 1, 0, s, accentMat);
+                float s = 1.4f;
+                for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    if (Mathf.Abs(x) + Mathf.Abs(y) + Mathf.Abs(z) > 2) continue;
+                    AddShellBlock(x, y, z, s, (y == 0) ? accentMat : hullMat);
+                }
             }
-            else if (isLatticeLinked)
+            else if (visualKind == TargetVisualKind.AttackHelicopter)
+            {
+                // Real voxel gunship helicopter with cockpit, stub wings, tail boom, and spinning rotor
+                float s = 1.15f;
+                for (int z = -3; z <= 2; z++) AddShellBlock(0, 0, z, s, hullMat);
+                AddShellBlock(0, 0, 3, s, accentMat); // Nose sensor/cockpit
+                AddShellBlock(-1, 0, 0, s, accentMat); // Left missile pod
+                AddShellBlock(1, 0, 0, s, accentMat);  // Right missile pod
+                AddShellBlock(0, 1, -3, s, hullMat);   // Tail fin
+
+                var rotor = new GameObject("MainRotor");
+                rotor.transform.SetParent(transform, false);
+                rotor.transform.localPosition = new Vector3(0f, s * 1.1f, 0f);
+                for (int r = -3; r <= 3; r++)
+                {
+                    if (r == 0) continue;
+                    var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    b.transform.SetParent(rotor.transform, false);
+                    b.transform.localPosition = new Vector3(r * 1.0f, 0f, 0f);
+                    b.transform.localScale = new Vector3(1.0f, 0.18f, 0.45f);
+                    b.GetComponent<MeshRenderer>().sharedMaterial = hullMat;
+                    Destroy(b.GetComponent<Collider>());
+                }
+                _rotorTf = rotor.transform;
+            }
+            else if (visualKind == TargetVisualKind.HeavyBomber)
+            {
+                // Wide twin-engine swept-wing heavy bomber
+                float s = 1.35f;
+                for (int z = -3; z <= 4; z++) AddShellBlock(0, 0, z, s, hullMat);
+                AddShellBlock(0, 1, -3, s, accentMat);
+                for (int x = 1; x <= 4; x++)
+                {
+                    AddShellBlock(-x, 0, 1 - x / 2, s, x == 2 ? accentMat : hullMat);
+                    AddShellBlock(x, 0, 1 - x / 2, s, x == 2 ? accentMat : hullMat);
+                }
+            }
+            else if (visualKind == TargetVisualKind.AaTurret)
+            {
+                float s = 1.3f;
+                for (int x = -1; x <= 1; x++)
+                for (int z = -1; z <= 1; z++)
+                    AddShellBlock(x, 0, z, s, hullMat);
+                AddShellBlock(0, 1, 0, s, accentMat);
+                AddShellBlock(0, 2, 1, s, accentMat);
+            }
+            else if (isLatticeLinked || visualKind == TargetVisualKind.LatticeRebuilder)
             {
                 float s = 1.25f;
                 for (int z = -3; z <= 3; z++)
@@ -132,6 +185,7 @@ namespace BlockfallSkies
         private void Update()
         {
             if (_state == State.Destroyed) return;
+            if (_rotorTf != null) _rotorTf.Rotate(0f, 720f * Time.deltaTime, 0f, Space.Self);
 
             if (BomberDestination.HasValue)
             {

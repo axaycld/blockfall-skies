@@ -19,6 +19,7 @@ namespace BlockfallSkies
         private readonly List<VoxelTarget> _waveTargets = new();
         private readonly List<PatchworkWingman> _wingmen = new();
         private GameObject _hospital;
+        private GameObject _hospitalWindows;
         private GameObject _carrier;
         private bool _active;
         private int _flaresDropped;
@@ -124,34 +125,15 @@ namespace BlockfallSkies
 
         private void BuildConvoyAndHospital()
         {
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var truckMat = new Material(flat); truckMat.SetColor("_BaseColor", Palette.PatchMismatched);
-            var hospMat = new Material(flat); hospMat.SetColor("_BaseColor", Palette.HullPrimary);
-            var bridgeMat = new Material(flat); bridgeMat.SetColor("_BaseColor", Palette.HullSecondary);
-
             for (int i = 0; i < 4; i++)
             {
-                var tr = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                tr.name = $"FuelTruck_{i + 1}";
-                tr.transform.position = new Vector3(0f, 5f, -150f + i * 18f);
-                tr.transform.localScale = new Vector3(4.5f, 3.8f, 9.5f);
-                tr.GetComponent<MeshRenderer>().sharedMaterial = truckMat;
+                var tr = VoxelModels.CreateFuelTruck($"FuelTruck_{i + 1}", new Vector3(0f, 3.2f, -150f + i * 18f));
                 _trucks.Add(tr);
                 _truckHp.Add(4);
             }
 
-            var bridge = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            bridge.name = "StOrsaBridge";
-            bridge.transform.position = new Vector3(0f, 3f, 220f);
-            bridge.transform.localScale = new Vector3(22f, 4f, 68f);
-            bridge.GetComponent<MeshRenderer>().sharedMaterial = bridgeMat;
-            _props.Add(bridge);
-
-            _hospital = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            _hospital.name = "StOrsaHospital";
-            _hospital.transform.position = new Vector3(0f, 18f, 480f);
-            _hospital.transform.localScale = new Vector3(42f, 32f, 30f);
-            _hospital.GetComponent<MeshRenderer>().sharedMaterial = hospMat;
+            _props.Add(VoxelModels.CreateBridge(new Vector3(0f, 2.5f, 220f)));
+            _hospital = VoxelModels.CreateHospital(new Vector3(0f, 0f, 480f), out _hospitalWindows);
         }
 
         private int SurvivingTrucksCount()
@@ -345,8 +327,12 @@ namespace BlockfallSkies
             Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
             var winMat = new Material(flat);
             winMat.SetColor("_BaseColor", Palette.TargetAccent);
-            winMat.SetColor("_EmissionColor", Palette.TargetAccent * 2.0f);
-            _hospital.GetComponent<MeshRenderer>().sharedMaterial = winMat;
+            winMat.SetColor("_EmissionColor", Palette.TargetAccent * 2.4f);
+            if (_hospitalWindows != null)
+            {
+                foreach (var mr in _hospitalWindows.GetComponentsInChildren<MeshRenderer>())
+                    mr.sharedMaterial = winMat;
+            }
 
             var hullMat = new Material(flat); hullMat.SetColor("_BaseColor", Palette.PatchKorrin);
             var coreMat = new Material(flat); coreMat.SetColor("_BaseColor", Palette.LatticeCore); coreMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.8f);
@@ -406,6 +392,7 @@ namespace BlockfallSkies
                 go.transform.position = new Vector3((i % 2 == 0 ? -65f : 65f), 28f + (i % 3) * 8f, -20f + i * 32f);
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
+                vt.visualKind = TargetVisualKind.AttackHelicopter;
                 vt.maxShellHp = 38f;
                 vt.patrolRadius = 40f;
                 _waveTargets.Add(vt);
@@ -417,6 +404,7 @@ namespace BlockfallSkies
                 go.transform.position = new Vector3((a % 2 == 0 ? -90f : 90f), 32f, 40f + a * 45f);
                 var vt = go.AddComponent<VoxelTarget>();
                 vt.isLatticeLinked = false;
+                vt.visualKind = TargetVisualKind.AaTurret;
                 vt.isBalloon = true;
                 vt.maxShellHp = 30f;
                 _waveTargets.Add(vt);

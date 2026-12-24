@@ -140,24 +140,11 @@ namespace BlockfallSkies
 
         private void BuildGlowingCityWindows()
         {
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var litWindowMat = new Material(flat);
-            litWindowMat.SetColor("_BaseColor", Palette.TargetAccent);
-            litWindowMat.SetColor("_EmissionColor", Palette.TargetAccent * 1.4f);
-
-            for (int i = 0; i < 72; i++)
+            // Collect all existing building window strips in the city so the blackout turns them off district-by-district
+            foreach (var go in FindObjectsByType<GameObject>(FindObjectsSortMode.None))
             {
-                float x = Random.Range(-220f, 220f);
-                if (Mathf.Abs(x) < 22f) x += (x >= 0 ? 28f : -28f);
-                float z = Random.Range(-240f, 200f);
-                float y = Random.Range(8f, 44f);
-                var w = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                w.name = "CityWindowLight";
-                w.transform.position = new Vector3(x, y, z);
-                w.transform.localScale = Vector3.one * 3.2f;
-                Destroy(w.GetComponent<Collider>());
-                w.GetComponent<MeshRenderer>().sharedMaterial = litWindowMat;
-                _cityLights.Add(w);
+                if (go.name == "WinBand" || go.name == "ShopSign")
+                    _cityLights.Add(go);
             }
         }
 
