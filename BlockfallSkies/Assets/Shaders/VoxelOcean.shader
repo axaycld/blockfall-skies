@@ -2,10 +2,10 @@ Shader "BlockfallSkies/VoxelOcean"
 {
     Properties
     {
-        _DeepColor ("Deep Ocean Color", Color) = (0.015, 0.038, 0.078, 1)
-        _ShallowColor ("Wave Trough Color", Color) = (0.04, 0.10, 0.19, 1)
-        _SkyReflectColor ("Night Sky Reflection", Color) = (0.09, 0.16, 0.28, 1)
-        _WaveSpeed ("Wave Speed", Float) = 1.0
+        _DeepColor ("Deep Water Color", Color) = (0.025, 0.075, 0.155, 1)
+        _ShallowColor ("Wave Crest Color", Color) = (0.065, 0.165, 0.285, 1)
+        _SkyReflectColor ("Night Sky Reflection", Color) = (0.12, 0.22, 0.38, 1)
+        _WaveSpeed ("Wave Speed", Float) = 0.65
     }
     SubShader
     {
@@ -41,14 +41,43 @@ Shader "BlockfallSkies/VoxelOcean"
             float4 _CitadelPos[6];
             float4 _CitadelCol[6];
 
-            // Analytical multi-wave ocean height & slope derivative for realistic dark moving water normals!
-            void SampleWave(float2 p, float2 dir, float freq, float amp, float speed, float t, inout float h, inout float2 grad)
+            // Smooth 2D value noise + rotated FBM (ZERO axis-aligned grid or checkerboard artifacts!)
+            float hash21(float2 p)
             {
-                float phase = dot(p, dir) * freq + t * speed;
-                float s = sin(phase);
-                float c = cos(phase);
-                h += s * amp;
-                grad += dir * (c * freq * amp);
+                p = frac(p * float2(127.1, 311.7));
+                p += dot(p, p + 34.23);
+                return frac(p.x * p.y);
+            }
+
+            float vnoise(float2 p)
+            {
+                float2 i = floor(p);
+                float2 f = frac(p);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                float a = hash21(i);
+                float b = hash21(i + float2(1.0, 0.0));
+                float c = hash21(i + float2(0.0, 1.0));
+                float d = hash21(i + float2(1.0, 1.0));
+                return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+            }
+
+            float OceanHeight(float2 p, float t)
+            {
+                // Rotated non-orthogonal matrix destroys any grid repetition completely!
+                const float2x2 rot = float2x2(0.80, -0.60, 0.60, 0.80);
+                float h = 0.0;
+                float2 q1 = p * 0.022 + float2(t * 0.45, t * 0.28);
+                h += vnoise(q1) * 0.50;
+
+                float2 q2 = mul(rot, p * 0.055) + float2(-t * 0.72, t * 0.41);
+                h += vnoise(q2) * 0.28;
+
+                float2 q3 = mul(rot, mul(rot, p * 0.14)) + float2(t * 1.15, -t * 0.88);
+                h += vnoise(q3) * 0.14;
+
+                float2 q4 = p * 0.34 + float2(-t * 1.75, -t * 1.25);
+                h += vnoise(q4) * 0.08;
+                return h;
             }
 
             Varyings vert(Attributes IN)
@@ -65,64 +94,57 @@ Shader "BlockfallSkies/VoxelOcean"
                 float2 p = IN.worldPos.xz;
                 float t = _Time.y * _WaveSpeed;
 
-                // 6 overlapping natural ocean wave directions (long swells + medium chop + crisp wind ripples!)
-                float h = 0.0;
-                float2 grad = float2(0.0, 0.0);
-                SampleWave(p, normalize(float2( 0.85,  0.52)), 0.032, 0.42, 1.05, t, h, grad);
-                SampleWave(p, normalize(float2(-0.62,  0.78)), 0.055, 0.28, 1.35, t, h, grad);
-                SampleWave(p, normalize(float2( 0.28, -0.96)), 0.095, 0.16, 1.80, t, h, grad);
-                SampleWave(p, normalize(float2(-0.92, -0.39)), 0.160, 0.09, 2.35, t, h, grad);
-                SampleWave(p, normalize(float2( 0.54,  0.84)), 0.280, 0.045, 3.10, t, h, grad);
-                SampleWave(p, normalize(float2(-0.35,  0.93)), 0.480, 0.022, 3.90, t, h, grad);
+                // True finite-difference surface normal from smooth FBM ocean waves
+                float eps = 0.65;
+                float hC = OceanHeight(p, t);
+                float hX = OceanHeight(p + float2(eps, 0.0), t);
+                float hZ = OceanHeight(p + float2(0.0, eps), t);
+                float3 N = normalize(float3((hC - hX) * 1.35, 1.0, (hC - hZ) * 1.35));
 
-                // True perturbed ocean surface normal
-                float3 N = normalize(float3(-grad.x * 1.6, 1.0, -grad.y * 1.6));
                 float3 V = normalize(_WorldSpaceCameraPos - IN.worldPos);
                 float ndv = saturate(dot(N, V));
 
-                // Deep water color modulated by wave height & subsurface scattering
-                float waveCrest = saturate(h * 0.65 + 0.5);
-                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, waveCrest);
+                // Rich deep blue-teal night water with smooth swell tonal variation
+                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, saturate((hC - 0.32) * 1.9));
 
-                // Realistic Fresnel sky reflection (grazing angles reflect the night sky like liquid glass!)
-                float fresnel = pow(1.0 - ndv, 4.2);
-                half3 col = lerp(waterBody, _SkyReflectColor.rgb, fresnel * 0.82);
+                // Liquid Fresnel reflection of the nocturnal sky (looks unmistakably like dark water!)
+                float fresnel = pow(1.0 - ndv, 3.8);
+                half3 col = lerp(waterBody, _SkyReflectColor.rgb, fresnel * 0.85);
 
-                // Dancing moonlight specular sparkle path across moving ripples
+                // Crisp moonlight specular highlights dancing across organic ripples
                 Light mainLight = GetMainLight();
                 float3 L = normalize(mainLight.direction);
                 float3 H = normalize(L + V);
-                float specBroad = pow(saturate(dot(N, H)), 38.0) * 0.35;
-                float specSharp = pow(saturate(dot(N, H)), 240.0) * 2.2;
-                col += mainLight.color * (specBroad + specSharp);
+                float specBroad = pow(saturate(dot(N, H)), 28.0) * 0.30;
+                float specSharp = pow(saturate(dot(N, H)), 220.0) * 1.95;
+                col += half3(0.75, 0.88, 1.0) * (specBroad + specSharp);
 
-                // Warm golden city skyline reflections shimmering across the harbor water!
-                float distToCity = length(p - float2(0.0, 620.0));
-                float harborMask = saturate(1.0 - (distToCity - 1050.0) / 780.0);
+                // Smooth organic reflected glow of the Valmora skyline on the harbor water (ZERO grid!)
                 float3 R = reflect(-V, N);
-                float rippleShimmer = pow(saturate(dot(normalize(float3(R.x, 0.18, R.z)), normalize(float3(-p.x, 0.0, 620.0 - p.y)))), 6.0);
-                float sparkle = smoothstep(0.25, 0.85, sin(p.x * 0.35 + h * 6.0 + t * 2.0) * cos(p.y * 0.28 - t * 1.5) * 0.5 + 0.5);
-                col += half3(0.85, 0.56, 0.22) * harborMask * (0.18 + rippleShimmer * 0.55) * (0.45 + sparkle * 0.55);
+                float2 toCity = normalize(float2(0.0, 820.0) - p + float2(0.001, 0.001));
+                float cityAlign = pow(saturate(dot(normalize(R.xz), toCity)), 8.0);
+                float cityProx = saturate(1.0 - length(p - float2(0.0, 620.0)) / 1850.0);
+                col += half3(0.65, 0.44, 0.22) * (cityAlign * cityProx * fresnel * 0.85);
 
-                // Shimmering blue/red reflections of the Lattice Citadel beams on the water!
+                // Smooth shimmering blue/red Lattice Citadel beam reflections on the water
                 [unroll]
                 for (int i = 0; i < 6; i++)
                 {
                     float4 cPos = _CitadelPos[i];
                     if (cPos.w > 0.01)
                     {
-                        float3 toCit = normalize(float3(cPos.x - p.x, cPos.y * 0.4, cPos.z - p.y));
+                        float3 toCit = normalize(float3(cPos.x - p.x, cPos.y * 0.35, cPos.z - p.y));
                         float3 hCit = normalize(toCit + V);
                         float dHoriz = length(p - cPos.xz);
-                        float atten = saturate(1.0 - dHoriz / 1500.0);
-                        float beamSpec = pow(saturate(dot(N, hCit)), 42.0) * 1.65;
+                        float atten = saturate(1.0 - dHoriz / 1900.0);
+                        float beamSpec = pow(saturate(dot(N, hCit)), 64.0) * 1.85;
                         col += _CitadelCol[i].rgb * (beamSpec * atten * _CitadelCol[i].a);
                     }
                 }
 
-                // Subtle white foam froth on sharpest wave peaks
-                float foam = smoothstep(0.68, 0.96, h) * 0.12;
-                col += half3(0.45, 0.62, 0.78) * foam;
+                // Subtle cool sea-foam sheen on sharpest wave crests
+                float crest = smoothstep(0.70, 0.88, hC) * 0.14;
+                col += half3(0.35, 0.55, 0.72) * crest;
 
                 col = MixFog(col, IN.fogFactor);
                 return half4(col, 1.0);
