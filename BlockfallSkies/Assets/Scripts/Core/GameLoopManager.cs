@@ -371,14 +371,23 @@ namespace BlockfallSkies
             archipelagoGo.transform.localScale = new Vector3(1f, 0.35f, 1f);
 
             // Illuminated Bay Suspension Bridge spanning the harbor from the Airbase Peninsula to Downtown!
-            var bridgeGo = MicroVoxelHeroModels.AttachMesh(null, "ValmoraBayBridge", MicroVoxelHeroModels.BuildBayBridgeMesh());
+            var bridgeMesh = MicroVoxelHeroModels.BuildBayBridgeMesh();
+            var bridgeGo = MicroVoxelHeroModels.AttachMesh(null, "ValmoraBayBridge", bridgeMesh);
             bridgeGo.transform.position = new Vector3(130f, -2f, 65f);
             bridgeGo.transform.rotation = Quaternion.Euler(0f, 12f, 0f);
+            var brCol = bridgeGo.AddComponent<BoxCollider>();
+            brCol.center = new Vector3(0f, 10f, 0f);
+            brCol.size = new Vector3(18f, 6f, bridgeMesh.bounds.size.z * 0.96f);
 
             // West Lighthouse Island Beacon + Harbor Container Ships + Industrial Port Gantry Cranes!
-            var lhGo = MicroVoxelHeroModels.AttachMesh(null, "WestIslandLighthouse", MicroVoxelHeroModels.BuildLighthouseMesh());
+            var lhMesh = MicroVoxelHeroModels.BuildLighthouseMesh();
+            var lhGo = MicroVoxelHeroModels.AttachMesh(null, "WestIslandLighthouse", lhMesh);
             lhGo.transform.position = new Vector3(-620f, 22f, -120f);
+            var lhCol = lhGo.AddComponent<BoxCollider>();
+            lhCol.center = lhMesh.bounds.center;
+            lhCol.size = lhMesh.bounds.size * 0.85f;
 
+            var shipMesh = MicroVoxelHeroModels.BuildCargoShipMesh();
             (Vector3 pos, float rot)[] ships =
             {
                 (new Vector3(-190f, 0.2f, 115f), 28f),
@@ -388,17 +397,24 @@ namespace BlockfallSkies
             };
             foreach (var sh in ships)
             {
-                var sGo = MicroVoxelHeroModels.AttachMesh(null, "HarborCargoShip", MicroVoxelHeroModels.BuildCargoShipMesh());
+                var sGo = MicroVoxelHeroModels.AttachMesh(null, "HarborCargoShip", shipMesh);
                 sGo.transform.position = sh.pos;
                 sGo.transform.rotation = Quaternion.Euler(0f, sh.rot, 0f);
+                var sCol = sGo.AddComponent<BoxCollider>();
+                sCol.center = shipMesh.bounds.center;
+                sCol.size = shipMesh.bounds.size * 0.9f;
             }
 
+            var craneMesh = MicroVoxelHeroModels.BuildHarborCraneMesh();
             Vector3[] craneSpots = { new(430f, 1f, 320f), new(510f, 1f, 345f), new(590f, 1f, 380f) };
             foreach (var cp in craneSpots)
             {
-                var crGo = MicroVoxelHeroModels.AttachMesh(null, "HarborGantryCrane", MicroVoxelHeroModels.BuildHarborCraneMesh());
+                var crGo = MicroVoxelHeroModels.AttachMesh(null, "HarborGantryCrane", craneMesh);
                 crGo.transform.position = cp;
                 crGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                var crCol = crGo.AddComponent<BoxCollider>();
+                crCol.center = craneMesh.bounds.center;
+                crCol.size = craneMesh.bounds.size * 0.7f;
             }
 
             // =========================================================================
@@ -480,24 +496,127 @@ namespace BlockfallSkies
 
             // =========================================================================
             // ZONE 2: ORGANIC REAL-WORLD VALMORA CITY DISTRICTS (ZERO RIGID GRID!)
-            // Clustered neighborhoods with varied angles, tapering skyline heights,
-            // open courtyards, parks & forested outskirts meeting the hills naturally.
+            // Connecting illuminated avenues, Stadium, Construction Sites,
+            // strictly urban footprints (ZERO overlap with green parks or water!).
             // =========================================================================
-            var placedSpots = new List<Vector2>(260);
-            bool CanPlaceBuilding(float x, float z, float minGap)
+            var placedSpots = new List<Vector2>(280);
+            bool CanPlaceBuilding(float x, float z, float minGap, float footprintPad = 28f)
             {
-                if (MicroVoxelHeroModels.SampleIslandElevation(x, z, out int b) != 0f && b == 2)
+                // Verify center AND all 4 corners are strictly on urban biome (2) so ZERO buildings touch green parks!
+                Vector2[] testPts =
                 {
-                    float g2 = minGap * minGap;
-                    for (int i = 0; i < placedSpots.Count; i++)
-                    {
-                        float dx = placedSpots[i].x - x;
-                        float dz = placedSpots[i].y - z;
-                        if (dx * dx + dz * dz < g2) return false;
-                    }
-                    return true;
+                    new(x, z),
+                    new(x - footprintPad, z - footprintPad),
+                    new(x + footprintPad, z - footprintPad),
+                    new(x - footprintPad, z + footprintPad),
+                    new(x + footprintPad, z + footprintPad)
+                };
+                foreach (var tp in testPts)
+                {
+                    if (MicroVoxelHeroModels.SampleIslandElevation(tp.x, tp.y, out int b) == 0f || b != 2)
+                        return false;
                 }
-                return false;
+
+                float g2 = minGap * minGap;
+                for (int i = 0; i < placedSpots.Count; i++)
+                {
+                    float dx = placedSpots[i].x - x;
+                    float dz = placedSpots[i].y - z;
+                    if (dx * dx + dz * dz < g2) return false;
+                }
+                return true;
+            }
+
+            // Illuminated Connecting Road Network linking Bridge -> Downtown -> Old Town -> Dockyards -> Stadium -> Midtown!
+            void BuildConnectingRoad(Vector3 a, Vector3 b, float width)
+            {
+                Vector3 diff = b - a;
+                float len = diff.magnitude;
+                if (len < 1f) return;
+                Vector3 mid = (a + b) * 0.5f;
+                mid.y = 1.75f;
+                var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                road.name = "CityAvenue";
+                road.transform.position = mid;
+                road.transform.rotation = Quaternion.LookRotation(new Vector3(diff.x, 0f, diff.z).normalized);
+                road.transform.localScale = new Vector3(width, 0.35f, len);
+                Destroy(road.GetComponent<Collider>());
+                road.GetComponent<MeshRenderer>().sharedMaterial = runwayMat;
+
+                int dashes = Mathf.FloorToInt(len / 28f);
+                Vector3 dir = new Vector3(diff.x, 0f, diff.z).normalized;
+                Vector3 right = Vector3.Cross(Vector3.up, dir);
+                for (int i = 1; i < dashes; i++)
+                {
+                    Vector3 dp = a + dir * (i * 28f);
+                    dp.y = 2.0f;
+                    var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    dash.transform.position = dp;
+                    dash.transform.rotation = road.transform.rotation;
+                    dash.transform.localScale = new Vector3(0.9f, 0.12f, 9f);
+                    Destroy(dash.GetComponent<Collider>());
+                    dash.GetComponent<MeshRenderer>().sharedMaterial = dashMat;
+
+                    if (i % 2 == 0)
+                    {
+                        for (int s = -1; s <= 1; s += 2)
+                        {
+                            var sl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            sl.transform.position = dp + right * (s * (width * 0.52f)) + Vector3.up * 3.8f;
+                            sl.transform.localScale = Vector3.one * 1.15f;
+                            Destroy(sl.GetComponent<Collider>());
+                            sl.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
+                        }
+                    }
+                }
+            }
+
+            Vector3 nBridge = new(152f, 1.7f, 185f);
+            Vector3 nDowntown = new(110f, 1.7f, 620f);
+            Vector3 nOldTown = new(-280f, 1.7f, 480f);
+            Vector3 nDockyards = new(520f, 1.7f, 540f);
+            Vector3 nMidtown = new(-60f, 1.7f, 980f);
+            Vector3 nStadium = new(340f, 1.7f, 910f);
+            Vector3 nEastEst = new(680f, 1.7f, 880f);
+            Vector3 nWestInd = new(-640f, 1.7f, 820f);
+
+            BuildConnectingRoad(nBridge, nDowntown, 16f);
+            BuildConnectingRoad(nDowntown, nOldTown, 14f);
+            BuildConnectingRoad(nDowntown, nDockyards, 14f);
+            BuildConnectingRoad(nDowntown, nMidtown, 16f);
+            BuildConnectingRoad(nDowntown, nStadium, 14f);
+            BuildConnectingRoad(nStadium, nEastEst, 12f);
+            BuildConnectingRoad(nOldTown, nWestInd, 12f);
+            BuildConnectingRoad(nMidtown, nStadium, 12f);
+
+            // Grand Valmora City Stadium (lit green pitch, tiered seats & 4 floodlight towers!)
+            var stadiumMesh = MicroVoxelHeroModels.BuildStadiumMesh();
+            var stadiumGo = MicroVoxelHeroModels.AttachMesh(null, "ValmoraCityStadium", stadiumMesh);
+            stadiumGo.transform.position = new Vector3(nStadium.x, 1.6f, nStadium.z);
+            stadiumGo.transform.rotation = Quaternion.Euler(0f, -15f, 0f);
+            var stCol = stadiumGo.AddComponent<BoxCollider>();
+            stCol.center = new Vector3(0f, 6f, 0f);
+            stCol.size = new Vector3(84f, 14f, 64f);
+            placedSpots.Add(new Vector2(nStadium.x, nStadium.z));
+
+            // 4 Active Steel-Frame Construction Sites with Yellow Tower Cranes!
+            var consMesh = MicroVoxelHeroModels.BuildConstructionSiteMesh();
+            (Vector3 pos, float rot)[] consSites =
+            {
+                (new Vector3(215f, 1.6f, 675f),  12f),
+                (new Vector3(-125f, 1.6f, 415f), 28f),
+                (new Vector3(445f, 1.6f, 635f), -14f),
+                (new Vector3(-390f, 1.6f, 575f), 18f)
+            };
+            foreach (var cs in consSites)
+            {
+                var cGo = MicroVoxelHeroModels.AttachMesh(null, "ConstructionSite", consMesh);
+                cGo.transform.position = cs.pos;
+                cGo.transform.rotation = Quaternion.Euler(0f, cs.rot, 0f);
+                var cCol = cGo.AddComponent<BoxCollider>();
+                cCol.center = new Vector3(0f, 10f, 0f);
+                cCol.size = new Vector3(19f, 22f, 17f);
+                placedSpots.Add(new Vector2(cs.pos.x, cs.pos.z));
             }
 
             // 1) Iconic Hero Landmark Skyscrapers anchoring the natural curving skyline (100m - 175m tall!)

@@ -233,25 +233,54 @@ namespace BlockfallSkies
                 if (pAng > 0f) transform.rotation = Quaternion.Euler(0f, e.y, e.z);
             }
 
-            // Solid-world collision check with 1.5s invulnerability cooldown (prevents multi-frame instant-death!)
+            // Accurate multi-point aircraft collision check (center fuselage + left/right wingtips!)
+            // Matches the actual scaled-up C-130 (22m span) & Fighter (14m span) so wing/nose crashes ALWAYS register!
             if (ControlAllowed && _speed > 18f && _collisionCooldown <= 0f)
             {
-                Collider[] hits = Physics.OverlapSphere(transform.position, _isHeavyCargo ? 2.6f : 2.0f);
-                foreach (var h in hits)
+                float span = _isHeavyCargo ? 9.5f : 5.2f;
+                float hitRad = _isHeavyCargo ? 2.4f : 1.7f;
+                Vector3[] checkPts =
                 {
-                    if (h.GetComponent<VoxelTarget>() != null) continue;
-                    if (h.name.Contains("Terrain") || h.name.Contains("Island")) continue;
-                    if (h.transform.position.y < 4.5f && transform.position.y < 10f) continue;
+                    transform.position,
+                    transform.position + transform.forward * (_isHeavyCargo ? 6.5f : 4.0f),
+                    transform.position - transform.right * span,
+                    transform.position + transform.right * span
+                };
 
-                    _collisionCooldown = 1.5f;
-                    _plane.DamageAtWorldPoint(h.ClosestPoint(transform.position), 3);
-                    Vector3 pushOut = (transform.position - h.ClosestPoint(transform.position)).normalized;
+                Collider hitCol = null;
+                Vector3 hitPoint = transform.position;
+                foreach (var pt in checkPts)
+                {
+                    Collider[] hits = Physics.OverlapSphere(pt, hitRad);
+                    foreach (var h in hits)
+                    {
+                        if (h.GetComponent<VoxelTarget>() != null) continue;
+                        if (h.GetComponent<CruiserBomb>() != null) continue;
+                        if (h.name.Contains("Terrain") || h.name.Contains("Island")) continue;
+                        if (h.transform.position.y < 4.5f && transform.position.y < 10f) continue;
+
+                        Vector3 cp = h.ClosestPoint(pt);
+                        // Verify real physical proximity to avoid phantom BoxCollider edge clips
+                        if (Vector3.Distance(cp, pt) <= hitRad + 0.35f)
+                        {
+                            hitCol = h;
+                            hitPoint = cp;
+                            break;
+                        }
+                    }
+                    if (hitCol != null) break;
+                }
+
+                if (hitCol != null)
+                {
+                    _collisionCooldown = 1.4f;
+                    _plane.DamageAtWorldPoint(hitPoint, 3);
+                    Vector3 pushOut = (transform.position - hitPoint).normalized;
                     if (pushOut.sqrMagnitude < 0.01f) pushOut = Vector3.up;
                     Vector3 safeDir = (pushOut + Vector3.up * 0.85f).normalized;
-                    transform.position += safeDir * 11f;
+                    transform.position += safeDir * 12f;
                     transform.rotation = Quaternion.LookRotation(Vector3.Slerp(transform.forward, safeDir, 0.45f), Vector3.up);
                     DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Hull scrape! Pull up, watch the structures!", 2.5f);
-                    break;
                 }
             }
 

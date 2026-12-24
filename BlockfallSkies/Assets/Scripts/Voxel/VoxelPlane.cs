@@ -364,15 +364,26 @@ namespace BlockfallSkies
         {
             var d = GameObject.CreatePrimitive(PrimitiveType.Cube);
             d.transform.position = pos;
-            d.transform.localScale = Vector3.one * voxelSize;
+            d.transform.localScale = Vector3.one * (voxelSize * 1.4f);
             Destroy(d.GetComponent<Collider>());
             var mr = d.GetComponent<MeshRenderer>();
             mr.sharedMaterial = _flatMat;
             _mpb.SetColor("_BaseColor", col);
             mr.SetPropertyBlock(_mpb);
             var rb = d.AddComponent<Rigidbody>();
-            rb.AddForce(Random.onUnitSphere * 12f, ForceMode.VelocityChange);
-            Destroy(d, 2.2f);
+            rb.AddForce(Random.onUnitSphere * 16f, ForceMode.VelocityChange);
+            Destroy(d, 2.4f);
+
+            // Bright fiery hit spark so every drone/bomb impact on the aircraft is immediately visible!
+            var spark = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            spark.transform.position = pos + Random.insideUnitSphere * 1.2f;
+            spark.transform.localScale = Vector3.one * 1.25f;
+            Destroy(spark.GetComponent<Collider>());
+            spark.GetComponent<MeshRenderer>().sharedMaterial = _glowMat;
+            var srb = spark.AddComponent<Rigidbody>();
+            srb.useGravity = false;
+            srb.AddForce(Random.onUnitSphere * 20f, ForceMode.VelocityChange);
+            Destroy(spark, 0.35f);
         }
     }
 }

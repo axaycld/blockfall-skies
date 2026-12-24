@@ -175,7 +175,7 @@ namespace BlockfallSkies
     public static class MicroVoxelHeroModels
     {
         private static Material _pbrMat;
-        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh, _islandMesh, _bayBridgeMesh, _cargoShipMesh, _lighthouseMesh, _craneMesh;
+        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh, _islandMesh, _bayBridgeMesh, _cargoShipMesh, _lighthouseMesh, _craneMesh, _stadiumMesh, _constructionMesh;
         private static readonly Dictionary<int, (Mesh shell, Mesh lights)> _buildingCache = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -183,7 +183,7 @@ namespace BlockfallSkies
         {
             _pbrMat = null;
             _c130Mesh = _fighterMesh = _droneMesh = _bomberMesh = _heliMesh = _rebuilderMesh = _citadelMesh = _propMesh = _cruiserMesh = _hangarMesh = _atcMesh = null;
-            _islandMesh = _bayBridgeMesh = _cargoShipMesh = _lighthouseMesh = _craneMesh = null;
+            _islandMesh = _bayBridgeMesh = _cargoShipMesh = _lighthouseMesh = _craneMesh = _stadiumMesh = _constructionMesh = null;
             _buildingCache.Clear();
         }
 
@@ -1350,6 +1350,115 @@ namespace BlockfallSkies
 
             _craneMesh = g.BuildMesh("HarborCrane_AO");
             return _craneMesh;
+        }
+
+        /// <summary>Grand Valmora City Stadium: stepped oval seating bowl, lit green pitch, white field lines & 4 floodlight towers!</summary>
+        public static Mesh BuildStadiumMesh()
+        {
+            if (_stadiumMesh != null) return _stadiumMesh;
+            var g = new VoxelGridBuilder(2.2f, false);
+            Color cConc   = Palette.Hex("#394352");
+            Color cLight  = Palette.Hex("#64748B");
+            Color cSeatA  = Palette.Hex("#2C4A70");
+            Color cSeatB  = Palette.Hex("#3B5E8C");
+            Color cTurfA  = Palette.Hex("#1E6B3A");
+            Color cTurfB  = Palette.Hex("#247C44");
+            Color cLine   = Palette.Hex("#E2E8F0");
+            Color cFlood  = Palette.Hex("#FFF4D4");
+
+            for (int x = -20; x <= 20; x++)
+            for (int z = -15; z <= 15; z++)
+            {
+                float d = (x * x) / (20f * 20f) + (z * z) / (15f * 15f);
+                if (d > 1.05f) continue;
+
+                if (d < 0.48f)
+                {
+                    // Striped green stadium turf with crisp white pitch markings
+                    bool onLine = Mathf.Abs(x) == 11 || Mathf.Abs(z) == 8 || x == 0 || (Mathf.Abs(x) <= 2 && Mathf.Abs(z) <= 2);
+                    g.Set(x, 0, z, onLine ? cLine : ((x / 2) % 2 == 0 ? cTurfA : cTurfB));
+                }
+                else if (d < 0.85f)
+                {
+                    // Stepped tiered seating bowl
+                    int tier = Mathf.Clamp(Mathf.RoundToInt((d - 0.48f) * 14f), 1, 5);
+                    for (int y = 0; y <= tier; y++)
+                        g.Set(x, y, z, y == tier ? ((tier % 2 == 0) ? cSeatA : cSeatB) : cConc);
+                }
+                else
+                {
+                    // Outer concrete stadium facade + roof rim
+                    for (int y = 0; y <= 7; y++)
+                        g.Set(x, y, z, y == 7 ? cLight : cConc);
+                }
+            }
+
+            // 4 Towering Corner Floodlight Masts illuminating the pitch!
+            (int fx, int fz)[] towers = { (-16, -11), (16, -11), (-16, 11), (16, 11) };
+            foreach (var tw in towers)
+            {
+                for (int y = 6; y <= 16; y++) g.Set(tw.fx, y, tw.fz, cLight);
+                g.Box(tw.fx - 1, 17, tw.fz - 1, tw.fx + 1, 18, tw.fz + 1, cFlood, true, 0.92f);
+            }
+
+            _stadiumMesh = g.BuildMesh("ValmoraStadium_AO");
+            return _stadiumMesh;
+        }
+
+        /// <summary>Steel-Frame Building Under Construction with open floors, concrete core & yellow tower crane!</summary>
+        public static Mesh BuildConstructionSiteMesh()
+        {
+            if (_constructionMesh != null) return _constructionMesh;
+            var g = new VoxelGridBuilder(1.1f, true);
+            Color cSteel  = Palette.Hex("#3B4656");
+            Color cConc   = Palette.Hex("#4B5563");
+            Color cCrane  = Palette.Hex("#D9A12B");
+            Color cOrange = Palette.Hex("#FF6B2B");
+            Color cWork   = Palette.Hex("#FFE094");
+
+            // Concrete elevator core in center
+            g.Box(-2, 0, -2, 2, 20, 2, cConc);
+            // Exposed steel girder grid (open see-through floors!)
+            for (int y = 0; y <= 18; y += 3)
+            {
+                for (int x = -8; x <= 8; x++)
+                for (int z = -7; z <= 7; z++)
+                {
+                    if (y < 15 && (Mathf.Abs(x) == 8 || Mathf.Abs(z) == 7 || (x % 4 == 0 && z % 3 == 0)))
+                        g.Set(x, y, z, cConc);
+                    else if (y == 15 && (Mathf.Abs(x) == 8 || Mathf.Abs(z) == 7))
+                        g.Set(x, y, z, cSteel);
+                }
+                // Corner vertical steel I-beams
+                for (int dy = 1; dy <= 2; dy++)
+                {
+                    for (int sx = -8; sx <= 8; sx += 4)
+                    {
+                        g.Set(sx, y + dy, -7, cSteel);
+                        g.Set(sx, y + dy,  7, cSteel);
+                    }
+                    g.Set(-8, y + dy, 0, cSteel);
+                    g.Set( 8, y + dy, 0, cSteel);
+                }
+                // Warm work lights on active construction levels
+                if (y == 6 || y == 12)
+                {
+                    g.Set(-6, y + 1, 6, cWork, true, 0.80f);
+                    g.Set( 6, y + 1, -6, cWork, true, 0.80f);
+                }
+            }
+
+            // Tall bright yellow Tower Crane rising above the frame with red safety warning light!
+            for (int y = 0; y <= 28; y++) g.Set(5, y, 5, cCrane);
+            g.Box(-10, 28, 5, 11, 29, 5, cCrane); // Long crane jib arm
+            g.Set(-10, 29, 5, cOrange, true, 0.90f);
+            g.Set( 11, 29, 5, cOrange, true, 0.90f);
+            g.Set(  5, 30, 5, Palette.LatticeCore, true, 0.94f);
+            // Hanging steel cable
+            for (int y = 21; y <= 27; y++) g.Set(-5, y, 5, cSteel);
+
+            _constructionMesh = g.BuildMesh("ConstructionSite_AO");
+            return _constructionMesh;
         }
     }
 }

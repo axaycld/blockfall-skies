@@ -844,11 +844,13 @@ namespace BlockfallSkies
             var gm = GameLoopManager.Instance;
             if (gm != null && gm.PlayerPlane != null && !gm.PlayerPlane.IsDestroyed)
             {
-                if (Vector3.Distance(transform.position, gm.Player.transform.position) < 5.5f)
+                if (Vector3.Distance(transform.position, gm.Player.transform.position) < 10.5f)
                 {
                     _detonated = true;
-                    gm.PlayerPlane.DamageAtWorldPoint(transform.position, 3);
-                    SpawnImpactBurst(transform.position, Palette.LatticeCore, 8, 18f);
+                    gm.PlayerPlane.DamageAtWorldPoint(transform.position, 2);
+                    SpawnImpactBurst(transform.position, Palette.LatticeCore, 12, 24f);
+                    SpawnImpactBurst(transform.position, Palette.PatchMismatched, 8, 16f);
+                    DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Close blast! Hull took shrapnel from the cruiser bomb!", 2.4f);
                     Destroy(gameObject);
                     return;
                 }
@@ -858,24 +860,33 @@ namespace BlockfallSkies
             if (transform.position.y <= 2.5f)
             {
                 _detonated = true;
-                SpawnImpactBurst(new Vector3(transform.position.x, 2.5f, transform.position.z), Palette.EngineGlow, 10, 22f, true);
+                SpawnImpactBurst(new Vector3(transform.position.x, 2.5f, transform.position.z), Palette.EngineGlow, 12, 24f, true);
                 Destroy(gameObject);
                 return;
             }
 
-            // Building / surrounding structure destruction
-            Collider[] hits = Physics.OverlapSphere(transform.position, 5.2f);
+            // Building / surrounding structure visible fire & blackout damage!
+            Collider[] hits = Physics.OverlapSphere(transform.position, 7.5f);
             foreach (var h in hits)
             {
                 if (h.gameObject == gameObject) continue;
                 if (h.GetComponent<VoxelTarget>() != null) continue;
+                if (h.GetComponent<CruiserBomb>() != null) continue;
                 _detonated = true;
-                if (h.gameObject.name == "ValmoraTower")
+
+                // Visibly knock out lights on any ValmoraBuilding hit by the Siege Cruiser!
+                var parentBldg = h.transform.parent;
+                if (h.gameObject.name == "BuildingShell" && parentBldg != null)
                 {
-                    SpawnImpactBurst(h.transform.position, Palette.HullSecondary, 8, 24f);
-                    h.gameObject.SetActive(false);
+                    var winBand = parentBldg.Find("WinBand");
+                    if (winBand != null) winBand.gameObject.SetActive(false);
+                    SpawnImpactBurst(transform.position, Palette.HullSecondary, 10, 26f, true);
+                    SpawnImpactBurst(transform.position, Palette.LatticeCore, 8, 20f);
                 }
-                SpawnImpactBurst(transform.position, Palette.PatchMismatched, 8, 20f);
+                else
+                {
+                    SpawnImpactBurst(transform.position, Palette.PatchMismatched, 10, 22f);
+                }
                 Destroy(gameObject);
                 return;
             }
