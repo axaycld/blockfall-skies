@@ -202,6 +202,15 @@ namespace BlockfallSkies
 
         public void DamageAtWorldPoint(Vector3 worldHit, int count = 3)
         {
+            // Global safety: never damage or kill the player during cutscenes, briefings, or win/loss screens!
+            var gm = GameLoopManager.Instance;
+            if (gm != null && (gm.State != LoopState.Playing ||
+                (gm.Player != null && !gm.Player.ControlAllowed) ||
+                (gm.Sequencer != null && gm.Sequencer.CurrentMode == MissionMode.Cutscene)))
+            {
+                return;
+            }
+
             Vector3 localHit = transform.InverseTransformPoint(worldHit);
             var intactList = _cells.FindAll(c => c.Intact && c.Role != VoxelRole.Cockpit);
 

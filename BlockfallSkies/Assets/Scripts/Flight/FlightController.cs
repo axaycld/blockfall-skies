@@ -156,12 +156,27 @@ namespace BlockfallSkies
                 else
                 {
                     pitchIn = rollIn = yawIn = throttleIn = 0f;
-                    // Gentle level cruise during cutscenes
+                    // Safe slow autopilot hold during cutscenes: keep wings level, safe altitude, and gently curve back toward Valmora Bay!
                     Vector3 eul = transform.eulerAngles;
-                    float targetPitch = Mathf.DeltaAngle(eul.x, 0f) * 2f * Time.deltaTime;
-                    float targetRoll = Mathf.DeltaAngle(eul.z, 0f) * 2f * Time.deltaTime;
-                    transform.Rotate(Vector3.right, targetPitch, Space.Self);
-                    transform.Rotate(Vector3.forward, targetRoll, Space.Self);
+                    float targetPitchAng = (transform.position.y > 10f && transform.position.y < 78f) ? -10f : 0f;
+                    float pitchCorr = Mathf.DeltaAngle(eul.x, targetPitchAng) * 2.5f * Time.deltaTime;
+
+                    Vector3 bayCenter = new Vector3(0f, transform.position.y, 480f);
+                    Vector3 toCenter = bayCenter - transform.position;
+                    float desiredRoll = 0f;
+                    if (toCenter.magnitude > 650f)
+                    {
+                        float signedAng = Vector3.SignedAngle(
+                            new Vector3(transform.forward.x, 0f, transform.forward.z),
+                            new Vector3(toCenter.x, 0f, toCenter.z),
+                            Vector3.up);
+                        desiredRoll = Mathf.Clamp(-signedAng * 0.65f, -22f, 22f);
+                    }
+                    float rollCorr = Mathf.DeltaAngle(eul.z, desiredRoll) * 2.5f * Time.deltaTime;
+                    transform.Rotate(Vector3.right, pitchCorr, Space.Self);
+                    transform.Rotate(Vector3.forward, rollCorr, Space.Self);
+                    if (transform.position.y > 10f)
+                        _speed = Mathf.Lerp(_speed, 22f, 2.5f * Time.deltaTime);
                 }
                 fireGuns = fireMissile = switchTarget = flare = followHeld = false;
             }
@@ -231,6 +246,22 @@ namespace BlockfallSkies
                 Vector3 e = transform.eulerAngles;
                 float pAng = Mathf.DeltaAngle(0f, e.x);
                 if (pAng > 0f) transform.rotation = Quaternion.Euler(0f, e.y, e.z);
+            }
+
+            // Soft AO map boundary: gently turn aircraft back inside Valmora Bay if player drifts past 1.85km
+            Vector3 aoCenter = new Vector3(0f, transform.position.y, 480f);
+            Vector3 fromCenter = transform.position - aoCenter;
+            fromCenter.y = 0f;
+            if (fromCenter.magnitude > 1850f)
+            {
+                Vector3 backDir = (-fromCenter).normalized;
+                Quaternion backRot = Quaternion.LookRotation(backDir, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, backRot, 1.8f * Time.deltaTime);
+                if (ControlAllowed && _collisionCooldown <= 0f)
+                {
+                    _collisionCooldown = 2.0f;
+                    DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Edge of airspace! Turning back toward Valmora Bay.", 2.6f);
+                }
             }
 
             // Accurate multi-point aircraft collision check (center fuselage + left/right wingtips!)

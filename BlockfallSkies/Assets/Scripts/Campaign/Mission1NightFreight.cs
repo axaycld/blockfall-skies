@@ -842,7 +842,7 @@ namespace BlockfallSkies
             if (_detonated) return;
 
             var gm = GameLoopManager.Instance;
-            if (gm != null && gm.PlayerPlane != null && !gm.PlayerPlane.IsDestroyed)
+            if (gm != null && gm.PlayerPlane != null && !gm.PlayerPlane.IsDestroyed && gm.Player.ControlAllowed)
             {
                 if (Vector3.Distance(transform.position, gm.Player.transform.position) < 10.5f)
                 {
