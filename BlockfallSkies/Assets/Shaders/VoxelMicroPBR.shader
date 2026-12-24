@@ -2,8 +2,8 @@ Shader "BlockfallSkies/VoxelMicroPBR"
 {
     Properties
     {
-        _Smoothness ("Smoothness", Range(0, 1)) = 0.62
-        _Metallic ("Metallic", Range(0, 1)) = 0.42
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.65
+        _Metallic ("Metallic", Range(0, 1)) = 0.45
         _AlertGlow ("Alert Red Glow", Range(0, 1)) = 0.0
     }
     SubShader
@@ -61,14 +61,14 @@ Shader "BlockfallSkies/VoxelMicroPBR"
                 // Alpha < 0.95 = HDR emissive glow voxel (drives real URP ACES Bloom!)
                 if (IN.color.a < 0.95)
                 {
-                    float glowBoost = lerp(1.6, 4.4, saturate((0.95 - IN.color.a) / 0.90));
+                    float glowBoost = lerp(1.7, 4.6, saturate((0.95 - IN.color.a) / 0.90));
                     half3 emCol = IN.color.rgb * glowBoost;
-                    // If alert mode is active on a seized citadel, shift cyan lights to crimson-orange
                     if (_AlertGlow > 0.01 && IN.color.b > IN.color.r * 1.1)
                     {
-                        emCol = lerp(emCol, half3(3.8, 0.45, 0.18), _AlertGlow);
+                        emCol = lerp(emCol, half3(4.2, 0.45, 0.16), _AlertGlow);
                     }
-                    emCol = MixFog(emCol, IN.fogFactor);
+                    // Emissive lights pierce through night fog more strongly than dark surfaces (massive scale cue!)
+                    emCol = lerp(unity_FogColor.rgb * 0.45, emCol, saturate(IN.fogFactor * 0.65 + 0.35));
                     return half4(emCol, 1.0);
                 }
 
@@ -80,32 +80,39 @@ Shader "BlockfallSkies/VoxelMicroPBR"
 
                 float ndl = saturate(dot(N, L));
                 float ndv = saturate(dot(N, V));
-                float specPow = lerp(16.0, 96.0, _Smoothness);
-                float spec = pow(saturate(dot(N, H)), specPow) * _Smoothness * (0.45 + _Metallic * 0.75);
+                float specPow = lerp(20.0, 110.0, _Smoothness);
+                float spec = pow(saturate(dot(N, H)), specPow) * _Smoothness * (0.45 + _Metallic * 0.85);
 
-                // Crisp micro-bevel seam AO on each voxel face so every individual block reads clearly
+                // Crisp micro-bevel seam AO on each voxel face
                 float2 d = min(IN.uv, 1.0 - IN.uv);
                 float edge = min(d.x, d.y);
                 float bevel = smoothstep(0.0, 0.11, edge);
-                float ao = lerp(0.72, 1.0, bevel);
+                float ao = lerp(0.70, 1.0, bevel);
 
-                // Subtle rim light from cool moonlight/storm sky so dark silhouettes pop cleanly
-                float rim = pow(1.0 - ndv, 3.2) * 0.35;
-                half3 rimCol = half3(0.32, 0.56, 0.92) * rim;
+                // Cool moonlit rim light so dark metal silhouettes pop cleanly against the night sky
+                float rim = pow(1.0 - ndv, 3.0) * 0.42;
+                half3 rimCol = half3(0.30, 0.58, 0.98) * rim * saturate(N.y * 0.5 + 0.7);
 
-                // Hemispheric night lighting: warm golden city bounce from below, cool navy moonlight from above
-                half3 cityBounce = half3(0.24, 0.18, 0.10) * saturate(-N.y * 0.65 + 0.35);
-                half3 skyAmbient = half3(0.10, 0.15, 0.26) * saturate(N.y * 0.55 + 0.45);
-                half3 diffuse = IN.color.rgb * (skyAmbient + cityBounce + mainLight.color * ndl * 1.25);
+                // Height-attenuated warm golden city under-bounce (strong near city streets, fades high in sky)
+                float cityHeightFactor = saturate(1.0 - IN.posWS.y / 220.0);
+                float cityDistFactor = saturate(1.0 - length(IN.posWS.xz) / 950.0);
+                half3 cityBounce = half3(0.42, 0.28, 0.13) * saturate(-N.y * 0.75 + 0.35) * cityHeightFactor * cityDistFactor;
+
+                // Deep nocturnal ambient with strong top/bottom contrast (avoids flat toy-plastic look)
+                half3 skyAmbient = lerp(half3(0.04, 0.06, 0.11), half3(0.14, 0.21, 0.36), saturate(N.y * 0.5 + 0.5));
+                half3 diffuse = IN.color.rgb * (skyAmbient + cityBounce + mainLight.color * ndl * 1.35);
                 half3 specular = mainLight.color * spec * lerp(half3(1.0, 1.0, 1.0), IN.color.rgb, _Metallic);
 
-                half3 finalCol = (diffuse + specular) * ao + rimCol;
+                // Subtle cyan sky-bounce from the overhead Lattice beams
+                half3 latticeBounce = half3(0.06, 0.18, 0.28) * saturate(N.y) * cityDistFactor;
 
-                // Seized Citadel angry red-orange underglow (Ref Image 2!)
+                half3 finalCol = (diffuse + specular + latticeBounce) * ao + rimCol;
+
+                // Seized Citadel angry red-orange underglow
                 if (_AlertGlow > 0.01)
                 {
-                    float underMask = saturate(-N.y * 0.7 + 0.5);
-                    finalCol += half3(2.4, 0.38, 0.12) * (_AlertGlow * underMask * 0.85);
+                    float underMask = saturate(-N.y * 0.7 + 0.55);
+                    finalCol += half3(2.8, 0.42, 0.12) * (_AlertGlow * underMask * 0.95);
                 }
 
                 finalCol = MixFog(finalCol, IN.fogFactor);

@@ -87,8 +87,8 @@ namespace BlockfallSkies
             int variant = Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % 4;
             var (shellMesh, lightsMesh) = MicroVoxelHeroModels.GetCityBuildingArchetype(variant);
 
-            float sx = Mathf.Clamp(width / 13.5f, 0.78f, 1.35f);
-            float sy = Mathf.Clamp(floors / 4.2f, 0.65f, 1.55f);
+            float sx = Mathf.Clamp(width / 11.5f, 0.95f, 2.25f);
+            float sy = Mathf.Clamp(floors / 3.8f, 0.75f, 3.65f);
             root.transform.localScale = new Vector3(sx, sy, sx);
 
             var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
@@ -138,23 +138,24 @@ namespace BlockfallSkies
             var root = new GameObject(name);
             root.transform.position = pos;
 
-            // High-density micro-voxel floating fortress (with per-instance PBR material for M1 red alert glow!)
+            // High-density micro-voxel colossal floating fortress (~170m wide, with per-instance PBR material for M1 red alert!)
             var citadelMat = MicroVoxelHeroModels.CreateInstanceMat();
             var hullGo = MicroVoxelHeroModels.AttachMesh(root.transform, "CitadelHull", MicroVoxelHeroModels.BuildLatticeCitadelMesh(), citadelMat);
+            hullGo.transform.localScale = Vector3.one * 2.1f;
             var col = hullGo.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 4f, 0f);
             col.size = new Vector3(72f, 22f, 72f);
 
             // 4 Side volumetric thruster plasma beams
-            float sideOff = 11f * 2.2f;
-            Vector3[] sideDirs = { new(-sideOff, -26f, -sideOff), new(sideOff, -26f, -sideOff), new(-sideOff, -26f, sideOff), new(sideOff, -26f, sideOff) };
+            float sideOff = 11f * 2.2f * 2.1f;
+            Vector3[] sideDirs = { new(-sideOff, -52f, -sideOff), new(sideOff, -52f, -sideOff), new(-sideOff, -52f, sideOff), new(sideOff, -52f, sideOff) };
             for (int i = 0; i < sideDirs.Length; i++)
             {
                 var sb = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 sb.name = $"SideBeam_{i}";
                 sb.transform.SetParent(root.transform, false);
                 sb.transform.localPosition = sideDirs[i];
-                sb.transform.localScale = new Vector3(2.8f, 28f, 2.8f);
+                sb.transform.localScale = new Vector3(5.5f, 54f, 5.5f);
                 Object.Destroy(sb.GetComponent<Collider>());
                 sb.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
             }
@@ -164,14 +165,24 @@ namespace BlockfallSkies
             mainBeam.name = "EnergyBeamVolumetric";
             mainBeam.transform.SetParent(root.transform, false);
             mainBeam.transform.localPosition = new Vector3(0f, -pos.y * 0.5f, 0f);
-            mainBeam.transform.localScale = new Vector3(17f, pos.y * 0.5f, 17f);
+            mainBeam.transform.localScale = new Vector3(32f, pos.y * 0.5f, 32f);
             Object.Destroy(mainBeam.GetComponent<Collider>());
             mainBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
+
+            // Real cyan plasma pool light at street impact point (illuminates surrounding skyscrapers!)
+            var impactLightGo = new GameObject("BeamGroundGlow");
+            impactLightGo.transform.SetParent(root.transform, false);
+            impactLightGo.transform.localPosition = new Vector3(0f, -pos.y + 38f, 0f);
+            var ptLight = impactLightGo.AddComponent<Light>();
+            ptLight.type = LightType.Point;
+            ptLight.color = Palette.EngineGlow;
+            ptLight.range = 180f;
+            ptLight.intensity = 18f;
 
             // Crackling animated electric lightning bolts arcing down the beam into the city!
             var fx = root.AddComponent<LatticeBeamFX>();
             fx.beamHeight = pos.y;
-            fx.beamRadius = 7.5f;
+            fx.beamRadius = 13.5f;
 
             return root;
         }

@@ -46,21 +46,24 @@ namespace BlockfallSkies
         private void BuildHorizonMountains(Shader flat)
         {
             var mtnMat = new Material(flat);
-            mtnMat.SetColor("_BaseColor", Palette.SkyHorizon);
+            mtnMat.SetColor("_BaseColor", Palette.Hex("#0E182B"));
 
-            for (int i = 0; i < 36; i++)
+            // Continental-scale sweeping alpine horizon mountain ring at 1.9km-2.6km distance
+            for (int i = 0; i < 48; i++)
             {
-                float ang = (i / 36f) * Mathf.PI * 2f;
-                float r = Random.Range(900f, 1120f);
-                int height = Random.Range(4, 9);
+                float ang = (i / 48f) * Mathf.PI * 2f + Random.Range(-0.04f, 0.04f);
+                float r = Random.Range(1850f, 2550f);
+                int tiers = Random.Range(5, 10);
+                float baseW = Random.Range(260f, 420f);
                 Vector3 basePos = new Vector3(Mathf.Cos(ang) * r, 0f, Mathf.Sin(ang) * r);
-                for (int y = 0; y < height; y++)
+                for (int y = 0; y < tiers; y++)
                 {
-                    float w = Mathf.Max(28f, 95f - y * 11f);
+                    float w = Mathf.Max(65f, baseW - y * (baseW / (tiers + 1.2f)));
                     var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     blk.name = "HorizonPeak";
-                    blk.transform.position = basePos + new Vector3(0f, y * 18f, 0f);
-                    blk.transform.localScale = new Vector3(w, 18f, w);
+                    blk.transform.position = basePos + new Vector3(0f, y * 48f, 0f);
+                    blk.transform.localScale = new Vector3(w, 50f, w * Random.Range(0.75f, 1.35f));
+                    blk.transform.rotation = Quaternion.Euler(0f, ang * Mathf.Rad2Deg, 0f);
                     blk.GetComponent<MeshRenderer>().sharedMaterial = mtnMat;
                 }
             }
@@ -74,12 +77,12 @@ namespace BlockfallSkies
 
             Vector3[] bases =
             {
-                new(-130f, 4f, -120f),
-                new(140f, 4f, -90f),
-                new(-110f, 4f, 60f),
-                new(125f, 4f, 80f),
-                new(-70f, 4f, 190f),
-                new(85f, 4f, 175f)
+                new(-340f, 4f, -320f),
+                new(360f, 4f, -240f),
+                new(-310f, 4f, 180f),
+                new(330f, 4f, 220f),
+                new(-220f, 4f, 520f),
+                new(260f, 4f, 490f)
             };
 
             for (int i = 0; i < bases.Length; i++)
@@ -89,8 +92,8 @@ namespace BlockfallSkies
 
                 var beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 beam.transform.SetParent(pivot.transform, false);
-                beam.transform.localPosition = new Vector3(0f, 110f, 0f);
-                beam.transform.localScale = new Vector3(1.8f, 220f, 1.8f);
+                beam.transform.localPosition = new Vector3(0f, 220f, 0f);
+                beam.transform.localScale = new Vector3(2.8f, 440f, 2.8f);
                 Destroy(beam.GetComponent<Collider>());
                 beam.GetComponent<MeshRenderer>().sharedMaterial = beamMat;
 

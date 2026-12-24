@@ -288,17 +288,17 @@ namespace BlockfallSkies
 
         private void SetupEnvironment()
         {
-            // Deep starry night sky & subtle horizon fog matching reference
+            // Deep nocturnal sky & atmospheric perspective fog (gives massive real-world distance cues!)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Palette.SkyHorizon;
-            RenderSettings.fogDensity = 0.0011f;
+            RenderSettings.fogColor = Palette.Hex("#091224");
+            RenderSettings.fogDensity = 0.00048f;
 
-            // Stylized Voxel Ocean
+            // Vast Stylized Voxel Ocean (9km x 9km)
             var sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
             sea.name = "VoxelOcean";
             sea.transform.position = Vector3.zero;
-            sea.transform.localScale = new Vector3(450f, 1f, 450f);
+            sea.transform.localScale = new Vector3(950f, 1f, 950f);
             Destroy(sea.GetComponent<Collider>());
             Shader oceanShader = Shader.Find("BlockfallSkies/VoxelOcean");
             if (oceanShader != null)
@@ -334,24 +334,31 @@ namespace BlockfallSkies
             var cityMat = new Material(flatShader);
             cityMat.SetColor("_BaseColor", Palette.HullSecondary);
 
-            // Starry night sky voxels
-            for (int s = 0; s < 90; s++)
+            // Vast starry night sky dome (260 twinkling stars at 3.2km)
+            for (int s = 0; s < 260; s++)
             {
-                Vector3 sp = Random.onUnitSphere * 950f;
-                if (sp.y < 140f) sp.y = Mathf.Abs(sp.y) + 160f;
+                Vector3 sp = Random.onUnitSphere * 3200f;
+                if (sp.y < 320f) sp.y = Mathf.Abs(sp.y) + 380f;
                 var star = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 star.transform.position = sp;
-                star.transform.localScale = Vector3.one * Random.Range(1.5f, 3.0f);
+                star.transform.localScale = Vector3.one * Random.Range(3.0f, 6.5f);
                 Destroy(star.GetComponent<Collider>());
                 star.GetComponent<MeshRenderer>().sharedMaterial = starMat;
             }
 
-            // Massive Stepped Floating Lattice Sky Citadels + Wide Cyan Energy Beams
-            for (int i = 0; i < 6; i++)
+            // 6 Colossal Floating Lattice Sky Citadels towering at 310m-410m altitude across the skyline!
+            Vector3[] citadelPositions =
             {
-                float ang = (i / 6f) * Mathf.PI * 2f;
-                Vector3 basePos = new Vector3(Mathf.Cos(ang) * 320f, 185f + (i % 2) * 30f, Mathf.Sin(ang) * 320f);
-                VoxelModels.CreateLatticeCitadel($"LatticePlatform_{i}", basePos);
+                new(230f, 325f, 560f),   // Forward-right hero citadel visible straight from takeoff
+                new(-340f, 360f, 620f),  // Forward-left citadel
+                new(680f, 340f, 110f),   // East harbor citadel
+                new(-660f, 385f, -40f),  // West district citadel
+                new(420f, 315f, -640f),  // South-east citadel
+                new(-440f, 355f, -580f)  // South-west citadel
+            };
+            for (int i = 0; i < citadelPositions.Length; i++)
+            {
+                VoxelModels.CreateLatticeCitadel($"LatticePlatform_{i}", citadelPositions[i]);
             }
 
             // Valmora Highway Runway built from uniform 8m voxel tiles
@@ -378,50 +385,83 @@ namespace BlockfallSkies
                 }
             }
 
-            // Solid grounded Valmora City Island Platform (buildings sit on city concrete, not floating on water!)
+            // Massive 1.5km x 1.5km Valmora Coastal Metropolis Island Platform
             var cityGround = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cityGround.name = "ValmoraCityGround";
-            cityGround.transform.position = new Vector3(0f, 0.1f, -30f);
-            cityGround.transform.localScale = new Vector3(460f, 0.6f, 460f);
+            cityGround.transform.position = new Vector3(0f, 0.1f, 20f);
+            cityGround.transform.localScale = new Vector3(1520f, 0.6f, 1520f);
             Destroy(cityGround.GetComponent<Collider>());
             var groundMat = new Material(flatShader);
-            groundMat.SetColor("_BaseColor", Palette.Hex("#141923"));
+            groundMat.SetColor("_BaseColor", Palette.Hex("#111722"));
             cityGround.GetComponent<MeshRenderer>().sharedMaterial = groundMat;
 
-            // City Road Grid + Sidewalk Voxel Trees
+            // Expansive Highway Grid + Warm Streetlamps + Sidewalk Voxel Trees
             var roadMat = new Material(flatShader);
             roadMat.SetColor("_BaseColor", Palette.HudPanel);
-            for (int rx = -180; rx <= 180; rx += 90)
+            for (int rx = -630; rx <= 630; rx += 140)
             {
-                if (Mathf.Abs(rx) < 20) continue;
+                if (Mathf.Abs(rx) < 35) continue;
                 var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 road.name = "CityRoad";
-                road.transform.position = new Vector3(rx, 0.5f, -30f);
-                road.transform.localScale = new Vector3(14f, 0.5f, 440f);
+                road.transform.position = new Vector3(rx, 0.5f, 20f);
+                road.transform.localScale = new Vector3(18f, 0.5f, 1460f);
                 Destroy(road.GetComponent<Collider>());
                 road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
 
-                for (int tz = -200; tz <= 140; tz += 55)
-                    VoxelModels.CreateVoxelTree(new Vector3(rx + 10f, 0.4f, tz));
+                for (int tz = -620; tz <= 640; tz += 120)
+                {
+                    VoxelModels.CreateVoxelTree(new Vector3(rx + 13f, 0.4f, tz));
+                    var sl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    sl.transform.position = new Vector3(rx - 11f, 7.5f, tz);
+                    sl.transform.localScale = new Vector3(1.2f, 1.2f, 1.2f);
+                    Destroy(sl.GetComponent<Collider>());
+                    sl.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
+                }
             }
-            for (int rz = -220; rz <= 160; rz += 95)
+            for (int rz = -620; rz <= 660; rz += 150)
             {
                 var road = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 road.name = "CityCrossRoad";
                 road.transform.position = new Vector3(0f, 0.5f, rz);
-                road.transform.localScale = new Vector3(440f, 0.5f, 14f);
+                road.transform.localScale = new Vector3(1460f, 0.5f, 18f);
                 Destroy(road.GetComponent<Collider>());
                 road.GetComponent<MeshRenderer>().sharedMaterial = roadMat;
             }
 
-            // Dense Valmora Micro-Voxel Night Metropolis (125 varied buildings with HDR windows & neon signs)
-            for (int b = 0; b < 125; b++)
+            // 300-Building Stratified Valmora Metropolis:
+            // Downtown towering skyscrapers (80-155m) + Mid-rise districts (35-75m) + Outer harbor blocks (18-40m)
+            for (int b = 0; b < 300; b++)
             {
-                float x = Random.Range(-220f, 220f);
-                if (Mathf.Abs(x) < 28f) x += (x >= 0f ? 32f : -32f);
-                float z = Random.Range(-245f, 190f);
-                int floors = Random.Range(2, 7);
-                VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, Random.Range(10.5f, 17.5f), true);
+                float x = Random.Range(-710f, 710f);
+                float z = Random.Range(-680f, 720f);
+
+                // Keep Highway Nine runway & immediate takeoff lane completely clear!
+                if (Mathf.Abs(x) < 42f && z > -320f && z < 65f)
+                    x += (x >= 0f ? 48f : -48f);
+
+                float distFromCore = new Vector2(x, z - 60f).magnitude;
+                int floors;
+                float width;
+                if (distFromCore < 320f)
+                {
+                    // Towering Downtown Financial Core
+                    floors = Random.Range(7, 15);
+                    width = Random.Range(15f, 24f);
+                }
+                else if (distFromCore < 540f)
+                {
+                    // Dense Mid-Rise City Districts
+                    floors = Random.Range(4, 10);
+                    width = Random.Range(13f, 20f);
+                }
+                else
+                {
+                    // Outer Waterfront & Industrial Blocks
+                    floors = Random.Range(2, 6);
+                    width = Random.Range(12f, 18f);
+                }
+
+                VoxelModels.CreateCityBuilding(new Vector3(x, 0.4f, z), floors, width, true);
             }
         }
 
@@ -439,7 +479,7 @@ namespace BlockfallSkies
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = Palette.SkyZenith;
                 cam.fieldOfView = 60f;
-                cam.farClipPlane = 2600f;
+                cam.farClipPlane = 5500f;
             }
         }
 

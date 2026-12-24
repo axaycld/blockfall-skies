@@ -47,23 +47,23 @@ namespace BlockfallSkies
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.88f);
-            bloom.intensity.Override(1.15f);
-            bloom.scatter.Override(0.72f);
-            bloom.clamp.Override(8f);
+            bloom.threshold.Override(0.82f);
+            bloom.intensity.Override(1.30f);
+            bloom.scatter.Override(0.76f);
+            bloom.clamp.Override(9f);
             bloom.highQualityFiltering.Override(true);
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.18f);
-            colorAdj.contrast.Override(12f);
-            colorAdj.saturation.Override(10f);
+            colorAdj.postExposure.Override(0.24f);
+            colorAdj.contrast.Override(16f);
+            colorAdj.saturation.Override(12f);
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.22f);
-            vig.smoothness.Override(0.45f);
+            vig.intensity.Override(0.25f);
+            vig.smoothness.Override(0.48f);
 
             vol.profile = profile;
         }
@@ -81,14 +81,26 @@ namespace BlockfallSkies
                 mainLight = lgo.AddComponent<Light>();
                 mainLight.type = LightType.Directional;
             }
-            mainLight.transform.rotation = Quaternion.Euler(36f, -38f, 0f);
-            mainLight.color = Palette.Hex("#9CC8FF");
-            mainLight.intensity = 1.25f;
+            mainLight.transform.rotation = Quaternion.Euler(32f, -42f, 0f);
+            mainLight.color = Palette.Hex("#8FC2FF");
+            mainLight.intensity = 1.45f;
+            mainLight.shadows = LightShadows.Soft;
+            mainLight.shadowStrength = 0.65f;
+
+            // Warm golden city-glow fill light bouncing up from Valmora streets onto aircraft bellies & skyscrapers
+            var cityFillGo = new GameObject("CityUnderbounceLight");
+            cityFillGo.transform.SetParent(transform, false);
+            var cityFill = cityFillGo.AddComponent<Light>();
+            cityFill.type = LightType.Directional;
+            cityFill.transform.rotation = Quaternion.Euler(-28f, 145f, 0f);
+            cityFill.color = Palette.Hex("#FFB066");
+            cityFill.intensity = 0.42f;
+            cityFill.shadows = LightShadows.None;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Palette.Hex("#1A2942");
-            RenderSettings.ambientEquatorColor = Palette.Hex("#141E30");
-            RenderSettings.ambientGroundColor = Palette.Hex("#261D15"); // Warm subtle city bounce
+            RenderSettings.ambientSkyColor = Palette.Hex("#13223D");
+            RenderSettings.ambientEquatorColor = Palette.Hex("#111B2E");
+            RenderSettings.ambientGroundColor = Palette.Hex("#2E1F12");
         }
 
         private void BuildStormClouds()
@@ -102,12 +114,12 @@ namespace BlockfallSkies
             var root = new GameObject("StormCloudDeck");
             root.transform.SetParent(transform, false);
 
-            // High moody storm cloud banks ringing the upper sky (Ref Image 2 & 3)
-            for (int c = 0; c < 36; c++)
+            // Vast high-altitude moody storm cloud deck spanning 3.4km across the sky (real Ace Combat scale!)
+            for (int c = 0; c < 64; c++)
             {
-                float ang = (c / 36f) * Mathf.PI * 2f + Random.Range(-0.08f, 0.08f);
-                float dist = Random.Range(320f, 880f);
-                float y = Random.Range(295f, 430f);
+                float ang = (c / 64f) * Mathf.PI * 2f + Random.Range(-0.08f, 0.08f);
+                float dist = Random.Range(480f, 1950f);
+                float y = Random.Range(460f, 720f);
                 Vector3 center = new Vector3(Mathf.Cos(ang) * dist, y, Mathf.Sin(ang) * dist);
 
                 int puffs = Random.Range(3, 6);
@@ -117,13 +129,13 @@ namespace BlockfallSkies
                     puff.name = "StormCloud";
                     puff.transform.SetParent(root.transform, false);
                     puff.transform.position = center + new Vector3(
-                        Random.Range(-55f, 55f),
-                        Random.Range(-14f, 18f),
-                        Random.Range(-55f, 55f));
+                        Random.Range(-110f, 110f),
+                        Random.Range(-24f, 30f),
+                        Random.Range(-110f, 110f));
                     puff.transform.localScale = new Vector3(
-                        Random.Range(65f, 130f),
-                        Random.Range(16f, 34f),
-                        Random.Range(65f, 130f));
+                        Random.Range(140f, 290f),
+                        Random.Range(24f, 52f),
+                        Random.Range(140f, 290f));
                     Destroy(puff.GetComponent<Collider>());
                     puff.GetComponent<MeshRenderer>().sharedMaterial = (p % 2 == 0) ? cloudDark : cloudMid;
                 }
