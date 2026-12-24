@@ -361,7 +361,11 @@ namespace BlockfallSkies
                 VoxelModels.CreateLatticeCitadel($"LatticePlatform_{i}", citadelPositions[i]);
             }
 
-            // Valmora Highway Runway built from uniform 8m voxel tiles
+            // Valmora Highway Nine Runway: asphalt tiles, glowing centerline dashes, edge lamps & ATC Control Tower
+            var dashMat = new Material(flatShader);
+            dashMat.SetColor("_BaseColor", Palette.Hex("#FFF9E6"));
+            dashMat.SetColor("_EmissionColor", Palette.Hex("#FFF9E6") * 1.9f);
+
             for (int z = -256; z <= -48; z += 8)
             {
                 for (int x = -8; x <= 8; x += 8)
@@ -372,18 +376,42 @@ namespace BlockfallSkies
                     Destroy(tile.GetComponent<Collider>());
                     tile.GetComponent<MeshRenderer>().sharedMaterial = runwayMat;
                 }
+                if (z % 16 == 0)
+                {
+                    var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    dash.transform.position = new Vector3(0f, 5.05f, z);
+                    dash.transform.localScale = new Vector3(0.9f, 0.15f, 5.2f);
+                    Destroy(dash.GetComponent<Collider>());
+                    dash.GetComponent<MeshRenderer>().sharedMaterial = dashMat;
+                }
                 if (z % 24 == 0)
                 {
                     for (int side = -1; side <= 1; side += 2)
                     {
                         var lamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        lamp.transform.position = new Vector3(side * 12f, 6f, z);
-                        lamp.transform.localScale = Vector3.one * 1.6f;
+                        lamp.transform.position = new Vector3(side * 13f, 5.6f, z);
+                        lamp.transform.localScale = new Vector3(1.1f, 1.1f, 1.1f);
                         Destroy(lamp.GetComponent<Collider>());
                         lamp.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
                     }
                 }
             }
+
+            // Airbase Control Tower overlooking Highway Nine Runway
+            var atcBase = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            atcBase.name = "HighwayNineATC";
+            atcBase.transform.position = new Vector3(28f, 16f, -155f);
+            atcBase.transform.localScale = new Vector3(10f, 32f, 10f);
+            atcBase.GetComponent<MeshRenderer>().sharedMaterial = platformMat;
+            var atcCab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            atcCab.transform.position = new Vector3(28f, 35f, -155f);
+            atcCab.transform.localScale = new Vector3(15f, 6f, 15f);
+            atcCab.GetComponent<MeshRenderer>().sharedMaterial = beamMat;
+            var atcBeacon = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            atcBeacon.transform.position = new Vector3(28f, 41f, -155f);
+            atcBeacon.transform.localScale = new Vector3(1.8f, 1.8f, 1.8f);
+            Destroy(atcBeacon.GetComponent<Collider>());
+            atcBeacon.GetComponent<MeshRenderer>().sharedMaterial = beaconMat;
 
             // Massive 1.5km x 1.5km Valmora Coastal Metropolis Island Platform
             var cityGround = GameObject.CreatePrimitive(PrimitiveType.Cube);

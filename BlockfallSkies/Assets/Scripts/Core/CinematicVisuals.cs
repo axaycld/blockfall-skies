@@ -18,12 +18,18 @@ namespace BlockfallSkies
         private LineRenderer _skyBranch;
         private Material _boltMat;
 
+        private struct TrafficCar { public Transform Tf; public Vector3 Dir; public float Speed; public float Limit; }
+        private readonly List<TrafficCar> _traffic = new();
+        private readonly List<Transform> _rainDrops = new();
+
         public void Initialize()
         {
             SetupPostProcessing();
             SetupMoonlight();
             BuildStormClouds();
             SetupSkyLightning();
+            BuildCityTraffic();
+            BuildNightRain();
         }
 
         private void SetupPostProcessing()
@@ -194,6 +200,105 @@ namespace BlockfallSkies
             {
                 _lightningTimer = Random.Range(4.5f, 10.5f);
                 TriggerSkyLightning();
+            }
+
+            UpdateCityTraffic();
+            UpdateNightRain();
+        }
+
+        private void BuildCityTraffic()
+        {
+            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var headMat = new Material(flat);
+            headMat.SetColor("_BaseColor", Palette.Hex("#FFF7D6"));
+            headMat.SetColor("_EmissionColor", Palette.Hex("#FFF7D6") * 2.8f);
+            var tailMat = new Material(flat);
+            tailMat.SetColor("_BaseColor", Palette.LatticeCore);
+            tailMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.8f);
+
+            var root = new GameObject("CityStreetTraffic");
+            root.transform.SetParent(transform, false);
+
+            int[] lanes = { -490, -350, -210, -70, 70, 210, 350, 490 };
+            for (int i = 0; i < 64; i++)
+            {
+                bool alongZ = i % 2 == 0;
+                int lane = lanes[i % lanes.Length];
+                float sign = (i % 4 < 2) ? 1f : -1f;
+                float posAlong = Random.Range(-650f, 650f);
+
+                var car = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                car.name = "TrafficLight";
+                car.transform.SetParent(root.transform, false);
+                car.transform.position = alongZ
+                    ? new Vector3(lane + sign * 3.5f, 1.5f, posAlong)
+                    : new Vector3(posAlong, 1.5f, lane + sign * 3.5f);
+                car.transform.localScale = alongZ ? new Vector3(0.9f, 0.7f, 2.8f) : new Vector3(2.8f, 0.7f, 0.9f);
+                Destroy(car.GetComponent<Collider>());
+                car.GetComponent<MeshRenderer>().sharedMaterial = sign > 0f ? headMat : tailMat;
+
+                _traffic.Add(new TrafficCar
+                {
+                    Tf = car.transform,
+                    Dir = alongZ ? new Vector3(0f, 0f, sign) : new Vector3(sign, 0f, 0f),
+                    Speed = Random.Range(22f, 38f),
+                    Limit = 680f
+                });
+            }
+        }
+
+        private void UpdateCityTraffic()
+        {
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _traffic.Count; i++)
+            {
+                var c = _traffic[i];
+                if (c.Tf == null) continue;
+                Vector3 p = c.Tf.position + c.Dir * (c.Speed * dt);
+                if (p.z > c.Limit) p.z = -c.Limit;
+                else if (p.z < -c.Limit) p.z = c.Limit;
+                if (p.x > c.Limit) p.x = -c.Limit;
+                else if (p.x < -c.Limit) p.x = c.Limit;
+                c.Tf.position = p;
+            }
+        }
+
+        private void BuildNightRain()
+        {
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            var rainMat = new Material(unlit);
+            rainMat.color = new Color(0.55f, 0.72f, 0.92f, 0.45f);
+
+            var root = new GameObject("NightRainStreaks");
+            root.transform.SetParent(transform, false);
+            for (int i = 0; i < 42; i++)
+            {
+                var drop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                drop.transform.SetParent(root.transform, false);
+                drop.transform.localScale = new Vector3(0.05f, 2.2f, 0.05f);
+                drop.transform.rotation = Quaternion.Euler(14f, 0f, 10f);
+                Destroy(drop.GetComponent<Collider>());
+                drop.GetComponent<MeshRenderer>().sharedMaterial = rainMat;
+                drop.transform.position = Random.insideUnitSphere * 45f;
+                _rainDrops.Add(drop.transform);
+            }
+        }
+
+        private void UpdateNightRain()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            Vector3 center = cam.transform.position + cam.transform.forward * 28f;
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _rainDrops.Count; i++)
+            {
+                var d = _rainDrops[i];
+                if (d == null) continue;
+                d.position += new Vector3(-6f, -68f, -4f) * dt;
+                if ((d.position - center).sqrMagnitude > 2400f || d.position.y < center.y - 26f)
+                {
+                    d.position = center + new Vector3(Random.Range(-32f, 32f), Random.Range(12f, 32f), Random.Range(-28f, 32f));
+                }
             }
         }
 

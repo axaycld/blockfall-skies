@@ -107,7 +107,7 @@ namespace BlockfallSkies
     public static class MicroVoxelHeroModels
     {
         private static Material _pbrMat;
-        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh;
+        private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh;
         private static readonly Dictionary<int, (Mesh shell, Mesh lights)> _buildingCache = new();
 
         public static Material PbrMat
@@ -413,6 +413,55 @@ namespace BlockfallSkies
             g.Set(0, 0, -6, Palette.LatticeCore, true, 0.88f);
             _rebuilderMesh = g.BuildMesh("LatticeRebuilder_MicroVoxel");
             return _rebuilderMesh;
+        }
+
+        /// <summary>Colossal micro-voxel Korrin Siege Cruiser warship (M1 raining fire dreadnought!).</summary>
+        public static Mesh BuildSiegeCruiserMesh()
+        {
+            if (_cruiserMesh != null) return _cruiserMesh;
+            var g = new VoxelGridBuilder(3.2f);
+            Color cDark  = Palette.Hex("#1E2430");
+            Color cHull  = Palette.Hex("#323B4B");
+            Color cArmor = Palette.Hex("#4B5568");
+            Color cRed   = Palette.LatticeCore;
+            Color cAmber = Palette.PatchMismatched;
+
+            // Massive armored wedge hull (Z: -18..18, X: -8..8)
+            for (int z = -18; z <= 18; z++)
+            {
+                int hw = z > 12 ? 3 : (z > 4 ? 5 : (z < -13 ? 6 : 8));
+                int hh = z > 10 ? 2 : 3;
+                for (int x = -hw; x <= hw; x++)
+                for (int y = -hh; y <= hh; y++)
+                {
+                    if (Mathf.Abs(x) == hw && Mathf.Abs(y) == hh) continue;
+                    Color c = (Mathf.Abs(x) >= hw - 1 || y == hh) ? cArmor : ((z % 4 == 0) ? cDark : cHull);
+                    g.Set(x, y, z, c);
+                }
+            }
+            // Armored command tower + red bridge slit
+            g.Box(-3, 4, -12, 3, 7, -4, cHull);
+            g.Box(-2, 8, -10, 2, 9, -6, cArmor);
+            g.Box(-2, 6, -3, 2, 6, -3, cRed, true, 0.90f);
+            g.Set(0, 10, -8, cRed, true, 0.92f);
+
+            // Glowing crimson ventral bomb-bay trenches (dropping fire!)
+            for (int z = -10; z <= 12; z += 4)
+            {
+                g.Set(0, -4, z, cRed, true, 0.92f);
+                g.MirrorX(3, -3, z, cAmber, true, 0.80f);
+            }
+            // Side broadside red warning lights
+            for (int z = -12; z <= 10; z += 5)
+                g.MirrorX(8, 0, z, cRed, true, 0.85f);
+
+            // 4 Huge glowing crimson-orange stern thrusters
+            g.MirrorX(3, 0, -19, cAmber, true, 0.92f);
+            g.MirrorX(3, -1, -19, cRed, true, 0.90f);
+            g.MirrorX(6, 0, -17, cAmber, true, 0.88f);
+
+            _cruiserMesh = g.BuildMesh("KorrinSiegeCruiser_MicroVoxel");
+            return _cruiserMesh;
         }
 
         /// <summary>

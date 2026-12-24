@@ -152,8 +152,8 @@ namespace BlockfallSkies
         {
             Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
             var ringMat = new Material(flat);
-            ringMat.SetColor("_BaseColor", Palette.EngineGlow);
-            ringMat.SetColor("_EmissionColor", Palette.EngineGlow * 1.6f);
+            ringMat.SetColor("_BaseColor", Palette.Hex("#E0FBFF"));
+            ringMat.SetColor("_EmissionColor", Palette.EngineGlow * 3.6f);
 
             // Sweeping 10-ring freight corridor across Harbor, City Canyon, and Outer Bay (~4.5km)
             Vector3[] ringCenters =
@@ -170,18 +170,21 @@ namespace BlockfallSkies
                 new(0f, 68f, 120f)
             };
 
-            foreach (var c in ringCenters)
+            for (int r = 0; r < ringCenters.Length; r++)
             {
-                var ring = new GameObject("LightRing");
-                ring.transform.position = c;
-                for (int i = 0; i < 32; i++)
+                var ring = new GameObject($"LightRing_{r}");
+                ring.transform.position = ringCenters[r];
+                if (r + 1 < ringCenters.Length)
+                    ring.transform.LookAt(ringCenters[r + 1]);
+
+                for (int i = 0; i < 40; i++)
                 {
-                    float a = (i / 32f) * Mathf.PI * 2f;
+                    float a = (i / 40f) * Mathf.PI * 2f;
                     var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     blk.transform.SetParent(ring.transform, false);
-                    blk.transform.localPosition = new Vector3(Mathf.Cos(a) * 18f, Mathf.Sin(a) * 18f, 0f);
+                    blk.transform.localPosition = new Vector3(Mathf.Cos(a) * 20f, Mathf.Sin(a) * 20f, 0f);
                     blk.transform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
-                    blk.transform.localScale = new Vector3(2.2f, 4.2f, 2.2f);
+                    blk.transform.localScale = new Vector3(2.4f, 3.6f, 2.0f);
                     Destroy(blk.GetComponent<Collider>());
                     blk.GetComponent<MeshRenderer>().sharedMaterial = ringMat;
                 }
@@ -600,26 +603,10 @@ namespace BlockfallSkies
         private void SpawnEnemyVessel(Vector3 pos)
         {
             if (_enemyVessel != null) Destroy(_enemyVessel);
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var hullMat = new Material(flat); hullMat.SetColor("_BaseColor", Palette.PatchKorrin);
-            var darkMat = new Material(flat); darkMat.SetColor("_BaseColor", Palette.HullSecondary);
-            var fireMat = new Material(flat); fireMat.SetColor("_BaseColor", Palette.LatticeCore); fireMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.5f);
-
             _enemyVessel = new GameObject("KorrinSiegeCruiser");
             _enemyVessel.transform.position = pos;
-
-            for (int z = -3; z <= 3; z++)
-            for (int x = -1; x <= 1; x++)
-            for (int y = 0; y <= 1; y++)
-            {
-                if (y == 1 && (Mathf.Abs(z) == 3 || Mathf.Abs(x) == 1)) continue;
-                var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                blk.transform.SetParent(_enemyVessel.transform, false);
-                blk.transform.localPosition = new Vector3(x * 18f, y * 18f, z * 18f);
-                blk.transform.localScale = Vector3.one * 18f;
-                Destroy(blk.GetComponent<Collider>());
-                blk.GetComponent<MeshRenderer>().sharedMaterial = (y == 0 && x == 0 && z % 2 == 0) ? fireMat : (y == 1 ? darkMat : hullMat);
-            }
+            var cruiser = MicroVoxelHeroModels.AttachMesh(_enemyVessel.transform, "SiegeCruiserHull", MicroVoxelHeroModels.BuildSiegeCruiserMesh());
+            cruiser.transform.localScale = Vector3.one * 1.45f;
         }
 
         private void UpdateVesselPursuit(Transform playerTf)
