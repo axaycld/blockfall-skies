@@ -288,11 +288,11 @@ namespace BlockfallSkies
 
         private void SetupEnvironment()
         {
-            // Crisp nocturnal sky & subtle far-horizon aerial perspective (ZERO muddy near fog!)
+            // Atmospheric nocturnal blue-slate horizon fog (gives real Ace Combat depth & misty skyline!)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Palette.Hex("#081020");
-            RenderSettings.fogDensity = 0.00022f;
+            RenderSettings.fogColor = Palette.Hex("#0E1A2E");
+            RenderSettings.fogDensity = 0.00046f;
 
             // Vast Continental Night Ocean (16km x 16km!)
             var sea = GameObject.CreatePrimitive(PrimitiveType.Plane);

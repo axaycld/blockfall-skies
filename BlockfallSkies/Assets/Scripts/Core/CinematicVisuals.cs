@@ -20,6 +20,7 @@ namespace BlockfallSkies
 
         private struct TrafficCar { public Transform Tf; public Vector3 Dir; public float Speed; public float Limit; }
         private readonly List<TrafficCar> _traffic = new();
+        private readonly List<Transform> _mistBanks = new();
 
         private static readonly Vector4[] _citadelPos = new Vector4[6];
         private static readonly Vector4[] _citadelCol = new Vector4[6];
@@ -52,6 +53,7 @@ namespace BlockfallSkies
             SetupPostProcessing();
             SetupMoonlight();
             BuildStormClouds();
+            BuildSeaMist();
             SetupSkyLightning();
             BuildCityTraffic();
             PushCitadelUniforms();
@@ -220,6 +222,70 @@ namespace BlockfallSkies
             }
 
             UpdateCityTraffic();
+            UpdateSeaMist();
+        }
+
+        private void BuildSeaMist()
+        {
+            Shader mistShader = Shader.Find("BlockfallSkies/VoxelSeaMist");
+            if (mistShader == null) return;
+            var mistMat = new Material(mistShader);
+            mistMat.SetColor("_TintColor", Palette.Hex("#1E314D"));
+            mistMat.SetFloat("_Opacity", 0.24f);
+            mistMat.SetFloat("_ScrollSpeed", 0.045f);
+
+            var root = new GameObject("AtmosphericSeaMist");
+            root.transform.SetParent(transform, false);
+
+            // Drifting low-lying atmospheric mist blankets over the Harbor Channel, outer sea & bay horizon
+            Vector3[] centers =
+            {
+                new(-180f, 12f, 90f),
+                new( 140f, 14f, 110f),
+                new( 420f, 16f, 160f),
+                new(-440f, 16f, 180f),
+                new(-620f, 22f, -140f),
+                new( 680f, 24f, -80f),
+                new(   0f, 28f, 650f),
+                new(-560f, 34f, 880f),
+                new( 560f, 34f, 880f),
+                new(   0f, 45f, 1380f),
+                new(-920f, 38f, 320f),
+                new( 920f, 38f, 320f),
+                new(   0f, 22f, -680f),
+                new(-480f, 24f, -520f),
+                new( 480f, 24f, -520f)
+            };
+
+            for (int i = 0; i < centers.Length; i++)
+            {
+                var sheet = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                sheet.name = $"SeaMist_{i}";
+                sheet.transform.SetParent(root.transform, false);
+                sheet.transform.position = centers[i];
+                sheet.transform.rotation = Quaternion.Euler(90f, Random.Range(0f, 360f), 0f);
+                float sz = Random.Range(420f, 780f);
+                sheet.transform.localScale = new Vector3(sz, sz, 1f);
+                Destroy(sheet.GetComponent<Collider>());
+                var mr = sheet.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = mistMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                _mistBanks.Add(sheet.transform);
+            }
+        }
+
+        private void UpdateSeaMist()
+        {
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _mistBanks.Count; i++)
+            {
+                var m = _mistBanks[i];
+                if (m == null) continue;
+                m.position += new Vector3(6.5f, 0f, 2.2f) * dt;
+                if (m.position.x > 1650f)
+                    m.position = new Vector3(-1650f, m.position.y, m.position.z);
+            }
         }
 
         private void BuildCityTraffic()
