@@ -32,6 +32,7 @@ namespace BlockfallSkies
         private bool _wingClipTriggered;
         private bool _lineA, _lineB, _lineC;
         private int _rescueShot;
+        private int _droneIntroShot;
         private int _dronesDestroyedInCutscene;
         private bool _blackoutLinePlayed;
         private bool _active;
@@ -340,42 +341,53 @@ namespace BlockfallSkies
                         DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Hold out a little longer, freighter. I am scrambling every flyable wreck we have left!", 4.4f);
                     }
 
-                    if (playerTf.position.y > 45f)
-                        gm.RadarDetectionPct = Mathf.Min(100f, gm.RadarDetectionPct + 24f * Time.deltaTime);
+                    if (playerTf.position.y > 65f)
+                        gm.RadarDetectionPct = Mathf.Min(100f, gm.RadarDetectionPct + 22f * Time.deltaTime);
                     else
                         gm.RadarDetectionPct = Mathf.Max(0f, gm.RadarDetectionPct - 30f * Time.deltaTime);
 
                     if (gm.RadarDetectionPct >= 100f)
                     {
                         gm.RadarDetectionPct = 0f;
-                        gm.PlayerPlane.DamageAtWorldPoint(playerTf.position + playerTf.right * 2f, 3);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Radar lock! Flak hit on your wing! Stay under 45 meters!", 3.6f);
+                        gm.PlayerPlane.DamageAtWorldPoint(playerTf.position + playerTf.right * 2f, 2);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Radar lock! Flak hit on your wing! Stay under 65 meters!", 3.6f);
                     }
 
-                    _seq.SetObjective("Evade the Siege Cruiser and stay below 45m radar ceiling");
+                    _seq.SetObjective("Evade the Siege Cruiser and stay below 65m radar ceiling");
                     if (_stealthTimer >= 140f)
                     {
                         gm.RadarDetectionPct = 0f;
                         if (_enemyVessel != null) Destroy(_enemyVessel);
-                        SpawnDroneSwarm(playerTf.position - playerTf.forward * 55f + Vector3.up * 12f, 4);
-                        gm.SetCutsceneDroneFocus(_droneSwarm[0].transform);
+                        SpawnDroneSwarm(playerTf.position - playerTf.forward * 75f + Vector3.up * 20f, 4);
+                        _droneIntroShot = 0;
+                        // Shot A: Dramatic side-tracking shot locked on the 4 Korrin Hunter Drones banking down behind Kite!
+                        gm.SetCutsceneFollowTarget(_droneSwarm[0].transform, new Vector3(14f, 6f, -18f), playerTf);
                         _seq.SetBeat(6, MissionMode.Cutscene, "KORRIN HUNTER SWARM INBOUND!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Four Korrin hunter drones on your tail! Drop below the rooftops and use the towers to break their lock!", 4.5f);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Four Korrin hunter drones dropping in on your six! Watch their red visors!", 4.4f);
                     }
                     break;
 
-                case 6: // Drone Swarm Arrival -> Checkpoint 2 + 3-Stage Pursuit
-                    UpdateSwarmPositions(playerTf, 26f, 38f);
-                    if (_seq.BeatElapsed >= 3.8f)
+                case 6: // 2-Shot Cinematic Drone Swarm Arrival Cutscene -> Checkpoint 2 + 3-Stage Pursuit
+                    UpdateSwarmPositions(playerTf, 24f, 36f);
+                    if (_droneIntroShot == 0 && _seq.BeatElapsed >= 3.4f)
                     {
+                        _droneIntroShot = 1;
+                        // Shot B: Reverse camera ahead of Kite's nose looking back at the full swarm locking onto your tailcone!
+                        gm.SetCutsceneFollowTarget(null, Vector3.zero, null);
+                        gm.SetCutsceneDroneFocus(_droneSwarm[0].transform);
+                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "They are locking onto our freighter! Drop low between the towers and use flares to break lock!", 4.2f);
+                    }
+                    if (_seq.BeatElapsed >= 7.0f)
+                    {
+                        gm.SetCutsceneFollowTarget(null, Vector3.zero, null);
                         gm.SetCutsceneDroneFocus(null);
                         _chaseTimer = 0f;
                         _chaseStage = 1;
                         _lineA = _lineB = _lineC = false;
-                        _droneFireTimer = 1.8f;
+                        _droneFireTimer = 2.6f;
                         _seq.SaveCheckpoint(7, playerTf.position, playerTf.rotation, gm.Player.Speed, 0, gm.MissionTimer);
                         gm.TriggerCheckpointToast();
-                        _seq.SetBeat(7, MissionMode.Play, "Stay in control and stay alive below 42m until help arrives!");
+                        _seq.SetBeat(7, MissionMode.Play, "Stay in control and stay alive below 62m until help arrives!");
                     }
                     break;
 
@@ -424,7 +436,7 @@ namespace BlockfallSkies
                             FireDroneAttack(shooter.transform.position, playerTf.position + playerTf.forward * 10f + Random.insideUnitSphere * 6.5f);
                     }
 
-                    _seq.SetObjective($"Stay in control and stay alive below 42m until help arrives! ({gm.Player.Hint("Flare")} Flare)");
+                    _seq.SetObjective($"Stay in control and stay alive below 62m until help arrives! ({gm.Player.Hint("Flare")} Flare)");
                     if (_chaseTimer >= 220f)
                     {
                         StartNearDeathRescueCutscene(playerTf);

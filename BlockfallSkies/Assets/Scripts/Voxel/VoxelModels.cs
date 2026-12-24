@@ -86,11 +86,12 @@ namespace BlockfallSkies
         /// Instantiates one of the 5 hand-crafted ultra-detailed micro-voxel hero buildings
         /// (0: Apartment/Shopfront, 1: L-Shaped Commercial Plaza, 2: Art-Deco Spire, 3: Cyan Glass Tower, 4: Harbor Complex).
         /// </summary>
-        public static GameObject CreateCityBuilding(Vector3 pos, int floors, float width, bool litWindows, List<GameObject> windowStore = null, int forcedVariant = -1)
+        public static GameObject CreateCityBuilding(Vector3 pos, int floors, float width, bool litWindows, List<GameObject> windowStore = null, int forcedVariant = -1, float customRotY = -999f)
         {
             var root = new GameObject("ValmoraBuilding");
             root.transform.position = pos;
-            root.transform.rotation = Quaternion.Euler(0f, Random.Range(0, 4) * 90f, 0f);
+            float rotY = customRotY > -900f ? customRotY : Random.Range(0, 4) * 90f;
+            root.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
 
             int[] blockPool = { 0, 1, 0, 1, 4 };
             int variant = forcedVariant >= 0 ? (forcedVariant % 5) : blockPool[Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % blockPool.Length];

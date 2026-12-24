@@ -479,53 +479,107 @@ namespace BlockfallSkies
             }
 
             // =========================================================================
-            // ZONE 2: ORGANIC VARIED VALMORA ISLAND CITY, PARKS, FORESTS & HIGHLANDS!
-            // Buildings ONLY spawn on urban island terrain (biome == 2) with open plazas & green parks!
+            // ZONE 2: ORGANIC REAL-WORLD VALMORA CITY DISTRICTS (ZERO RIGID GRID!)
+            // Clustered neighborhoods with varied angles, tapering skyline heights,
+            // open courtyards, parks & forested outskirts meeting the hills naturally.
             // =========================================================================
-            for (int bx = -1100; bx <= 1100; bx += 96)
+            var placedSpots = new List<Vector2>(260);
+            bool CanPlaceBuilding(float x, float z, float minGap)
             {
-                for (int bz = 140; bz <= 1680; bz += 96)
+                if (MicroVoxelHeroModels.SampleIslandElevation(x, z, out int b) != 0f && b == 2)
                 {
-                    float[] qOff = { -24f, 24f };
-                    foreach (float ox in qOff)
-                    foreach (float oz in qOff)
+                    float g2 = minGap * minGap;
+                    for (int i = 0; i < placedSpots.Count; i++)
                     {
-                        float x = bx + ox + Random.Range(-5f, 5f);
-                        float z = bz + oz + Random.Range(-5f, 5f);
-                        float elev = MicroVoxelHeroModels.SampleIslandElevation(x, z, out int biome);
-
-                        if (biome == 3)
-                        {
-                            // Green Parks, Coastal Hills & Outer Islands -> Lush Voxel Tree Groves (open natural space!)
-                            if (Random.value < 0.65f)
-                            {
-                                var tree = VoxelModels.CreateVoxelTree(new Vector3(x, Mathf.Max(2f, elev - 4f), z));
-                                tree.transform.localScale = Vector3.one * Random.Range(1.3f, 2.4f);
-                            }
-                            continue;
-                        }
-
-                        if (biome != 2) continue;
-
-                        // Leave ~22% natural open plazas, squares & waterfront breathing space so it's NEVER a monotonous box wall!
-                        float plazaNoise = Mathf.PerlinNoise(x * 0.0065f + 4f, z * 0.0065f + 9f);
-                        if (plazaNoise > 0.68f)
-                        {
-                            if (Random.value < 0.55f)
-                            {
-                                var tree = VoxelModels.CreateVoxelTree(new Vector3(x, 1.5f, z));
-                                tree.transform.localScale = Vector3.one * Random.Range(1.2f, 1.8f);
-                            }
-                            continue;
-                        }
-
-                        // Waterfront edge -> Industrial Harbor Blocks (#4); Inner city -> Apartments (#0) & Office Plazas (#1)
-                        bool nearWater = MicroVoxelHeroModels.SampleIslandElevation(x, z - 85f, out int sb) == 0f || sb == 1;
-                        int forcedVar = nearWater ? 4 : -1;
-                        int floors = nearWater ? Random.Range(3, 6) : Random.Range(4, 9);
-                        float width = Random.Range(21f, 27f);
-                        VoxelModels.CreateCityBuilding(new Vector3(x, 1.6f, z), floors, width, true, null, forcedVar);
+                        float dx = placedSpots[i].x - x;
+                        float dz = placedSpots[i].y - z;
+                        if (dx * dx + dz * dz < g2) return false;
                     }
+                    return true;
+                }
+                return false;
+            }
+
+            // 1) Iconic Hero Landmark Skyscrapers anchoring the natural curving skyline (100m - 175m tall!)
+            (Vector3 pos, int variant, int floors, float width, float rotY)[] heroTowers =
+            {
+                (new Vector3(95f, 1.6f, 470f),   2, 16, 29f,  12f),  // Center-left Art-Deco Spire
+                (new Vector3(310f, 1.6f, 540f),  3, 15, 28f, -18f),  // Center-right Cyberpunk Cyan Glass Tower
+                (new Vector3(-165f, 1.6f, 490f), 3, 14, 27f,  24f),
+                (new Vector3(-340f, 1.6f, 390f), 2, 12, 26f,  16f),
+                (new Vector3(440f, 1.6f, 440f),  2, 13, 27f, -22f),
+                (new Vector3(130f, 1.6f, 760f),  3, 17, 30f,   5f),
+                (new Vector3(-40f, 1.6f, 890f),  2, 16, 29f, -10f),
+                (new Vector3(520f, 1.6f, 820f),  3, 14, 27f,  14f),
+                (new Vector3(-520f, 1.6f, 760f), 2, 13, 26f, -16f),
+                (new Vector3(240f, 1.6f, 990f),  3, 14, 27f,  28f)
+            };
+            foreach (var ht in heroTowers)
+            {
+                VoxelModels.CreateCityBuilding(ht.pos, ht.floors, ht.width, true, null, ht.variant, ht.rotY);
+                placedSpots.Add(new Vector2(ht.pos.x, ht.pos.z));
+            }
+
+            // 2) Distinct Organic Neighborhood Clusters (each with its own street angle & building character!)
+            (Vector2 center, float radius, int attempts, float baseAngle, float minGap, int minF, int maxF, int forcedVar)[] districts =
+            {
+                (new Vector2(110f, 620f),  330f, 220,   4f, 44f, 6, 11, -1), // Dense Downtown Core
+                (new Vector2(-280f, 480f), 280f, 160,  18f, 48f, 3,  7,  0), // West Old Town (angled 18 deg!)
+                (new Vector2(520f, 540f),  300f, 150, -14f, 50f, 3,  6,  4), // East Harbor Dockyards (angled -14 deg!)
+                (new Vector2(-60f, 980f),  340f, 140, -8f,  58f, 2,  5,  1), // North Midtown & Foothill Edge
+                (new Vector2(680f, 880f),  260f,  90,  26f, 62f, 2,  5,  0), // Outer East Estates (sparse & organic)
+                (new Vector2(-640f, 820f), 280f,  95, -22f, 62f, 2,  5,  4)  // Outer West Industrial Pocket
+            };
+
+            foreach (var d in districts)
+            {
+                for (int a = 0; a < d.attempts; a++)
+                {
+                    // Natural Gaussian-like radial spread so clusters feel dense in the middle and loose at edges!
+                    float r = d.radius * Mathf.Sqrt(Random.value) * (0.45f + 0.55f * Random.value);
+                    float ang = Random.Range(0f, Mathf.PI * 2f);
+                    float x = d.center.x + Mathf.Cos(ang) * r;
+                    float z = d.center.y + Mathf.Sin(ang) * r;
+
+                    if (!CanPlaceBuilding(x, z, d.minGap)) continue;
+
+                    // Leave organic breathing room / small squares inside each neighborhood
+                    float openNoise = Mathf.PerlinNoise(x * 0.006f + 12f, z * 0.006f + 3f);
+                    if (openNoise > 0.72f)
+                    {
+                        if (Random.value < 0.65f)
+                        {
+                            var tree = VoxelModels.CreateVoxelTree(new Vector3(x, 1.5f, z));
+                            tree.transform.localScale = Vector3.one * Random.Range(1.2f, 2.0f);
+                        }
+                        continue;
+                    }
+
+                    // Natural district angle + subtle organic variation per lot (never robotic 0/90 grid!)
+                    float rotY = d.baseAngle + Random.Range(0, 4) * 90f + Random.Range(-11f, 11f);
+                    float distNorm = Mathf.Clamp01(r / d.radius);
+                    int floors = Mathf.RoundToInt(Mathf.Lerp(d.maxF, d.minF, distNorm)) + Random.Range(-1, 2);
+                    floors = Mathf.Clamp(floors, 2, 12);
+                    float width = Random.Range(19f, 29f);
+
+                    bool nearWater = MicroVoxelHeroModels.SampleIslandElevation(x, z - 85f, out int sb) == 0f || sb == 1;
+                    int variant = nearWater ? 4 : d.forcedVar;
+
+                    VoxelModels.CreateCityBuilding(new Vector3(x, 1.6f, z), floors, width, true, null, variant, rotY);
+                    placedSpots.Add(new Vector2(x, z));
+                }
+            }
+
+            // 3) Lush Tree Groves across Parks, Rolling Hills & Coastal Cliffs
+            for (int t = 0; t < 180; t++)
+            {
+                float x = Random.Range(-1150f, 1150f);
+                float z = Random.Range(150f, 1650f);
+                float elev = MicroVoxelHeroModels.SampleIslandElevation(x, z, out int biome);
+                if (biome == 3)
+                {
+                    var tree = VoxelModels.CreateVoxelTree(new Vector3(x, Mathf.Max(2f, elev - 4f), z));
+                    tree.transform.localScale = Vector3.one * Random.Range(1.4f, 2.8f);
                 }
             }
 
@@ -533,35 +587,16 @@ namespace BlockfallSkies
             Vector2[] treeIsles = { new(-620f, -120f), new(680f, -60f), new(-540f, -540f) };
             foreach (var ic in treeIsles)
             {
-                for (int t = 0; t < 16; t++)
+                for (int t = 0; t < 18; t++)
                 {
-                    Vector2 p = ic + Random.insideUnitCircle * 115f;
+                    Vector2 p = ic + Random.insideUnitCircle * 120f;
                     float el = MicroVoxelHeroModels.SampleIslandElevation(p.x, p.y, out int b);
                     if (b == 3 || b == 4)
                     {
                         var tr = VoxelModels.CreateVoxelTree(new Vector3(p.x, Mathf.Max(4f, el - 4f), p.y));
-                        tr.transform.localScale = Vector3.one * Random.Range(1.6f, 2.8f);
+                        tr.transform.localScale = Vector3.one * Random.Range(1.6f, 2.9f);
                     }
                 }
-            }
-
-            // 10 Iconic Hero Landmark Skyscrapers curving around Valmora Bay (Art-Deco #2 & Cyberpunk Cyan Glass #3)
-            (Vector3 pos, int variant, int floors)[] heroTowers =
-            {
-                (new Vector3(95f, 1.6f, 470f), 2, 13),    // Center-left Art-Deco Spire (Ref Image 2!)
-                (new Vector3(310f, 1.6f, 540f), 3, 13),   // Center-right Cyberpunk Cyan Glass Tower (Ref Image 2!)
-                (new Vector3(-165f, 1.6f, 490f), 3, 12),
-                (new Vector3(-340f, 1.6f, 390f), 2, 11),
-                (new Vector3(440f, 1.6f, 440f), 2, 12),
-                (new Vector3(130f, 1.6f, 760f), 3, 14),
-                (new Vector3(-40f, 1.6f, 890f), 2, 14),
-                (new Vector3(520f, 1.6f, 820f), 3, 13),
-                (new Vector3(-520f, 1.6f, 760f), 2, 12),
-                (new Vector3(240f, 1.6f, 990f), 3, 13)
-            };
-            foreach (var ht in heroTowers)
-            {
-                VoxelModels.CreateCityBuilding(ht.pos, ht.floors, 26f, true, null, ht.variant);
             }
         }
 
@@ -726,14 +761,24 @@ namespace BlockfallSkies
             }
 
             Quaternion lookRot = Quaternion.Euler(Player.FreeLookAngles.y, Player.FreeLookAngles.x, 0f);
-            Vector3 orbitOffset = Player.transform.rotation * lookRot * new Vector3(0f, 5.0f, -16.5f);
+            bool isCargo = CurrentMissionNumber == 1;
+            Vector3 chaseBaseOffset = isCargo ? new Vector3(0f, 3.8f, -25.5f) : new Vector3(0f, 3.2f, -19.5f);
+            Vector3 orbitOffset = Player.transform.rotation * lookRot * chaseBaseOffset;
             Vector3 chasePos = Player.transform.position + orbitOffset;
             Vector3 chaseLook = (Player.FollowTargetHeld && Player.CurrentTarget != null && Player.CurrentTarget.IsAlive && !Player.IsFreeLooking)
                 ? Player.CurrentTarget.transform.position
                 : (Player.FreeLookAngles.sqrMagnitude > 4f
                     ? Player.transform.position + Vector3.up * 1.5f
-                    : Player.transform.position + Player.transform.forward * 30f);
+                    : Player.transform.position + Player.transform.forward * 48f);
             Quaternion chaseRot = Quaternion.LookRotation(chaseLook - chasePos, Player.transform.up);
+
+            // Subtle Ace Combat speed-based FOV kick (makes flying feel fast & massive instead of drone-hovering!)
+            var camComp = _camTf.GetComponent<Camera>();
+            if (camComp != null)
+            {
+                float targetFov = Mathf.Lerp(58f, 68f, Mathf.InverseLerp(26f, 78f, Player.Speed));
+                camComp.fieldOfView = Mathf.Lerp(camComp.fieldOfView, targetFov, 4f * Time.deltaTime);
+            }
 
             if (_cutsceneVesselFocus != null)
             {

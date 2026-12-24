@@ -179,13 +179,14 @@ namespace BlockfallSkies
             float wingHealth = Mathf.Clamp((left + right) * 0.5f, 0.35f, 1f);
             float asymmetryDrift = (right - left) * 28f;
 
-            float baseMax = _isHeavyCargo ? 52f : maxSpeed;
-            float baseCruise = _isHeavyCargo ? 36f : cruiseSpeed;
-            float baseMin = _isHeavyCargo ? 0f : minSpeed;
-            float basePitch = _isHeavyCargo ? 28f : pitchSpeed;
-            float baseRoll = _isHeavyCargo ? 55f : rollSpeed;
-            float baseYaw = _isHeavyCargo ? 20f : yawFromRoll;
-            float baseRudder = _isHeavyCargo ? 16f : rudderYawSpeed;
+            float baseMax = _isHeavyCargo ? 68f : maxSpeed;
+            float baseCruise = _isHeavyCargo ? 46f : cruiseSpeed;
+            float onRunwayNow = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f && transform.position.y < 10f) ? 1f : 0f;
+            float baseMin = _isHeavyCargo ? (onRunwayNow > 0.5f ? 0f : 26f) : minSpeed;
+            float basePitch = _isHeavyCargo ? 26f : pitchSpeed;
+            float baseRoll = _isHeavyCargo ? 48f : rollSpeed;
+            float baseYaw = _isHeavyCargo ? 18f : yawFromRoll;
+            float baseRudder = _isHeavyCargo ? 14f : rudderYawSpeed;
 
             float effectiveMax = Mathf.Lerp(baseCruise, baseMax, _plane.EngineRatio);
             _speed = Mathf.Clamp(_speed + throttleIn * (_isHeavyCargo ? 18f : 36f) * Time.deltaTime, baseMin, effectiveMax);
@@ -219,9 +220,9 @@ namespace BlockfallSkies
             float bankAmount = -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad);
             transform.Rotate(Vector3.up, bankAmount * baseYaw * Time.deltaTime, Space.World);
 
-            // Move forward & clamp floor (runway deck at 3.0m when on Airbase Runway 01, else 12m sea floor)
+            // Move forward & clamp floor (runway deck at 3.0m when on Airbase Runway 01, else 14m sea floor)
             transform.position += transform.forward * (_speed * Time.deltaTime);
-            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f) ? 3.0f : 12f;
+            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f) ? 3.0f : 14f;
             if (transform.position.y < floorY)
             {
                 Vector3 p = transform.position;
