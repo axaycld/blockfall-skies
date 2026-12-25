@@ -389,7 +389,54 @@ namespace BlockfallSkies
             _outer = Models.AddMesh(null, "Beam", Models.Tube(true, 46f, 40f), Models.FxMat(3, true, Color.white), new(transform.position.x, 0f, transform.position.z), new(1f, h, 1f));
             _inner = Models.AddMesh(null, "BeamCore", Models.Tube(true, 20f, 18f), Models.FxMat(3, true, Color.white), new(transform.position.x, 0f, transform.position.z), new(1f, h, 1f));
             for (int k = 0; k < 4; k++) { Vector3 p = transform.TransformPoint(Quaternion.Euler(0f, k * 90f, 0f) * new Vector3(204f, -50f, 0f)); _side[k] = Models.AddMesh(null, "SideBeam", Models.Tube(true, 9f, 9f), Models.FxMat(5, true, Color.white), p + Vector3.down * 260f, new(1f, 260f, 1f)); }
-            Apply();
+            Apply(); Dress();
+        }
+
+        // -- Life: hover, breathing beams, block rings climbing the beam, and tenders circling the platform ------
+        private const int Rings = 5, Tenders = 5; private readonly MeshRenderer[] _ring = new MeshRenderer[Rings], _tender = new MeshRenderer[Tenders], _lamp = new MeshRenderer[Tenders]; private Quaternion _level; private float _sink; private int _look = -1; private static Mesh _ringMesh, _hullMesh, _lampMesh;
+        private const float Period = 120f; private readonly MeshRenderer[] _flow = new MeshRenderer[3], _pulse = new MeshRenderer[2]; private float _foot, _kick; private bool _wet;
+
+        /// <summary>A column of loose blocks that repeats every Period metres, so sliding it upward never shows a seam.</summary>
+        private static void Column(List<(Vector3, Vector3, Quaternion)> into, Vector3 at, float height, float r0, float r1, float size, int per, int seed)
+        {
+            var rng = new System.Random(seed); float R() => (float)rng.NextDouble(); var one = new List<(Vector3 p, Vector3 s, Quaternion q)>(); for (int i = 0; i < per; i++) { float a = i * 2.4f + R(), r = Mathf.Lerp(r0, r1, R()), s = size * Mathf.Lerp(.45f, 1.2f, R()); one.Add((new Vector3(Mathf.Sin(a) * r, (i + R()) / per * Period, Mathf.Cos(a) * r), new Vector3(s, s * Mathf.Lerp(1f, 3.2f, R()), s), Quaternion.Euler(0f, R() * 90f, 0f))); }
+            for (float y = -Period; y < height - Period * .5f; y += Period) foreach (var b in one) if (y + b.p.y < height - Period) into.Add((at + b.p + Vector3.up * y, b.s, b.q));
+        }
+
+        private void Dress()
+        {
+            _level = transform.rotation; if (_ringMesh == null)
+            {
+                var l = new List<(Vector3, Vector3, Quaternion)>(); for (int k = 0; k < 12; k++) { var q = Quaternion.Euler(0f, k * 30f, 0f); l.Add((q * new Vector3(0f, 0f, 72f), new Vector3(k % 3 == 0 ? 24f : 14f, k % 3 == 0 ? 10f : 6f, 8f), q)); } _ringMesh = BoxMesh.Build(l);
+                _hullMesh = BoxMesh.Build(new() { (Vector3.zero, new(8f, 5f, 20f), Quaternion.identity), (new(0f, 4f, -4f), new(6f, 3f, 9f), Quaternion.identity), (new(11f, 0f, -3f), new(7f, 3f, 9f), Quaternion.identity), (new(-11f, 0f, -3f), new(7f, 3f, 9f), Quaternion.identity) }); _lampMesh = BoxMesh.Build(new() { (new(0f, 0f, 11f), new(4f, 2.5f, 2f), Quaternion.identity), (new(11f, 0f, -8.5f), new(5f, 2f, 2f), Quaternion.identity), (new(-11f, 0f, -8.5f), new(5f, 2f, 2f), Quaternion.identity) });
+            }
+            _foot = Mathf.Max(World.Surface(_home), Solids.Top(new Vector3(_home.x, 0f, _home.z), 20f)); if (_foot > _home.y - 100f) _foot = World.Surface(_home); _wet = World.Height(_home.x, _home.z) < 0f; float tall = _home.y - 30f;
+            for (int i = 0; i < 2; i++) { var l = new List<(Vector3, Vector3, Quaternion)>(); Column(l, Vector3.zero, tall, i == 0 ? 20f : 44f, i == 0 ? 40f : 58f, i == 0 ? 6f : 4f, 16, Index * 7 + i); _flow[i] = Models.AddMesh(null, "BeamBlocks", BoxMesh.Build(l), Models.Mat("EmRing"), new(_home.x, 0f, _home.z), Vector3.one); }
+            { var l = new List<(Vector3, Vector3, Quaternion)>(); for (int k = 0; k < 4; k++) { Vector3 o = _level * Quaternion.Euler(0f, k * 90f, 0f) * new Vector3(204f, 0f, 0f); Column(l, o, 500f, 9f, 16f, 2.6f, 9, k); } _flow[2] = Models.AddMesh(null, "SideBlocks", BoxMesh.Build(l), Models.Mat("EmRing"), new(_home.x, _home.y - 560f, _home.z), Vector3.one); }
+            for (int i = 0; i < 2; i++) _pulse[i] = Models.AddMesh(null, "FootRing", _ringMesh, Models.Mat("EmRing"), _home, Vector3.one);
+            for (int i = 0; i < Rings; i++) _ring[i] = Models.AddMesh(null, "BeamRing", _ringMesh, Models.Mat("EmRing"), _home, Vector3.one);
+            for (int i = 0; i < Tenders; i++) { _tender[i] = Models.AddMesh(null, "Tender", _hullMesh, Models.Mat("Paint2"), _home, Vector3.one); _lamp[i] = Models.AddMesh(_tender[i].transform, "Lamps", _lampMesh, Models.Mat("EmWarm"), Vector3.zero, Vector3.one); }
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime, t = Time.time + Index * 7.3f; if (_ring[0] == null || dt <= 0f) return; bool on = _power > .01f; float sag = (1f - _power) * 60f; _sink = on ? sag : Mathf.MoveTowards(_sink, sag, 16f * dt);
+            transform.SetPositionAndRotation(_home + Vector3.down * _sink + Vector3.up * (4.5f * Mathf.Sin(t * .42f) * _power), Quaternion.Euler(.7f * Mathf.Sin(t * .31f) * _power, 0f, .7f * Mathf.Cos(t * .27f) * _power) * _level);
+            int look = !on ? 0 : Alert > .5f ? 2 : 1; if (look != _look) { _look = look; foreach (var set in new[] { _ring, _flow, _pulse }) foreach (var r in set) { r.enabled = on; r.sharedMaterial = Models.Mat(look == 2 ? "EmRed" : "EmRing"); } for (int i = 0; i < Tenders; i++) { _tender[i].enabled = _lamp[i].enabled = on; _lamp[i].sharedMaterial = Models.Mat(look == 2 ? "EmRed" : "EmWarm"); } }
+            if (!on) return; float top = transform.position.y - 60f, breath = 1f + .16f * Mathf.Sin(t * 1.9f) + .06f * Mathf.Sin(t * 5.3f); Apply(breath); _outer.transform.localScale = new Vector3(.96f + .04f * breath, _outer.transform.localScale.y, .96f + .04f * breath);
+            for (int i = 0; i < Rings; i++) { float k = Mathf.Repeat(t * .055f + i / (float)Rings, 1f), s = Mathf.SmoothStep(0f, 1f, Mathf.Min(k * 7f, (1f - k) * 9f)) * Mathf.Lerp(1.15f, .8f, k); _ring[i].transform.SetPositionAndRotation(new Vector3(_home.x, k * top, _home.z), Quaternion.Euler(0f, t * (i % 2 == 0 ? 22f : -30f), 0f)); _ring[i].transform.localScale = new Vector3(s, Mathf.Max(.01f, s), s); }
+            for (int i = 0; i < 2; i++) _flow[i].transform.SetPositionAndRotation(new Vector3(_home.x, Mathf.Repeat(t * (i == 0 ? 95f : 60f), Period), _home.z), Quaternion.Euler(0f, t * (i == 0 ? 14f : -20f), 0f)); _flow[2].transform.position = new Vector3(_home.x, _home.y - 560f + Mathf.Repeat(t * 70f, Period), _home.z);
+            // Where the beam lands: rings of blocks run outward, and it tears up spray or dust
+            for (int i = 0; i < 2; i++) { float k = Mathf.Repeat(t * .3f + i * .5f, 1f), s = Mathf.Lerp(.75f, 2.7f, k); _pulse[i].transform.SetPositionAndRotation(new Vector3(_home.x, _foot + 2f, _home.z), Quaternion.Euler(0f, i * 15f + t * 6f, 0f)); _pulse[i].transform.localScale = new Vector3(s, (1f - k) * .9f + .02f, s); }
+            Vector3 foot = new(_home.x, _foot, _home.z); if (CameraRig.Instance != null && (CameraRig.Instance.Cam.transform.position - foot).sqrMagnitude < 1.2e7f) for (_kick += dt * 34f; _kick >= 1f; _kick -= 1f)
+            {
+                float a = Random.value * Mathf.PI * 2f; Vector3 o = new(Mathf.Sin(a), 0f, Mathf.Cos(a)); Fx.Mist(foot + o * Random.Range(40f, 58f) + Vector3.up * 2f, o * Random.Range(10f, 30f) + Vector3.up * Random.Range(22f, 48f), Random.Range(4f, 10f), Random.Range(1.1f, 2f), _wet ? Color.Lerp(new Color(.6f, .85f, .95f, .8f), new Color(.97f, 1f, 1f, .9f), Random.value) : new Color(.56f, .5f, .42f, .5f));
+            }
+            for (int i = 0; i < Tenders; i++)
+            {
+                float r = 285f + i * 24f, w = (i % 2 == 0 ? 1f : -1f) * (34f + i * 5f) / r, a = t * w + i * 2.1f; Vector3 off = new(Mathf.Sin(a) * r, -30f + i * 26f + 14f * Mathf.Sin(t * .37f + i), Mathf.Cos(a) * r), ahead = new Vector3(Mathf.Cos(a), 0f, -Mathf.Sin(a)) * Mathf.Sign(w);
+                _tender[i].transform.SetPositionAndRotation(_home + off, Quaternion.LookRotation(ahead) * Quaternion.Euler(0f, 0f, w > 0f ? -14f : 14f));
+            }
         }
 
         public void SetAlert(float a) { Alert = a; Atmosphere.SetCitadelAlert(Index, a); if (_outer != null) Apply(); }
@@ -403,11 +450,11 @@ namespace BlockfallSkies
             foreach (var kv in _lit) { if (kv.Key == null) continue; var a = (Material[])kv.Value.Clone(); if (!on) for (int i = 0; i < a.Length; i++) if (a[i] != null && a[i].name.StartsWith("Em")) a[i] = Models.Mat("Dark"); kv.Key.sharedMaterials = a; }
         }
 
-        public void SetPower(float p) { _power = p; if (_outer == null) return; Glow(p > .01f); transform.position = _home + Vector3.down * (1f - p) * 60f; foreach (var r in new[] { _outer, _inner }) r.enabled = p > .01f; foreach (var r in _side) r.enabled = p > .01f; Atmosphere.SetCitadelAlert(Index, Alert, p); if (p > .01f) Apply(); }
+        public void SetPower(float p) { _power = p; if (_outer == null) return; Glow(p > .01f); foreach (var r in new[] { _outer, _inner }) r.enabled = p > .01f; foreach (var r in _side) r.enabled = p > .01f; Atmosphere.SetCitadelAlert(Index, Alert, p); if (p > .01f) Apply(); }
 
-        private void Apply()
+        private void Apply(float breath = 1f)
         {
-            Color c = Color.Lerp(new Color(.22f, .62f, 1f), new Color(1f, .12f, .04f), Alert) * _power;
+            Color c = Color.Lerp(new Color(.22f, .62f, 1f), new Color(1f, .12f, .04f), Alert) * (_power * breath);
             _mpb.SetColor("_Color", (c * .9f)); _outer.SetPropertyBlock(_mpb); _mpb.SetColor("_Color", (c + Color.white * .4f) * 1.8f); _inner.SetPropertyBlock(_mpb); foreach (var s in _side) s.SetPropertyBlock(_mpb);
         }
     }

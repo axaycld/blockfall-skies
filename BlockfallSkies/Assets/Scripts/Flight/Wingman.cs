@@ -2,6 +2,21 @@ using UnityEngine;
 
 namespace BlockfallSkies
 {
+    /// <summary>Engine flames of an allied jet: they flicker, and stretch with the throttle like the player's.</summary>
+    public class Burner : MonoBehaviour
+    {
+        /// <summary>0 idle, 1 full afterburner.</summary>
+        public float Throttle = .72f; private readonly System.Collections.Generic.List<Transform> _flames = new(); private Vector3 _last; private bool _seen, _set; private float _hold;
+        public void Light(Color c) { foreach (float x in new[] { -.74f, .74f }) _flames.Add(Models.AddFlame(transform, new Vector3(x, 0f, -8.4f), .5f, 4f, c)); }
+        /// <summary>Fixes the throttle instead of reading it from the jet's speed.</summary>
+        public void Set(float k) { _set = true; Throttle = k; }
+        private void LateUpdate()
+        {
+            float dt = Time.deltaTime; if (dt <= 0f) return; if (!_set) { float v = _seen ? (transform.position - _last).magnitude / dt : 170f; _last = transform.position; _seen = true; Throttle = Mathf.Lerp(Throttle, Mathf.Lerp(.55f, 1f, Mathf.InverseLerp(110f, 260f, v)), 2f * dt); }
+            _hold = Mathf.Lerp(_hold, .8f + Throttle * Throttle * 7f, 6f * dt); foreach (var f in _flames) { var s = f.localScale; s.z = _hold * Random.Range(.88f, 1.1f); f.localScale = s; }
+        }
+    }
+
     /// <summary>Friendly fighter: holds formation, and breaks off to attack nearby contacts in combat.</summary>
     public class Wingman : MonoBehaviour
     {
@@ -16,8 +31,7 @@ namespace BlockfallSkies
 
         public static GameObject Dress(Transform parent, Livery livery = Livery.Valmora)
         {
-            var b = Models.Spawn("Squadron_Fighter", parent, livery); foreach (float x in new[] { -.74f, .74f }) Models.AddFlame(b.transform, new Vector3(x, 0f, -8.4f), .42f, 5f, new Color(.45f, .65f, 1f));
-            Models.AddTrail(parent, new Vector3(0f, 0f, -8f), 1.2f, .5f, 2f, new Color(1f, 1f, 1f, .25f), new Color(1f, 1f, 1f, 0f)); return b;
+            var b = Models.Spawn("Squadron_Fighter", parent, livery); b.AddComponent<Burner>().Light(new Color(1f, .42f, .1f)); return b;
         }
 
         private void Update()

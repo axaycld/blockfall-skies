@@ -294,11 +294,11 @@ namespace BlockfallSkies
             if (gp != null)
             {
                 Vector2 rs = gp.rightStick.ReadValue();
-                if (rs.sqrMagnitude > 0.04f)
+                float push = Mathf.InverseLerp(.15f, .95f, rs.magnitude); if (push > 0f)
                 {
                     looking = true;
                     ActiveInput = InputDeviceType.Gamepad;
-                    angles = new Vector2(rs.x * 135f, -rs.y * 50f);
+                    rs = rs.normalized * push; angles = Vector2.Lerp(angles, new Vector2(rs.x * 135f, -rs.y * 50f), 1f - Mathf.Exp(-10f * Time.deltaTime));
                 }
             }
 
@@ -327,7 +327,7 @@ namespace BlockfallSkies
             }
 
             IsFreeLooking = looking;
-            FreeLookAngles = looking ? angles : Vector2.Lerp(FreeLookAngles, Vector2.zero, 8f * Time.deltaTime);
+            FreeLookAngles = looking ? angles : Vector2.Lerp(FreeLookAngles, Vector2.zero, 1f - Mathf.Exp(-5f * Time.deltaTime));
         }
 
         private void FireGuns()
