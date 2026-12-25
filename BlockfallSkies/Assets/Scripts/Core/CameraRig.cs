@@ -57,7 +57,7 @@ namespace BlockfallSkies
         /// <summary>From behind the player, framing a large distant subject. Points are (side, up, back).</summary>
         public void Frame(Transform subject, Vector3 from, Vector3 to, float length) { Set(Shot.Frame, Wipe.Dissolve, .9f); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = 58f; _f1 = 50f; }
 
-        public void Shake(float k) => _shake = Mathf.Min(1f, Mathf.Max(_shake, k));
+        public void Shake(float k) => _shake = !Options.Shake ? 0f : Mathf.Min(1f, Mathf.Max(_shake, k));
 
         // -- Transitions --------------------------------------------------------------------------------
         /// <summary>Keeps the last image of the outgoing shot on screen and fades it away over the new one.</summary>
@@ -79,6 +79,10 @@ namespace BlockfallSkies
             var gm = GameLoopManager.Instance; if (gm == null || gm.Player == null || Time.deltaTime <= 0f) return; float dt = Time.deltaTime; Fade(Mathf.Min(dt, .05f)); _time += dt; Transform p = gm.Player.transform, c = Cam.transform; Vector3 pos; Quaternion rot; float fov;
             if (gm.State == LoopState.Briefing)
             {
+                if (GameMenu.JetShot)
+                {
+                    float t = Time.time * .09f; Vector3 jet = GameMenu.JetSpot; pos = jet + new Vector3(-7f + 5f * Mathf.Sin(t), 4f + 1.5f * Mathf.Sin(t * 1.3f), -25f); rot = Quaternion.LookRotation(jet + new Vector3(-8.5f, 1f, 0f) - pos); bool far = (c.position - pos).sqrMagnitude > 1e4f; c.SetPositionAndRotation(far ? pos : Vector3.Lerp(c.position, pos, 2f * dt), far ? rot : Quaternion.Slerp(c.rotation, rot, 2f * dt)); Cam.fieldOfView = 52f; _shot = Shot.Move; _p0 = _p1 = c.position; _l0 = _l1 = jet; _f0 = _f1 = 52f; return;
+                }
                 bool hosp = gm.CurrentMissionNumber == 3; float a = Time.time * .035f + 3.6f; Vector3 focus = hosp ? World.Hospital + Vector3.up * 30f : new Vector3(250f, 190f, 1900f); float r = hosp ? 520f : 1900f; pos = focus + new Vector3(Mathf.Sin(a) * r, hosp ? 130f : 260f, Mathf.Cos(a) * r); pos.y = Mathf.Max(pos.y, World.Surface(pos) + 60f, Solids.Top(pos, 60f) + 40f); c.position = Vector3.Lerp(c.position, pos, (c.position - pos).sqrMagnitude > 4e6f ? 1f : 2f * dt); c.rotation = Quaternion.LookRotation(focus - c.position); Cam.fieldOfView = 55f; _shot = Shot.Move; _p0 = _p1 = c.position; _l0 = _l1 = focus; _f0 = _f1 = 55f; return;
             }
             if (_shot is Shot.Ride or Shot.Orbit or Shot.Frame or Shot.Track && _subject == null) Chase();

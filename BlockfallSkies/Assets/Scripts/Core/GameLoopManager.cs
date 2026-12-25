@@ -72,7 +72,10 @@ namespace BlockfallSkies
             gameObject.AddComponent<GameHUD>();
         }
 
-        private void Start() => ShowBriefing(Story.Next);
+        private void Start() => ShowTitle();
+
+        /// <summary>Main menu, with the fighter hanging over the bay at dawn.</summary>
+        public void ShowTitle() { ShowBriefing(Story.Next); Player.SetCargoHandling(false); PlayerPlane.BuildFighter(); Atmosphere.Instance.Set(TimeOfDay.Dawn); GameMenu.Home = MenuPage.Title; }
 
         private void OnDestroy()
         {
@@ -102,7 +105,7 @@ namespace BlockfallSkies
             Player.ResetFlight(new Vector3(0f, 900f, -6000f), Quaternion.identity);
             Atmosphere.Instance.Set(missionNum switch { 1 or 6 or 9 => TimeOfDay.Dusk, 2 or 5 or 8 => TimeOfDay.Dawn, 3 or 7 or 10 => TimeOfDay.Night, _ => TimeOfDay.Day });
 
-            (BriefingTitle, BriefingBody) = Briefing(missionNum);
+            (BriefingTitle, BriefingBody) = Briefing(missionNum); GameMenu.Home = MenuPage.Brief;
         }
 
         private static (string, string) Briefing(int n) => n switch
@@ -123,7 +126,7 @@ namespace BlockfallSkies
 
         public void LaunchFromBriefing() => StartMission(CurrentMissionNumber);
         public void RestartMission() => StartMission(CurrentMissionNumber);
-        public void NextChapter() => ShowBriefing(IsRun ? SalvageRun.Mode : CurrentMissionNumber is >= 1 and < Story.Chapters ? CurrentMissionNumber + 1 : 0);
+        public void NextChapter() { if (IsRun) ShowBriefing(SalvageRun.Mode); else if (CurrentMissionNumber is >= 1 and < Story.Chapters) ShowBriefing(CurrentMissionNumber + 1); else ShowTitle(); }
         public void ResetCampaignFromBeginning() { Story.Clear(); SalvageBlocks = 0; HullBonus = 0f; CratesLost = -1; ShowBriefing(1); }
 
         public void StartMission(int number)

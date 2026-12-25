@@ -62,9 +62,9 @@ namespace BlockfallSkies
         {
             return (ActiveInput, key) switch
             {
-                (InputDeviceType.Gamepad, "Takeoff") => "Hold RT (Throttle) + Pull Left Stick Back to Take Off",
-                (InputDeviceType.Touch, "Takeoff")   => "Slide Throttle Up + Pull Virtual Stick Down to Take Off",
-                (_, "Takeoff")                       => "Hold SHIFT (Throttle) + Hold S (Pull Up) to Take Off",
+                (InputDeviceType.Gamepad, "Takeoff") => $"Hold RT (Throttle) + {(Options.InvertPitch ? "Push Left Stick Forward" : "Pull Left Stick Back")} to Take Off",
+                (InputDeviceType.Touch, "Takeoff")   => $"Slide Throttle Up + {(Options.InvertPitch ? "Push Virtual Stick Up" : "Pull Virtual Stick Down")} to Take Off",
+                (_, "Takeoff")                       => $"Hold SHIFT (Throttle) + Hold {(Options.InvertPitch ? "W" : "S")} (Pull Up) to Take Off",
 
                 (InputDeviceType.Gamepad, "Flight")  => "Left Stick = Pitch/Roll • LB/RB = Yaw",
                 (InputDeviceType.Touch, "Flight")    => "Virtual Stick = Steer • Slider = Speed",
@@ -80,7 +80,7 @@ namespace BlockfallSkies
 
                 (InputDeviceType.Gamepad, "HighG")   => "LT+RT + pull",
                 (InputDeviceType.Touch, "HighG")     => "HIGH-G + pull",
-                (_, "HighG")                         => "C + S",
+                (_, "HighG")                         => Options.InvertPitch ? "C + W" : "C + S",
 
                 (InputDeviceType.Gamepad, "Flare")   => "X",
                 (InputDeviceType.Touch, "Flare")     => "FLARE Btn",
@@ -270,7 +270,7 @@ namespace BlockfallSkies
             if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed && (Application.isMobilePlatform || Gamepad.current == null))
                 ActiveInput = InputDeviceType.Touch;
 
-            pitch = Mathf.Clamp(pitch, -1f, 1f);
+            pitch = Mathf.Clamp(pitch, -1f, 1f) * (Options.InvertPitch ? -1f : 1f);
             roll = Mathf.Clamp(roll, -1f, 1f);
             yaw = Mathf.Clamp(yaw, -1f, 1f);
             throttle = Mathf.Clamp(throttle, -1f, 1f);
