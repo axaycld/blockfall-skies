@@ -22,7 +22,7 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - Chapter 1 ke drones aur Chapter 2 aasaan kiye; EASY / NORMAL / HARD.
 - Settings: GRAPHICS LOW / MEDIUM / HIGH, REDUCE FLASHING.
 
-## Performance (Unity editor, GTX 1650 Ti, 1280x720 ke aas-paas)
+## Performance (Unity editor, GTX 1650 Ti, 1080p se kam resolution)
 | | LOW | MEDIUM | HIGH |
 |---|---|---|---|
 | FPS | 161 | 154 | 117 |
