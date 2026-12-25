@@ -49,7 +49,7 @@ Shader "BlockfallSkies/Fx"
                         c.rgb = _Color.rgb * (heat > .8 ? float3(1, .86, .52) * 1.7 : heat > .6 ? float3(1, .56, .14) * 1.25 : heat > .4 ? float3(1, .28, .04) * .85 : float3(.55, .08, .015) * .5) * (.85 + .3 * Hash21(floor(i.uv.xy * grid) + rnd));
                     }
                 }
-                else if (_Shape < 1.5) { a = saturate(1 - r); a = a * a * a + .6 * pow(a, 9); }
+                else if (_Shape < 1.5) { float2 b = (floor(i.uv.xy * 24) + .5) / 12 - 1; a = saturate(1 - length(b)); a = a * a * a + .6 * pow(a, 9); }
                 else if (_Shape < 2.5) { a = saturate(1 - abs(q.y)); a *= a; }
                 else if (_Shape > 7.5) a = 1;
                 else if (_Shape > 6.5) { float2 b = (floor(i.uv.xy * 44) + .5) / 22 - 1; float br = length(b); a = smoothstep(.84, .95, br) * step(br, .97) * .6; }
@@ -59,7 +59,7 @@ Shader "BlockfallSkies/Fx"
                     if (_Shape < 3.5) { float n = Fbm2(float2(i.uv.x * 9, i.uv.y * 14 - _Time.y * 1.6), 3); a = pow(e, 2.6) * (.45 + .9 * n) * smoothstep(0, .05, i.uv.y) * smoothstep(1, .95, i.uv.y);
                         float2 sc = float2(i.uv.x * 14, i.uv.y * 70 + _Time.y * (1.5 + .2)); float2 si = floor(sc), sf = abs(frac(sc) - .5); float sp = step(.90, Hash21(si + 3)) * step(max(sf.x, sf.y), .10 + .16 * Hash21(si + 9)); a += sp * e * 1.2; c.rgb *= 1 + 2.5 * sp; }
                     else if (_Shape > 4.5) a = pow(e, 2) * pow(saturate(i.uv.y), 1.6) * .9;
-                    else { float sh = .75 + .35 * sin(i.uv.y * 34 - _Time.y * 50); a = pow(e, 1.4) * pow(1 - i.uv.y, 1.6) * sh; soft = 1; }
+                    else { float k = floor(i.uv.y * 6), fl = Hash21(float2(k * 7.3 + 1, floor(_Time.y * 18))); c.rgb = lerp(c.rgb, max(c.r, max(c.g, c.b)) * float3(1, .82, .5), saturate(.6 - k * .3)) * (.65 + .5 * fl) * (1 - k * .1); a = .62 - k * .07; soft = 1; }
                 }
                 if (_Lit > .5) c.rgb *= _AtHorizon * .9 + _AtZenith * .5 + _AtSunCol * .55 * saturate(_AtSunDir.y * 4 + .25) + .015 + (_Shape < .5 ? float3(.20, .24, .33) * _AtParams.w : 0);
                 float fogKeep = exp(-pow(distance(i.ws, _WorldSpaceCameraPos) * _AtParams.z * .8, 1.35));

@@ -169,7 +169,7 @@ namespace BlockfallSkies
         public void FailCampaignMission(string summary) { State = LoopState.Lost; EndSummaryText = summary; }
         public void TriggerCheckpointToast() => CheckpointToastTimer = 2.6f;
         public void Shake(float k) => CameraRig.Instance.Shake(k);
-        public void NotifyHit(bool kill) { if (kill) { LastKillTime = Time.time; Sfx.Ui(Sfx.Clip.Kill, .6f); } else LastHitTime = Time.time; }
+        public void NotifyHit(bool kill) { if (kill) { LastKillTime = Time.time; Sfx.Ui(Sfx.Clip.Kill, .4f); } else LastHitTime = Time.time; }
 
         public void SetPaused(bool on)
         {

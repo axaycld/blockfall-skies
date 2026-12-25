@@ -130,16 +130,9 @@ namespace BlockfallSkies
         {
             string key = $"ring{R}{r}";
             if (Meshes.TryGetValue(key, out var mesh) && mesh != null) return mesh;
-            const int n = 72, m = 10;
-            var v = new List<Vector3>(); var nn = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
-            for (int i = 0; i <= n; i++)
-            for (int j = 0; j <= m; j++)
-            {
-                float a = i * Mathf.PI * 2f / n, b = j * Mathf.PI * 2f / m; var rad = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f); var nm = rad * Mathf.Cos(b) + Vector3.forward * Mathf.Sin(b);
-                v.Add(rad * R + nm * r); nn.Add(nm); c.Add(Color.white);
-                if (i < n && j < m) { int o = i * (m + 1) + j; t.AddRange(new[] { o, o + m + 1, o + 1, o + 1, o + m + 1, o + m + 2 }); }
-            }
-            mesh = new Mesh { name = key }; mesh.SetVertices(v); mesh.SetNormals(nn); mesh.SetColors(c); mesh.SetTriangles(t, 0); mesh.RecalculateBounds();
+            int n = Mathf.Clamp(Mathf.CeilToInt(Mathf.PI * R / r), 16, 96); var l = new List<(Vector3, Vector3, Quaternion)>();
+            for (int i = 0; i < n; i++) { float a = i * Mathf.PI * 2f / n; l.Add((new Vector3(Mathf.Round(Mathf.Cos(a) * R / r) * r, Mathf.Round(Mathf.Sin(a) * R / r) * r, 0f), Vector3.one * (2f * r), Quaternion.identity)); }
+            mesh = BoxMesh.Build(l); mesh.name = key;
             return Meshes[key] = mesh;
         }
 
@@ -151,9 +144,17 @@ namespace BlockfallSkies
             return r;
         }
 
+        /// <summary>Six square blocks along -z, each smaller than the last, with the block's place along the flame in uv.y.</summary>
+        private static Mesh BlockFlame()
+        {
+            if (Meshes.TryGetValue("flame", out var mesh) && mesh != null) return mesh;
+            var l = new List<(Vector3, Vector3, Quaternion)>(); for (int k = 0; k < 6; k++) { float w = 1.7f * (1f - .15f * k); l.Add((new Vector3(0f, 0f, -(k + .5f) / 6f), new Vector3(w, w, .135f), Quaternion.identity)); }
+            mesh = BoxMesh.Build(l); var uv = new Vector2[mesh.vertexCount]; int per = uv.Length / 6; for (int i = 0; i < uv.Length; i++) uv[i] = new Vector2(.5f, (i / per + .5f) / 6f); mesh.uv = uv; mesh.name = "flame"; return Meshes["flame"] = mesh;
+        }
+
         /// <summary>Afterburner flame. Scale its z to change length.</summary>
         public static Transform AddFlame(Transform parent, Vector3 pos, float radius, float length, Color colour) =>
-            AddMesh(parent, "Flame", Tube(false, 1f, .15f), FxMat(4, true, colour * 3f), pos, new Vector3(radius, radius, length)).transform;
+            AddMesh(parent, "Flame", BlockFlame(), FxMat(4, false, colour * 2.6f), pos, new Vector3(radius, radius, length)).transform;
 
         public static TrailRenderer AddTrail(Transform parent, Vector3 pos, float time, float w0, float w1, Color c0, Color c1, bool additive = false)
         {

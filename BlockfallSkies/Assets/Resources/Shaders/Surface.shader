@@ -30,14 +30,15 @@ Shader "BlockfallSkies/Surface"
         CBUFFER_END
         #define BFS_CLIP_FN VoxelClip
         #include "Include/LitPasses.hlsl"
-        float VoxelGap(Varyings i, out float3 c, out float vx)
+        // id is a whole number per block: hashing the block centre in metres gave every pixel its own value
+        float VoxelGap(Varyings i, out float3 c, out float3 id, out float vx)
         {
-            vx = i.uv.x > 5 ? i.uv.x - 10 : .5; c = (floor(i.os / vx - i.on * .5 + 1e-3) + .5) * vx;
-            return HoleDist(c) + (Hash21(c.xz * 3.7 + c.y * 9.1) - .5) * vx * 1.6;
+            vx = i.uv.x > 5 ? round((i.uv.x - 10) * 1000) / 1000 : .5; id = floor(i.os / vx - i.on * .5 + 1e-3); c = (id + .5) * vx;
+            return HoleDist(c) + (Hash21(id.xz * 3.7 + id.y * 9.1) - .5) * vx * 1.6;
         }
         void VoxelClip(Varyings i)
         {
-            if (_HoleInfo.w < .5) return; float3 c; float vx; float gap = VoxelGap(i, c, vx); float j = (Hash21(c.yz * 5.3) - .5) * vx * 3;
+            if (_HoleInfo.w < .5) return; float3 c, id; float vx; float gap = VoxelGap(i, c, id, vx); float j = (Hash21(id.yz * 5.3) - .5) * vx * 3;
             bool wing = (c.x + j < _HoleInfo.y || c.x + j > _HoleInfo.z) && c.z > _HoleInfo2.x;
             clip(gap < 0 || (_HoleInfo.w > 1.5 ? !wing : wing) ? -1 : 1);
         }
@@ -78,8 +79,8 @@ Shader "BlockfallSkies/Surface"
             if (_HoleInfo.w > .5)
             {
                 // Charred, glowing rim around each hole and a dark interior seen through it
-                float3 hc; float hv; float gap = VoxelGap(i, hc, hv), rim = saturate(1 - gap / (hv * 2.2)); s.albedo = lerp(s.albedo, .015, rim * .85); s.metallic *= 1 - rim;
-                s.emission += float3(1, .28, .05) * 2.2 * rim * step(.72, Hash21(hc.xy * 7 + hc.z));
+                float3 hc, hi; float hv; float gap = VoxelGap(i, hc, hi, hv), rim = saturate(1 - gap / (hv * 2.2)); s.albedo = lerp(s.albedo, .015, rim * .85); s.metallic *= 1 - rim;
+                s.emission += float3(1, .28, .05) * 1.8 * rim * step(.80, Hash21(hi.xy * 7 + hi.z * 3.1));
                 if (dot(N, _WorldSpaceCameraPos - i.ws) < 0) { N = -N; s.albedo *= .22; s.emission *= .4; }
             }
         }

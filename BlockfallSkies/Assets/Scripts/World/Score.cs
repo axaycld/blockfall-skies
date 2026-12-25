@@ -28,9 +28,9 @@ namespace BlockfallSkies
 
         private void Update()
         {
-            var gm = GameLoopManager.Instance; if (gm == null) return; Mood want = _set ?? (gm.State == LoopState.Briefing || gm.State == LoopState.Won ? Mood.Home : gm.State == LoopState.Lost ? Mood.Grief : gm.CombatActive ? Mood.Battle : Mood.Tension);
+            var gm = GameLoopManager.Instance; if (gm == null) return; Mood want = gm.State == LoopState.Lost ? Mood.Grief : _set ?? (gm.State == LoopState.Briefing || gm.State == LoopState.Won ? Mood.Home : gm.CombatActive ? Mood.Battle : Mood.Tension);
             if (want != _now && (want == Mood.Silence || Ready(want))) { _now = want; (_a, _b) = (_b, _a); if (want != Mood.Silence) { _a.clip = _clips[want]; _a.volume = 0f; _a.Play(); } }
-            float dt = Time.unscaledDeltaTime, full = (_now is Mood.Battle or Mood.Finale ? .3f : .42f) * (gm.IsPaused ? .4f : 1f); _a.volume = Mathf.MoveTowards(_a.volume, _now == Mood.Silence ? 0f : full * Sfx.MusicVolume * Mathf.Lerp(.45f, 1f, Sfx.Duck), .45f * dt); _b.volume = Mathf.MoveTowards(_b.volume, 0f, .3f * dt); if (_b.volume <= 0f && _b.isPlaying) _b.Stop();
+            float dt = Time.unscaledDeltaTime, full = (_now == Mood.Battle ? .52f : .42f) * (gm.IsPaused ? .4f : 1f); _a.volume = Mathf.MoveTowards(_a.volume, _now == Mood.Silence ? 0f : full * Sfx.MusicVolume * Mathf.Lerp(.65f, 1f, Sfx.Duck), .45f * dt); _b.volume = Mathf.MoveTowards(_b.volume, 0f, .3f * dt); if (_b.volume <= 0f && _b.isPlaying) _b.Stop();
         }
 
         private bool Ready(Mood m) { if (_clips.ContainsKey(m)) return true; var w = _work[m]; if (!w.IsCompletedSuccessfully) return false; var c = AudioClip.Create(m.ToString(), w.Result.Length, 1, Rate, false); c.SetData(w.Result, 0); _clips[m] = c; _work.Remove(m); return true; }
@@ -65,7 +65,7 @@ namespace BlockfallSkies
                     case Mood.Tension: Pad(o, 4f, c[0] - 12, .09f); Pad(o, 4f, c[0] - 5, .035f); for (int i = 0; i < 8; i++) Bass(o + i * .5f, .5f, c[0] - 12 + (i == 7 ? 1 : 0), i % 4 == 0 ? .16f : .08f); if (b % 4 == 2) foreach (var (at, _, note) in tune) Piano(o + at, note, .1f); if (b % 2 == 1) Kick(o + 3.5f, .3f); break;
                     default:
                         bool fin = m == Mood.Finale; for (int i = 0; i < 16; i++) { Bass(o + i * .25f, .25f, c[0] - 12 + (i % 8 == 6 ? 12 : i % 8 == 7 ? 7 : 0), .15f); Hat(o + i * .25f, i % 4 == 2 ? .09f : .045f); } for (int i = 0; i < 4; i++) Kick(o + i, .4f); Snare(o + 1f, .22f); Snare(o + 3f, .22f); if (b % 4 == 3) for (int i = 0; i < 4; i++) Snare(o + 3f + i * .25f, .16f);
-                        foreach (int n in c) { Brass(o, 1.4f, n, .035f); Brass(o + 1.5f, .4f, n, .03f); Brass(o + 2.5f, 1.3f, n, .03f); if (fin) Pad(o, 4f, n + 12, .03f); } if (second || fin) foreach (var (at, len, note) in tune) { Brass(o + at, len * .95f, note, fin ? .085f : .055f); if (fin && second) Brass(o + at, len * .95f, note + 12, .035f); } break;
+                        foreach (int n in c) { Brass(o, 1.4f, n, .035f); Brass(o + 1.5f, .4f, n, .03f); Brass(o + 2.5f, 1.3f, n, .03f); if (fin) Pad(o, 4f, n + 12, .03f); } if (b >= 4 || fin) foreach (var (at, len, note) in tune) { Brass(o + at, len * .95f, note, fin ? .085f : .055f); if (fin && second) Brass(o + at, len * .95f, note + 12, .035f); } break;
                 }
             }
             float peak = .01f; foreach (float x in d) peak = Mathf.Max(peak, Mathf.Abs(x)); for (int i = 0; i < d.Length; i++) d[i] = (float)Math.Tanh(d[i] / peak * 1.4f) * .85f; return d;

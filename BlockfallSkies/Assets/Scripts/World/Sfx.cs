@@ -31,7 +31,7 @@ namespace BlockfallSkies
             I = this; MusicVolume = PlayerPrefs.GetFloat("bfs.vol.music", 1f); EffectsVolume = PlayerPrefs.GetFloat("bfs.vol.fx", 1f); RadioVolume = PlayerPrefs.GetFloat("bfs.vol.radio", 1f); Compose();
             AudioSource Src(bool loop, float spatial, float near = 90f) { var go = new GameObject("Audio"); go.transform.SetParent(transform); var s = go.AddComponent<AudioSource>(); s.loop = loop; s.playOnAwake = false; s.spatialBlend = spatial; s.dopplerLevel = 0f; s.minDistance = near; s.maxDistance = 6000f; s.rolloffMode = AudioRolloffMode.Logarithmic; s.volume = 0f; return s; }
             _engine = Src(true, 0f); _burner = Src(true, 0f); _wind = Src(true, 0f); _rain = Src(true, 0f); _alarm = Src(true, 0f); _voice = Src(false, 0f); _voice.volume = 1f; _engine.priority = _voice.priority = _alarm.priority = 0;
-            for (int i = 0; i < 6; i++) { var u = Src(false, 0f); u.volume = 1f; _ui.Add(u); } for (int i = 0; i < 18; i++) { var s = Src(false, 1f); _pool.Add(new Shot { S = s, F = s.gameObject.AddComponent<AudioLowPassFilter>() }); } for (int i = 0; i < 5; i++) _passes.Add(new Pass { S = Src(true, 1f, 38f) });
+            for (int i = 0; i < 12; i++) { var u = Src(false, 0f); u.volume = 1f; _ui.Add(u); } for (int i = 0; i < 18; i++) { var s = Src(false, 1f); _pool.Add(new Shot { S = s, F = s.gameObject.AddComponent<AudioLowPassFilter>() }); } for (int i = 0; i < 5; i++) _passes.Add(new Pass { S = Src(true, 1f, 38f) });
         }
 
         private static AudioClip Pick(Clip c) => I != null && I._clips.TryGetValue(c, out var a) ? a[UnityEngine.Random.Range(0, a.Length)] : null;
@@ -40,12 +40,12 @@ namespace BlockfallSkies
         public static void At(Clip c, Vector3 p, float vol = 1f, float pitch = 1f)
         {
             if (I == null || CameraRig.Instance == null) return; float d = Vector3.Distance(CameraRig.Instance.Cam.transform.position, p), gap = c switch { Clip.Hit => .07f, Clip.Assemble or Clip.Energy or Clip.Splash => .12f, _ => .025f };
-            if (I._last.TryGetValue(c, out float was) && Time.unscaledTime - was < gap) return; I._last[c] = Time.unscaledTime; if (c == Clip.Explosion && d > 1100f) { c = Clip.FarBoom; vol *= 1.5f; } var clip = Pick(c); if (clip == null) return;
-            Shot best = null; foreach (var s in I._pool) if (best == null || s.Until < best.Until) best = s; float wait = Mathf.Min(d / 700f, 2.2f); if (d < 60f) wait = 0f; best.Until = Time.unscaledTime + wait + clip.length / Mathf.Max(.2f, pitch);
-            var a = best.S; a.Stop(); a.transform.position = p; a.clip = clip; a.volume = Mathf.Min(1f, vol) * EffectsVolume; a.pitch = pitch * UnityEngine.Random.Range(.95f, 1.05f); best.F.cutoffFrequency = Mathf.Lerp(16000f, 700f, Mathf.Pow(Mathf.Clamp01(d / 3200f), .55f)); a.PlayDelayed(wait);
+            if (I._last.TryGetValue(c, out float was) && Time.unscaledTime - was < gap) return; I._last[c] = Time.unscaledTime; if (c == Clip.Explosion && d > 2500f) { c = Clip.FarBoom; vol *= 1.5f; } var clip = Pick(c); if (clip == null) return;
+            Shot best = null; foreach (var s in I._pool) if (best == null || s.Until < best.Until) best = s; float wait = Mathf.Min(d / 2000f, .6f); if (d < 60f) wait = 0f; best.Until = Time.unscaledTime + wait + clip.length / Mathf.Max(.2f, pitch);
+            var a = best.S; a.Stop(); a.transform.position = p; a.minDistance = c == Clip.Explosion ? 250f : c == Clip.FarBoom ? 600f : 90f; a.clip = clip; a.volume = Mathf.Min(1f, vol) * EffectsVolume; a.pitch = pitch * UnityEngine.Random.Range(.95f, 1.05f); best.F.cutoffFrequency = Mathf.Lerp(16000f, 700f, Mathf.Pow(Mathf.Clamp01(d / 3200f), .55f)); a.PlayDelayed(wait);
         }
 
-        public static void Ui(Clip c, float vol = .5f, float pitch = 1f) { var clip = Pick(c); if (clip == null) return; var s = I._ui[I._nextUi++ % I._ui.Count]; s.pitch = pitch; s.PlayOneShot(clip, vol * EffectsVolume); }
+        public static void Ui(Clip c, float vol = .5f, float pitch = 1f) { var clip = Pick(c); if (clip == null) return; int from = c == Clip.Gun ? 0 : 4, n = c == Clip.Gun ? 4 : I._ui.Count - 4; var s = I._ui[from + I._nextUi++ % n]; for (int i = 0; i < n && c != Clip.Gun && s.isPlaying; i++) s = I._ui[from + I._nextUi++ % n]; s.pitch = pitch; s.PlayOneShot(clip, vol * EffectsVolume); }
 
         private void Loop(AudioSource s, Clip c) { var clip = Pick(c); if (clip != null && (s.clip != clip || !s.isPlaying)) { s.clip = clip; s.Play(); } }
 
@@ -64,8 +64,17 @@ namespace BlockfallSkies
         {
             for (int i = _work.Count - 1; i >= 0; i--) { var (c, stereo, t) = _work[i]; if (!t.IsCompleted) continue; _work.RemoveAt(i); if (t.IsFaulted) { Debug.LogException(t.Exception); continue; } var a = new AudioClip[t.Result.Length]; for (int k = 0; k < a.Length; k++) { var d = t.Result[k]; int ch = stereo ? 2 : 1; a[k] = AudioClip.Create($"{c} {k}", d.Length / ch, ch, Rate, false); a[k].SetData(d, 0); } _clips[c] = a; }
             var gm = GameLoopManager.Instance; if (gm == null || CameraRig.Instance == null) return; if (CameraRig.Instance.Cam.GetComponent<MixLimiter>() == null) CameraRig.Instance.Cam.gameObject.AddComponent<MixLimiter>();
-            var ds = DialogueSystem.Instance; Duck = Mathf.MoveTowards(Duck, ds != null && ds.HasActiveLine && gm.State != LoopState.Briefing ? 0f : 1f, 2.2f * Time.unscaledDeltaTime);
+            var ds = DialogueSystem.Instance; bool voice = ds != null && ds.HasActiveLine && gm.State != LoopState.Briefing && _syl.Count > 0 && _t < _syl[^1].at + .5f; Duck = Mathf.MoveTowards(Duck, voice ? 0f : 1f, (voice ? 2.2f : 1f) * Time.unscaledDeltaTime); LockTone(gm);
             Loop(_rain, Clip.Rain); _rain.volume = Mathf.MoveTowards(_rain.volume, Fx.Rain && gm.State != LoopState.Briefing ? .2f * EffectsVolume : 0f, .3f * Time.unscaledDeltaTime); Babble(ds); Passes(gm);
+        }
+
+        private bool _locked; private float _lockQuiet, _lockSecond;
+
+        /// <summary>Two soft notes when a missile lock is gained, never a steady tone.</summary>
+        private void LockTone(GameLoopManager gm)
+        {
+            float dt = Time.deltaTime; _lockQuiet -= dt; bool on = gm.State == LoopState.Playing && !gm.InCutscene && gm.Player != null && gm.Player.WeaponsAllowed && gm.Player.HasMissileLock;
+            if (on && !_locked && _lockQuiet <= 0f) { _lockQuiet = 2f; _lockSecond = .13f; Ui(Clip.Lock, .16f); } _locked = on; if (_lockSecond > 0f && (_lockSecond -= dt) <= 0f) Ui(Clip.Lock, .16f, 1.25f);
         }
 
         /// <summary>Engines of the nearest aircraft and missiles, bent in pitch as they close and leave, with a rush of air at the closest point.</summary>

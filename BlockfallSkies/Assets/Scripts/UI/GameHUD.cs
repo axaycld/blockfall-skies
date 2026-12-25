@@ -11,7 +11,7 @@ namespace BlockfallSkies
     public class GameHUD : MonoBehaviour
     {
         private const float RadarRange = 3000f, RadarRadius = 112f;
-        private static readonly Color Ink = new(.55f, 1f, .78f, .92f), Dim = new(.6f, 1f, .82f, .68f), Warn = new(1f, .33f, .2f, 1f), Gold = new(1f, .86f, .42f, 1f), Panel = new(.03f, .05f, .08f, .8f);
+        private static readonly Color Ink = new(.55f, 1f, .78f, .92f), Dim = new(.6f, 1f, .82f, .85f), Back = new(0f, .04f, .05f, .42f), Warn = new(1f, .33f, .2f, 1f), Gold = new(1f, .86f, .42f, 1f), Panel = new(.03f, .05f, .08f, .92f);
 
         private Canvas _canvas; private RectTransform _root; private Camera _cam; private HudLines _g; private Material _textMat;
         private readonly List<TextMeshProUGUI> _tags = new(); private int _tagCount;
@@ -19,7 +19,7 @@ namespace BlockfallSkies
         private TextMeshProUGUI _speed, _alt, _heading, _objective, _target, _weapons, _alert, _toast, _speaker, _line, _briefTitle, _briefBody, _salvage, _endTitle, _endBody, _hullButton;
         private float _bars; private TextMeshProUGUI _card; private readonly TextMeshProUGUI[] _chapters = new TextMeshProUGUI[Story.Chapters];
         private GameObject _flight, _radio, _barTop, _barBot, _briefing, _pause, _end, _touch, _retry, _next, _pauseButton, _launch, _resume, _restart;
-        private Image _hurt; private HudLines _wave; private GameObject _openPanel;
+        private HudLines _wave; private GameObject _openPanel;
 
         private static GameLoopManager Gm => GameLoopManager.Instance;
 
@@ -33,7 +33,6 @@ namespace BlockfallSkies
             var sc = go.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920f, 1080f); sc.matchWidthOrHeight = .5f; go.AddComponent<GraphicRaycaster>();
             _textMat = new Material(TMP_Settings.defaultFontAsset.material); _textMat.EnableKeyword("OUTLINE_ON"); _textMat.SetFloat("_OutlineWidth", .26f); _textMat.SetFloat("_FaceDilate", .2f); _textMat.SetColor("_OutlineColor", new Color(0f, .02f, .03f, .85f));
 
-            _hurt = Box(_root, "Hurt", Vector2.zero, Vector2.zero, new Color(.8f, .05f, 0f, 0f)); Stretch(_hurt.rectTransform);
             _flight = Group("Flight");
             var lines = new GameObject("Lines", typeof(RectTransform)); lines.transform.SetParent(_flight.transform, false); _g = lines.AddComponent<HudLines>(); _g.raycastTarget = false; Stretch(_g.rectTransform);
             _speed = Text(_flight.transform, new(-372, 0), new(150, 40), 30, TextAlignmentOptions.Right); _alt = Text(_flight.transform, new(372, 0), new(150, 40), 30, TextAlignmentOptions.Left);
@@ -146,7 +145,6 @@ namespace BlockfallSkies
             if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; Waveform(); }
             float ct = gm.Sequencer.BeatElapsed; string title = playing && cut ? gm.Sequencer.ObjectiveText : ""; bool roll = title.Length > 90; _card.text = title; _card.fontSize = roll ? 25 : 40; _card.color = new Color(1f, .95f, .85f, Mathf.Clamp01(ct - .8f) * Mathf.Clamp01((roll ? 24f : 6f) - ct)); _card.gameObject.SetActive(title != "" && ct < 25f);
             _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = "CHECKPOINT REACHED";
-            float since = Time.time - gm.PlayerPlane.LastHitTime; _hurt.color = new Color(.8f, .05f, 0f, playing ? Mathf.Clamp01(.22f - since * .5f) : 0f);
             Panels(gm); if (fly) Flight(gm, pl, touch);
         }
 
@@ -193,7 +191,7 @@ namespace BlockfallSkies
         /// <summary>Edge arrow pointing at something off screen.</summary>
         private void Arrow(Vector2 p, Color c, string label)
         {
-            Vector2 d = p.sqrMagnitude < 1f ? Vector2.up : p.normalized, at = new Vector2(d.x * 330f, d.y * 300f), n = new(-d.y, d.x); _g.Tri(at + d * 26f, at + n * 13f, at - n * 13f, c); if (label != "") Tag(at - d * 30f, label, c);
+            Vector2 d = p.sqrMagnitude < 1f ? Vector2.up : p.normalized, at = new Vector2(d.x * 560f, d.y * 330f), n = new(-d.y, d.x); _g.Tri(at + d * 26f, at + n * 13f, at - n * 13f, c); if (label != "") Tag(at + Vector2.down * 36f, label, c);
         }
 
         private static string Dist(float m) => m >= 1000f ? $"{m / 1000f:0.0} km" : $"{m:0} m";
@@ -201,22 +199,36 @@ namespace BlockfallSkies
         private void Flight(GameLoopManager gm, FlightController pl, bool touch)
         {
             _g.Begin(); _tagCount = 0; Transform p = pl.transform; Vector3 pos = p.position;
+            HurtEdge(Time.time - gm.PlayerPlane.LastHitTime);
             // Gun cross and hit marker
             bool aim = Project(pos + p.forward * 1200f, out var nose);
             if (aim) { _g.Circle(nose, 15f, Ink); _g.Rect(nose, new Vector2(4f, 4f), Ink); foreach (float s in new[] { -1f, 1f }) _g.Line(nose + new Vector2(s * 15f, 0f), nose + new Vector2(s * 34f, 0f), Ink); }
             float hit = Time.time - gm.LastHitTime, kill = Time.time - gm.LastKillTime; if (aim && (hit < .15f || kill < .5f)) { Color c = kill < .5f ? Warn : Color.white; for (int i = 0; i < 4; i++) { Vector2 d = Quaternion.Euler(0f, 0f, 45f + i * 90f) * Vector2.up; _g.Line(nose + d * 20f, nose + d * 33f, c, 3f); } }
             if (!touch) Ladder(pos, p);
             // Speed, altitude, heading
-            _speed.text = $"{pl.Speed * 3.6f:0}"; _alt.text = $"{pl.Altitude:0}"; _g.Brackets(new Vector2(-372f, 0f), 0f, Ink); Frame(new(-372, 0)); Frame(new(372, 0)); Tag(new(-372, 34), "KM/H", Dim); Tag(new(372, 34), "ALT M", Dim); if (pl.AltitudeAboveGround < 400f) Tag(new(372, -34), $"GND {Mathf.Max(0f, pl.AltitudeAboveGround):0}", pl.AltitudeAboveGround < 60f && !pl.OnGround ? Warn : Dim);
+            _g.Rect(new(-372, 6), new(172f, 84f), Back); _g.Rect(new(372, 0), new(172f, 100f), Back); _speed.text = $"{pl.Speed * 3.6f:0}"; _alt.text = $"{pl.Altitude:0}"; _g.Brackets(new Vector2(-372f, 0f), 0f, Ink); Frame(new(-372, 0)); Frame(new(372, 0)); Tag(new(-372, 34), "KM/H", Dim); Tag(new(372, 34), "ALT M", Dim); if (pl.AltitudeAboveGround < 400f) Tag(new(372, -34), $"GND {Mathf.Max(0f, pl.AltitudeAboveGround):0}", pl.AltitudeAboveGround < 60f && !pl.OnGround ? Warn : Dim);
             _g.Rect(new(-464, -70 + 70f * pl.Throttle), new(6f, 140f * pl.Throttle), Ink); _g.Rect(new(-464, 0), new(1.5f, 140f), Dim);
             float hdg = p.eulerAngles.y; _heading.text = $"{Mathf.Repeat(Mathf.Round(hdg), 360f):000}"; for (int i = -6; i <= 6; i++) { float deg = Mathf.Round(hdg / 10f) * 10f + i * 10f, x = Mathf.DeltaAngle(hdg, deg) * 5f; int r = (int)Mathf.Repeat(deg, 360f); _g.Line(new(x, 426), new(x, r % 30 == 0 ? 438f : 432f), Dim); if (r % 90 == 0) Tag(new(x, 450), "NESW"[r / 90].ToString(), Ink, 20f); }
-            _objective.text = gm.IsCampaignMode ? gm.Sequencer.ObjectiveText : $"Clear the skies   |   {gm.Targets.FindAll(t => t != null && t.IsAlive).Count} contacts left";
+            _objective.text = gm.IsCampaignMode ? gm.Sequencer.ObjectiveText : Skirmish(gm.Targets.FindAll(t => t != null && t.IsAlive).Count);
 
             Contacts(gm, pl, pos); Hull(gm, touch); Radar(gm, pl, touch);
             bool missile = Missile.Inbound.Count > 0, blink = Mathf.Repeat(Time.time, .4f) < .26f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";
             _alert.text = blink || !missile ? alert : ""; if (missile) foreach (var m in Missile.Inbound) if (m != null) { bool on = Project(m.transform.position, out var mp); if (on) { _g.Brackets(mp, 16f, Warn, 3f); Tag(mp + Vector2.down * 30f, Dist(Vector3.Distance(m.transform.position, pos)), Warn); } else Arrow(mp, Warn, "MISSILE"); }
             float since = Time.time - gm.PlayerPlane.LastHitTime; if (since < 1f) { Vector3 l = p.InverseTransformDirection(gm.PlayerPlane.LastHitDir); float a = Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg; var c = Warn; c.a = 1f - since; _g.Arc(Vector2.zero, 190f, a - 22f, a + 22f, c, 7f); }
             for (int i = _tagCount; i < _tags.Count; i++) if (_tags[i].gameObject.activeSelf) _tags[i].gameObject.SetActive(false); _g.End();
+        }
+
+        private static string Skirmish(int n) => $"Clear the skies   |   {n} contact{(n == 1 ? "" : "s")} left";
+
+        /// <summary>A hit lights red blocks round the edge of the screen and leaves the middle clear.</summary>
+        private void HurtEdge(float since)
+        {
+            float k = 1f - since / .5f; if (k <= 0f || since < 0f) return; const float b = 48f; Vector2 h = _root.rect.size / 2f; int nx = Mathf.CeilToInt(h.x * 2f / b), ny = Mathf.CeilToInt(h.y * 2f / b), seed = Mathf.FloorToInt((Time.time - since) * 50f);
+            for (int x = 0; x < nx; x++) for (int y = 0; y < ny; y++)
+            {
+                int ring = Mathf.Min(Mathf.Min(x, nx - 1 - x), Mathf.Min(y, ny - 1 - y)); if (ring > 1) continue; float r = Mathf.Repeat(Mathf.Sin(x * 12.99f + y * 78.23f + seed) * 437.58f, 1f); if (ring == 1 && r > .45f) continue;
+                _g.Rect(new Vector2((x + .5f) * b - h.x, (y + .5f) * b - h.y), new Vector2(b, b), new Color(.85f, .07f, .02f, k * (ring == 0 ? .5f : .28f) * (.55f + .45f * r)));
+            }
         }
 
         private void Frame(Vector2 c) { Vector2 h = new(80f, 21f); _g.Line(c + new Vector2(-h.x, h.y), c + h, Dim); _g.Line(c + new Vector2(-h.x, -h.y), c + new Vector2(h.x, -h.y), Dim); }
