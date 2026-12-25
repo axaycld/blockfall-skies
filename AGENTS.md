@@ -1,5 +1,5 @@
 ---
-description: Git workflow rule for Blockfall Skies
+description: Git workflow rule for Brickwing
 ---
 
 # Repository Git Workflow

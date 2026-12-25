@@ -35,7 +35,7 @@ namespace BlockfallSkies
         // -- Pages ------------------------------------------------------------------------------------
         private void BuildTitle(Transform t)
         {
-            var a = Ui.Pixel(t, "BLOCKFALL", new(-860, 360), 15f, new Color(1f, .62f, .20f), 0f); a.Top = new Color(1f, .93f, .62f); a.Depth = 5f; var b = Ui.Pixel(t, "SKIES", new(-860, 228), 15f, new Color(.42f, .72f, .92f), 0f); b.Top = Ui.White; b.Side = new Color(.08f, .17f, .30f); b.Depth = 5f;
+            var a = Ui.Pixel(t, "BRICK", new(-860, 388), 20f, new Color(1f, .62f, .20f), 0f); a.Top = new Color(1f, .93f, .62f); a.Depth = 5f; var b = Ui.Pixel(t, "WING", new(-860, 226), 20f, new Color(.42f, .72f, .92f), 0f); b.Top = Ui.White; b.Side = new Color(.08f, .17f, .30f); b.Depth = 5f;
             float y = 96f; PixelButton Row(string s, Action go, float h = 62f, bool main = false) { var x = Ui.Btn(t, s, new(-620, y - h / 2f), new(480, h), go, main, main ? 4f : 3f); y -= h + 12f; return x; }
             var p = Row("PLAY", () => Gm.ShowBriefing(Story.Next), 100f, true); _play = p.Label; _playSub = Ui.Pixel(p.transform, "", new(0, -24), 3f, Ui.White); _first[1] = p.gameObject;
             Row("CHAPTERS", () => Go(MenuPage.Chapters)); Row("SALVAGE RUN", () => Gm.ShowBriefing(SalvageRun.Mode)); Row("SKIRMISH", () => Gm.ShowBriefing(0)); Row("SETTINGS", () => Go(MenuPage.Settings)); Row("CONTROLS", () => Go(MenuPage.Controls)); Row("QUIT", Application.Quit);

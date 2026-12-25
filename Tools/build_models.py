@@ -1,5 +1,5 @@
 """
-Blockfall Skies model builder (Blender 5.3, headless).
+Brickwing model builder (Blender 5.3, headless).
 
 Models are authored as smooth shapes in real metres using Unity axes (x right, y up, z forward),
 then converted to voxels (sizes in VOX) and exported as FBX with named material slots; Models.cs

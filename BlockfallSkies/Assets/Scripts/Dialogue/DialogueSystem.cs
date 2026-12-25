@@ -32,7 +32,7 @@ namespace BlockfallSkies
     }
 
     /// <summary>
-    /// Priority-queued radio dialogue system for Blockfall Skies.
+    /// Priority-queued radio dialogue system for Brickwing.
     /// Supports speaker callsigns, color-coded tags, and Mission 7 spoof flags.
     /// </summary>
     public class DialogueSystem : MonoBehaviour

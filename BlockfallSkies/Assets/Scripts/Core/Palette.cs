@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BlockfallSkies
 {
     /// <summary>
-    /// Single color source for Blockfall Skies.
+    /// Single color source for Brickwing.
     /// Style: Grounded voxel air-combat — desaturated Valmoran steel and dusk slate
     /// broken by glowing Lattice cyan and emergency core amber.
     /// </summary>

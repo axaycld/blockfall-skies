@@ -135,7 +135,7 @@ namespace BlockfallSkies
                     (Pip, "I put her name on the board. Not a funny one. Just her name. All forty-two."), (Pip, "Then I went out and filled the lamp. It's not even Thursday."),
                     (Noor, "Freight Two-Six, this is Block Nine! We're warm! We had to put eleven people in one kitchen, but we're warm!"), (Noor, "Kite? Rock your wings if you can hear me."));
                 On(3, () => Cam.Move(new Vector3(-44f, 9.5f, -1432f), new Vector3(-41f, 8.6f, -1424f), new Vector3(-34f, 7.5f, -1410f), new Vector3(-30f, 9f, -1385f), 18f, 50f, 44f, Wipe.Dissolve, 1.3f)); On(6, () => { Score.Play(Mood.Grief); Cam.Move(empty + new Vector3(12f, .6f, 13f), empty + new Vector3(8f, 0f, 9.5f), empty + new Vector3(2f, -.4f, 3f), empty + new Vector3(2.6f, -1f, 3.6f), 13f, 46f, 36f, Wipe.Dissolve, 1.3f); }); On(8, () => { Score.Play(Mood.Home); Cam.Move(roof + new Vector3(3.6f, 2.2f, 8f), roof + new Vector3(2.4f, 1.6f, 6f), roof + new Vector3(-1f, 3f, -20f), roof + new Vector3(-3f, 6f, -40f), 16f, 46f, 42f, Wipe.Dissolve, 1.3f); });
-                Cue(At(9) + .6f, () => { Pl.enabled = true; _calm = .01f; }); Cue(e + 6.5f, () => Complete($"BLOCKFALL SKIES\nFor the forty-two, and for everyone who leaves a light on.\n{(Story.AnvilFlies && Story.FerrySafe ? "Everyone who could be saved, was." : "You could not be everywhere. You came home anyway.")}"));
+                Cue(At(9) + .6f, () => { Pl.enabled = true; _calm = .01f; }); Cue(e + 6.5f, () => Complete($"BRICKWING\nFor the forty-two, and for everyone who leaves a light on.\n{(Story.AnvilFlies && Story.FerrySafe ? "Everyone who could be saved, was." : "You could not be everywhere. You came home anyway.")}"));
             });
         }
 
