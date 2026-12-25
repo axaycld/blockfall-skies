@@ -49,7 +49,7 @@ namespace BlockfallSkies
             _speaker = Text(radio.transform, new(24, -8), new(500, 30), 21, TextAlignmentOptions.Left, new(0, 1)); _line = Text(radio.transform, new(24, -36), new(1012, 62), 25, TextAlignmentOptions.TopLeft, new(0, 1)); _line.color = Color.white;
             var wave = new GameObject("Waveform", typeof(RectTransform)); wave.transform.SetParent(radio.transform, false); _wave = wave.AddComponent<HudLines>(); _wave.raycastTarget = false; Stretch(_wave.rectTransform);
 
-            BuildTouch(); BuildBriefing(); BuildPause(); BuildEnd();
+            BuildTouch(); BuildBriefing(); BuildPause(); BuildEnd(); BuildOffer();
         }
 
         private GameObject Group(string n) { var g = new GameObject(n, typeof(RectTransform)); g.transform.SetParent(_root, false); Stretch((RectTransform)g.transform); return g; }
@@ -100,7 +100,7 @@ namespace BlockfallSkies
             _briefTitle = Text(t, new(0, 370), new(780, 54), 38, TextAlignmentOptions.Left); _briefTitle.color = Color.white; _briefBody = Text(t, new(0, 80), new(780, 500), 23, TextAlignmentOptions.TopLeft); _briefBody.color = new Color(.86f, .9f, .94f);
             _launch = Btn(t, "LAUNCH", new(-200, -235), new(380, 70), () => Gm.LaunchFromBriefing(), true); _hullButton = Btn(t, "REINFORCE HULL", new(200, -235), new(380, 70), () => Gm.ReinforceHull()).GetComponentInChildren<TextMeshProUGUI>();
             for (int i = 0; i < Story.Chapters; i++) { int m = i + 1; _chapters[i] = Btn(t, $"{m}", new(-342f + i * 63f, -320), new(57, 54), () => Gm.ShowBriefing(m)).GetComponentInChildren<TextMeshProUGUI>(); } Btn(t, "SKIRMISH", new(316f, -320), new(148, 54), () => Gm.ShowBriefing(0));
-            BuildSound(t, new(680, -340)); _salvage = Text(t, new(0, -405), new(780, 80), 19, TextAlignmentOptions.TopLeft); _salvage.color = new Color(.7f, .78f, .82f);
+            BuildSound(t, new(680, -340)); Btn(t, "SALVAGE RUN", new(0, -385), new(780, 54), () => Gm.ShowBriefing(SalvageRun.Mode)); _salvage = Text(t, new(0, -442), new(780, 50), 18, TextAlignmentOptions.TopLeft); _salvage.color = new Color(.7f, .78f, .82f);
         }
 
         private void BuildPause()
@@ -131,6 +131,26 @@ namespace BlockfallSkies
             _next = Btn(t, "CONTINUE", new(0, -90), new(380, 62), () => Gm.NextChapter(), true); _retry = Btn(t, "RETRY FROM CHECKPOINT", new(0, -90), new(380, 62), () => Gm.RetryFromCheckpoint(), true); _restart = Btn(t, "RESTART MISSION", new(-200, -162), new(380, 56), () => Gm.RestartMission()); Btn(t, "MISSION SELECT", new(200, -162), new(380, 56), () => Gm.ShowBriefing(Gm.CurrentMissionNumber));
         }
 
+        private GameObject _offer; private readonly TextMeshProUGUI[] _cards = new TextMeshProUGUI[3]; private TextMeshProUGUI _offerHead;
+
+        /// <summary>Three salvaged parts to choose from, below the jet so it stays in view.</summary>
+        private void BuildOffer()
+        {
+            _offer = Group("Offer"); Box(_offer.transform, "HeadBack", new(0, -178), new(1390, 46), Panel); _offerHead = Text(_offer.transform, new(0, -178), new(1500, 44), 28, TextAlignmentOptions.Center); _offerHead.color = Gold;
+            for (int i = 0; i < 3; i++) { int n = i; _cards[i] = Btn(_offer.transform, "", new((i - 1) * 470f, -292), new(450, 176), () => Gm.Run.Pick(n)).GetComponentInChildren<TextMeshProUGUI>(); _cards[i].fontSize = 21; }
+        }
+
+        private void Offer(GameLoopManager gm)
+        {
+            var run = gm.Run; bool open = gm.State == LoopState.Choosing && !run.Picked.HasValue; if (_offer.activeSelf != open) _offer.SetActive(open); if (!open) return; bool pad = gm.Player.ActiveInput == InputDeviceType.Gamepad, keys = gm.Player.ActiveInput == InputDeviceType.KeyboardMouse;
+            _offerHead.text = $"PICK ONE PART   |   HULL {gm.PlayerPlane.IntegrityRatio * 100f:0}%, repairs 35% when you pick"; for (int i = 0; i < 3; i++)
+            {
+                bool on = i < run.Offer.Count; _cards[i].transform.parent.gameObject.SetActive(on); if (!on) continue; ((RectTransform)_cards[i].transform.parent).anchoredPosition = new Vector2((i - (run.Offer.Count - 1) * .5f) * 470f, -292f);
+                var (name, from, good, bad) = Loadout.About(run.Offer[i]); _cards[i].text = $"<size=26><color=#FFD36B>{(keys ? $"{i + 1}.  " : "")}{name}</color></size>\n<size=17><color=#93A3AC>{from}</color></size>\n\n<color=#7DFFB8>{good}</color>\n<color=#FF8A70>{bad}</color>";
+            }
+            var kb = Keyboard.current; if (kb == null) return; if (kb.digit1Key.wasPressedThisFrame) run.Pick(0); else if (kb.digit2Key.wasPressedThisFrame) run.Pick(1); else if (kb.digit3Key.wasPressedThisFrame) run.Pick(2);
+        }
+
         // -- Per-frame ------------------------------------------------------------------------------
         private void Update()
         {
@@ -144,8 +164,8 @@ namespace BlockfallSkies
             var ds = DialogueSystem.Instance; bool talk = ds.HasActiveLine && gm.State != LoopState.Briefing && !gm.IsPaused; _radio.SetActive(talk);
             if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; Waveform(); }
             float ct = gm.Sequencer.BeatElapsed; string title = playing && cut ? gm.Sequencer.ObjectiveText : ""; bool roll = title.Length > 90; _card.text = title; _card.fontSize = roll ? 25 : 40; _card.color = new Color(1f, .95f, .85f, Mathf.Clamp01(ct - .8f) * Mathf.Clamp01((roll ? 24f : 6f) - ct)); _card.gameObject.SetActive(title != "" && ct < 25f);
-            _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = "CHECKPOINT REACHED";
-            Panels(gm); if (fly) Flight(gm, pl, touch);
+            _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = gm.ToastText;
+            Offer(gm); Panels(gm); if (fly) Flight(gm, pl, touch);
         }
 
         /// <summary>Radio frame and voice bars.</summary>
@@ -165,12 +185,12 @@ namespace BlockfallSkies
             }
             if (_end.activeSelf)
             {
-                bool won = gm.State == LoopState.Won; _endTitle.text = won ? $"MISSION CLEAR   {gm.ComputeMissionRank()}" : "MISSION FAILED"; _endTitle.color = won ? Gold : Warn; _endBody.text = gm.EndSummaryText + $"\n<size=85%>TIME {Clock(gm.MissionTimer)}   SALVAGE {gm.SalvageBlocks}</size>";
+                bool won = gm.State == LoopState.Won; _restart.GetComponentInChildren<TextMeshProUGUI>().text = gm.IsRun ? "NEW RUN" : "RESTART MISSION"; _endTitle.text = gm.IsRun ? won ? "RUN COMPLETE" : "RUN OVER" : won ? $"MISSION CLEAR   {gm.ComputeMissionRank()}" : "MISSION FAILED"; _endTitle.color = won ? Gold : Warn; _endBody.text = gm.EndSummaryText + $"\n<size=85%>TIME {Clock(gm.MissionTimer)}   SALVAGE {gm.SalvageBlocks}</size>";
                 bool cp = !won && gm.IsCampaignMode && gm.Sequencer.Checkpoint.Valid; _next.SetActive(won); _retry.SetActive(cp);
             }
             // Give keyboard and gamepad users a focused button whenever a new panel opens
-            var open = _briefing.activeSelf ? _briefing : _pause.activeSelf ? _pause : _end.activeSelf ? _end : null; if (open == _openPanel) return; _openPanel = open;
-            EventSystem.current?.SetSelectedGameObject(open == _briefing ? _launch : open == _pause ? _resume : open == _end && open != null ? (_next.activeSelf ? _next : _retry.activeSelf ? _retry : _restart) : null);
+            var open = _briefing.activeSelf ? _briefing : _pause.activeSelf ? _pause : _end.activeSelf ? _end : _offer.activeSelf ? _offer : null; if (open == _openPanel) return; _openPanel = open;
+            EventSystem.current?.SetSelectedGameObject(open == _briefing ? _launch : open == _pause ? _resume : open == _offer && open != null ? _cards[0].transform.parent.gameObject : open == _end && open != null ? (_next.activeSelf ? _next : _retry.activeSelf ? _retry : _restart) : null);
         }
 
         private static string Clock(float s) => $"{(int)s / 60}:{(int)s % 60:00}";
@@ -209,7 +229,7 @@ namespace BlockfallSkies
             _g.Rect(new(-372, 6), new(172f, 84f), Back); _g.Rect(new(372, 0), new(172f, 100f), Back); _speed.text = $"{pl.Speed * 3.6f:0}"; _alt.text = $"{pl.Altitude:0}"; _g.Brackets(new Vector2(-372f, 0f), 0f, Ink); Frame(new(-372, 0)); Frame(new(372, 0)); Tag(new(-372, 34), "KM/H", Dim); Tag(new(372, 34), "ALT M", Dim); if (pl.AltitudeAboveGround < 400f) Tag(new(372, -34), $"GND {Mathf.Max(0f, pl.AltitudeAboveGround):0}", pl.AltitudeAboveGround < 60f && !pl.OnGround ? Warn : Dim);
             _g.Rect(new(-464, -70 + 70f * pl.Throttle), new(6f, 140f * pl.Throttle), Ink); _g.Rect(new(-464, 0), new(1.5f, 140f), Dim);
             float hdg = p.eulerAngles.y; _heading.text = $"{Mathf.Repeat(Mathf.Round(hdg), 360f):000}"; for (int i = -6; i <= 6; i++) { float deg = Mathf.Round(hdg / 10f) * 10f + i * 10f, x = Mathf.DeltaAngle(hdg, deg) * 5f; int r = (int)Mathf.Repeat(deg, 360f); _g.Line(new(x, 426), new(x, r % 30 == 0 ? 438f : 432f), Dim); if (r % 90 == 0) Tag(new(x, 450), "NESW"[r / 90].ToString(), Ink, 20f); }
-            _objective.text = gm.IsCampaignMode ? gm.Sequencer.ObjectiveText : Skirmish(gm.Targets.FindAll(t => t != null && t.IsAlive).Count);
+            _objective.text = gm.IsCampaignMode ? gm.Sequencer.ObjectiveText : gm.IsRun ? gm.Run.Objective() : Skirmish(gm.Targets.FindAll(t => t != null && t.IsAlive).Count);
 
             Contacts(gm, pl, pos); Hull(gm, touch); Radar(gm, pl, touch);
             bool missile = Missile.Inbound.Count > 0, blink = Mathf.Repeat(Time.time, .4f) < .26f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";

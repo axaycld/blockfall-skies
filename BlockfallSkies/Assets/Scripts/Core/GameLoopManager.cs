@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BlockfallSkies
 {
-    public enum LoopState { Briefing, Playing, Won, Lost }
+    public enum LoopState { Briefing, Playing, Won, Lost, Choosing }
 
     /// <summary>Owns game state: briefing, the active mission or skirmish, enemy missile pressure, retries and results.</summary>
     public class GameLoopManager : MonoBehaviour
@@ -19,6 +19,9 @@ namespace BlockfallSkies
         public string BriefingTitle { get; private set; } = "";
         public string BriefingBody { get; private set; } = "";
         public float CheckpointToastTimer { get; private set; }
+        public string ToastText { get; private set; } = "";
+        public SalvageRun Run { get; private set; }
+        public bool IsRun => CurrentMissionNumber == SalvageRun.Mode;
         public float RadarDetectionPct { get; set; }
         public int CurrentMissionNumber { get; private set; } = 1;
         public bool IsCampaignMode => CurrentMissionNumber > 0;
@@ -30,7 +33,7 @@ namespace BlockfallSkies
         public bool InCutscene => IsCampaignMode && State == LoopState.Playing && Sequencer.IsRunning && Sequencer.CurrentMode == MissionMode.Cutscene;
         public bool CombatActive => State == LoopState.Playing && Player.WeaponsAllowed && Player.ControlAllowed;
         /// <summary>Share of incoming damage that lands. Falls with every retry, so nobody gets stuck.</summary>
-        public float Assist => .7f / (1f + .35f * Mathf.Min(Sequencer.Retries, 4));
+        public float Assist => IsRun ? .6f * (1f + .1f * SalvageRun.Threat) * Loadout.DamageTaken : .7f / (1f + .35f * Mathf.Min(Sequencer.Retries, 4));
         /// <summary>Heater batteries spent in Mission 1, mentioned again in Mission 2. -1 until Mission 1 is flown.</summary>
         public int CratesLost { get; set; } = -1;
         public MissionBase Mission => IsCampaignMode ? _missions[CurrentMissionNumber - 1] : null;
@@ -57,7 +60,7 @@ namespace BlockfallSkies
             gameObject.AddComponent<Guns>();
             gameObject.AddComponent<DialogueSystem>();
             gameObject.AddComponent<CameraRig>();
-            Sequencer = gameObject.AddComponent<MissionSequencer>();
+            Sequencer = gameObject.AddComponent<MissionSequencer>(); Run = gameObject.AddComponent<SalvageRun>();
             _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>(),
                 gameObject.AddComponent<Mission4ItGrewBack>(), gameObject.AddComponent<Mission5CanyonSignal>(), gameObject.AddComponent<Mission6Glasswing>(), gameObject.AddComponent<Mission7FriendlyVoices>(),
                 gameObject.AddComponent<Mission8TheDefector>(), gameObject.AddComponent<Mission9EveryWing>(), gameObject.AddComponent<Mission10HollowSun>() };
@@ -79,7 +82,7 @@ namespace BlockfallSkies
 
         private void ClearField()
         {
-            SetPaused(false);
+            SetPaused(false); Run.Stop();
             foreach (var m in _missions) m.Cleanup();
             Sequencer.StopMission();
             DialogueSystem.Instance.ClearAll();
@@ -114,12 +117,13 @@ namespace BlockfallSkies
             8 => ("CHAPTER 8: THE DEFECTOR", "The Lattice has run out of Valmoran aircraft to eat, so it has started on Korrin's. Marshal Drenn is calling for help on every channel she has.\n\nShe has the man who built it aboard an old freighter, and she cannot protect him alone."),
             9 => ("CHAPTER 9: EVERY WING", "Three shields guard the way to the core. Every pilot who can still fly is going, theirs and ours, in whatever paint was left.\n\nYou will not be able to be everywhere at once.\n\nVarga has made a promise."),
             10 => ("CHAPTER 10: HOLLOW SUN", "Four locks. Four numbers. One old machine that only ever wanted to put things back.\n\nWhen it stops, every light in two countries goes out for good. Noor says not to worry about that.\n\nCome home."),
+            SalvageRun.Mode => ("SALVAGE RUN", SalvageRun.Briefing()),
             _ => ("FREE SKIRMISH", "Clear daylight over Valmora Bay. Shoot down three drones and two Lattice rebuilders. Break a rebuilder's armour, then destroy its exposed core before the plates return.")
         };
 
         public void LaunchFromBriefing() => StartMission(CurrentMissionNumber);
         public void RestartMission() => StartMission(CurrentMissionNumber);
-        public void NextChapter() => ShowBriefing(CurrentMissionNumber is >= 1 and < Story.Chapters ? CurrentMissionNumber + 1 : 0);
+        public void NextChapter() => ShowBriefing(IsRun ? SalvageRun.Mode : CurrentMissionNumber is >= 1 and < Story.Chapters ? CurrentMissionNumber + 1 : 0);
         public void ResetCampaignFromBeginning() { Story.Clear(); SalvageBlocks = 0; HullBonus = 0f; CratesLost = -1; ShowBriefing(1); }
 
         public void StartMission(int number)
@@ -129,7 +133,7 @@ namespace BlockfallSkies
             State = LoopState.Playing;
             MissionTimer = 0f;
             Sequencer.Retries = 0;
-            if (IsCampaignMode) Mission.Begin(Sequencer); else StartSkirmish();
+            if (IsCampaignMode) Mission.Begin(Sequencer); else if (IsRun) Run.Begin(); else StartSkirmish();
         }
 
         private void StartSkirmish()
@@ -167,7 +171,10 @@ namespace BlockfallSkies
         public void CompleteCampaignMission(string summary) { State = LoopState.Won; EndSummaryText = summary; Story.Finish(CurrentMissionNumber); SaveProgress(); }
         private void SaveProgress() { Story.SetNumber("salvage", SalvageBlocks); Story.SetNumber("hull", Mathf.RoundToInt(HullBonus / .15f)); Story.SetNumber("crates", CratesLost); }
         public void FailCampaignMission(string summary) { State = LoopState.Lost; EndSummaryText = summary; }
-        public void TriggerCheckpointToast() => CheckpointToastTimer = 2.6f;
+        public void EndRun(bool won, string summary) { State = won ? LoopState.Won : LoopState.Lost; EndSummaryText = summary; SaveProgress(); }
+        public void SetChoosing(bool on) => State = on ? LoopState.Choosing : LoopState.Playing;
+        public void TriggerCheckpointToast() => Toast("CHECKPOINT REACHED");
+        public void Toast(string text) { ToastText = text; CheckpointToastTimer = 2.6f; }
         public void Shake(float k) => CameraRig.Instance.Shake(k);
         public void NotifyHit(bool kill) { if (kill) { LastKillTime = Time.time; Sfx.Ui(Sfx.Clip.Kill, .4f); } else LastHitTime = Time.time; }
 
@@ -189,7 +196,7 @@ namespace BlockfallSkies
         {
             SalvageBlocks += salvage;
             if (Player.CurrentTarget == target) Player.CycleTarget(Targets);
-            if (IsCampaignMode || State != LoopState.Playing) return;
+            if (IsCampaignMode || IsRun || State != LoopState.Playing) return;
             DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, target.Rebuilds ? "Core hit! Rebuilder is down for good." : "Splash one! Keep moving, Kite.", 3.5f);
             if (Targets.Exists(t => t != null && t.IsAlive)) return;
             CompleteCampaignMission("SKIRMISH CLEAR");
@@ -204,7 +211,7 @@ namespace BlockfallSkies
             MissionTimer += Time.deltaTime;
             if (CombatActive) LaunchMissiles();
             if (!PlayerPlane.IsDestroyed) return;
-            State = LoopState.Lost; EndSummaryText = "AIRCRAFT LOST";
+            if (IsRun) Run.Finish(false); else { State = LoopState.Lost; EndSummaryText = "AIRCRAFT LOST"; }
             DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Kite's down! Rescue boats, move!", 4f);
         }
 
@@ -222,7 +229,7 @@ namespace BlockfallSkies
                 if (dist < score) { score = dist; best = t; }
             }
             if (best == null) { _missileTimer = .5f; return; }
-            _missileTimer = Random.Range(13f, 20f);
+            _missileTimer = Random.Range(13f, 20f) * Loadout.MissileGap;
             Missile.FireAtPlayer(best.transform.position - best.transform.up * 3f, (p - best.transform.position).normalized, best.Velocity.magnitude);
             DialogueSystem.Instance.Say(SpeakerId.Anvil, $"Missile inbound! Flares ({Player.Hint("Flare")}) or break hard!", 2.6f);
         }

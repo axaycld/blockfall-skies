@@ -15,7 +15,7 @@ namespace BlockfallSkies
         private struct Envelope { public float Min, Cruise, Max, Accel, Pitch, Roll, BankYaw, Rudder, Rotate, Gear, Span; }
         private static readonly Envelope Cargo = new() { Min = 68f, Cruise = 112f, Max = 158f, Accel = 15f, Pitch = 26f, Roll = 50f, BankYaw = 17f, Rudder = 11f, Rotate = 58f, Gear = 3.1f, Span = 17f };
         private static readonly Envelope Fighter = new() { Min = 85f, Cruise = 175f, Max = 295f, Accel = 48f, Pitch = 50f, Roll = 135f, BankYaw = 22f, Rudder = 20f, Rotate = 65f, Gear = 1.95f, Span = 5.4f };
-        private Envelope E => IsHeavy ? Cargo : Fighter;
+        private Envelope E { get { if (IsHeavy || Loadout.Fitted.Count == 0) return IsHeavy ? Cargo : Fighter; var e = Fighter; float s = Loadout.Speed, t = Loadout.Turn; e.Cruise *= Mathf.Lerp(1f, s, .5f); e.Max *= s; e.Accel *= Loadout.Accel; e.Pitch *= t; e.Roll *= Mathf.Lerp(1f, t, .7f); e.BankYaw *= t; return e; } }
 
         private Airframe _plane;
         private float _speed, _gunTimer, _missileTimer, _flareTimer, _smoothPitch, _smoothRoll, _smoothYaw, _collisionCooldown, _throttle, _edgeWarn;
@@ -305,15 +305,15 @@ namespace BlockfallSkies
 
         private void FireGuns()
         {
-            if (_gunTimer > 0f) return; _gunTimer = .055f; Vector3 m = transform.TransformPoint(.62f, .35f, 6.8f), dir = transform.forward;
+            bool big = Loadout.Has(Part.Cannon); if (_gunTimer > 0f) return; _gunTimer = big ? .12f : .055f; Vector3 m = big ? transform.TransformPoint(0f, -1.3f, 7.4f) : transform.TransformPoint(.62f, .35f, 6.8f), dir = transform.forward;
             if (CurrentTarget != null && CurrentTarget.IsAlive) { Vector3 lead = (Guns.Lead(m, Velocity, CurrentTarget.transform.position, CurrentTarget.Velocity) - m).normalized; float a = Vector3.Angle(dir, lead); if (a < 3.2f) dir = Vector3.Slerp(dir, lead, .8f); }
-            Guns.Fire(m, (dir + UnityEngine.Random.insideUnitSphere * .0035f).normalized * Guns.Muzzle + Velocity, 4.6f, false); Fx.Glow(m, 3f, .04f, new Color(1f, .8f, .5f)); Sfx.Ui(Sfx.Clip.Gun, .3f, UnityEngine.Random.Range(.92f, 1.08f)); GameLoopManager.Instance.Shake(.04f);
+            Guns.Fire(m, (dir + UnityEngine.Random.insideUnitSphere * .0035f).normalized * Guns.Muzzle + Velocity, big ? 14f : 4.6f, false); Fx.Glow(m, big ? 5f : 3f, .04f, new Color(1f, .8f, .5f)); Sfx.Ui(Sfx.Clip.Gun, big ? .42f : .3f, UnityEngine.Random.Range(.92f, 1.08f) * (big ? .62f : 1f)); GameLoopManager.Instance.Shake(big ? .09f : .04f);
         }
 
         private void FireMissile()
         {
             if (_missileTimer > 0f) return; if (MissilesJammed) { _missileTimer = 1f; Sfx.Ui(Sfx.Clip.Click, .5f, .6f); return; } if (!HasMissileLock) { _missileTimer = MissileCooldown; Missile.FireDumb(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed); return; }
-            _missileTimer = MissileCooldown; Missile.Fire(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed, CurrentTarget);
+            _missileTimer = MissileCooldown; float side = UnityEngine.Random.value < .5f ? -4.4f : 4.4f; Missile.Fire(transform.TransformPoint(side, -.8f, 0f), transform.rotation, _speed, CurrentTarget); if (Loadout.Has(Part.Rack)) Missile.Fire(transform.TransformPoint(-side, -.8f, 0f), transform.rotation * Quaternion.Euler(0f, side > 0f ? -5f : 5f, 0f), _speed, CurrentTarget);
         }
 
         private void DeployFlares()
