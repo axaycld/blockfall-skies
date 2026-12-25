@@ -788,19 +788,48 @@ namespace BlockfallSkies
         private void FireDroneAttack(Vector3 origin, Vector3 aimPoint)
         {
             Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            var shot = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            shot.transform.position = origin;
-            shot.transform.localScale = new Vector3(0.7f, 0.7f, 3.5f);
+            Shader trailShader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
             Vector3 dir = (aimPoint - origin).normalized;
-            shot.transform.rotation = Quaternion.LookRotation(dir);
-            Destroy(shot.GetComponent<Collider>());
-            var mat = new Material(flat);
-            mat.SetColor("_BaseColor", Palette.LatticeCore);
-            mat.SetColor("_EmissionColor", Palette.LatticeCore * 2.5f);
-            shot.GetComponent<MeshRenderer>().sharedMaterial = mat;
 
-            var proj = shot.AddComponent<DroneBolt>();
-            proj.Velocity = dir * 95f;
+            var missile = new GameObject("EnemyDroneMissile");
+            missile.transform.position = origin;
+            missile.transform.rotation = Quaternion.LookRotation(dir);
+
+            var bodyMat = new Material(flat); bodyMat.SetColor("_BaseColor", Palette.HullPrimary);
+            var tipMat = new Material(flat); tipMat.SetColor("_BaseColor", Palette.LatticeCore); tipMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.8f);
+            var flameMat = new Material(flat); flameMat.SetColor("_BaseColor", Palette.TargetAccent); flameMat.SetColor("_EmissionColor", Palette.TargetAccent * 3.5f);
+
+            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            body.transform.SetParent(missile.transform, false);
+            body.transform.localScale = new Vector3(0.42f, 0.42f, 2.8f);
+            Destroy(body.GetComponent<Collider>());
+            body.GetComponent<MeshRenderer>().sharedMaterial = bodyMat;
+
+            var head = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            head.transform.SetParent(missile.transform, false);
+            head.transform.localPosition = new Vector3(0f, 0f, 1.6f);
+            head.transform.localScale = new Vector3(0.36f, 0.36f, 0.85f);
+            Destroy(head.GetComponent<Collider>());
+            head.GetComponent<MeshRenderer>().sharedMaterial = tipMat;
+
+            var flame = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            flame.transform.SetParent(missile.transform, false);
+            flame.transform.localPosition = new Vector3(0f, 0f, -1.65f);
+            flame.transform.localScale = new Vector3(0.38f, 0.38f, 0.9f);
+            Destroy(flame.GetComponent<Collider>());
+            flame.GetComponent<MeshRenderer>().sharedMaterial = flameMat;
+
+            // Thick unmistakable smoke & orange rocket exhaust trail so player sees incoming attacks clearly!
+            var tr = missile.AddComponent<TrailRenderer>();
+            tr.time = 1.15f;
+            tr.startWidth = 0.68f;
+            tr.endWidth = 1.25f;
+            tr.sharedMaterial = new Material(trailShader);
+            tr.startColor = new Color(1.0f, 0.45f, 0.16f, 0.92f);
+            tr.endColor = new Color(0.75f, 0.25f, 0.22f, 0.0f);
+
+            var proj = missile.AddComponent<DroneBolt>();
+            proj.Velocity = dir * 88f;
         }
     }
 

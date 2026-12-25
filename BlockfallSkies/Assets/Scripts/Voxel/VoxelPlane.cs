@@ -74,9 +74,9 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // High-density micro-voxel Patchwork Fighter hero mesh (matching Image 3!) scaled up to monumental size
+            // True life-size micro-voxel Patchwork Fighter (ZERO fake scaling — real added voxel resolution!)
             _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroPatchworkMesh", MicroVoxelHeroModels.BuildPatchworkFighterMesh());
-            _heroMeshObj.transform.localScale = Vector3.one * 1.75f;
+            _heroMeshObj.transform.localScale = Vector3.one;
 
             // Invisible structural damage tracker cells (outer wingtips & scars spawn debris on hit!)
             for (int z = -4; z <= 4; z++)
@@ -103,10 +103,10 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // High-density C-130 Cargo Plane hero mesh + 4 spinning propellers scaled to real-world heavy transport size!
+            // True life-size micro-voxel C-130 Cargo Plane + 4 spinning propellers (ZERO fake scaling!)
             _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroC130Mesh", MicroVoxelHeroModels.BuildC130CargoMesh());
             MicroVoxelHeroModels.AttachC130Propellers(_heroMeshObj.transform);
-            _heroMeshObj.transform.localScale = Vector3.one * 1.85f;
+            _heroMeshObj.transform.localScale = Vector3.one;
 
             for (int z = -5; z <= 5; z++)
                 AddTrackerCell(0, 0, z, z >= 3 ? VoxelRole.Cockpit : VoxelRole.Fuselage, Palette.CargoCamoLight);
@@ -149,8 +149,8 @@ namespace BlockfallSkies
 
         private void SetupWingtipTrails(bool isCargo = false)
         {
-            Vector3 leftPos  = isCargo ? new Vector3(-10.9f, 1.62f, 0.7f) : new Vector3(-6.0f, 0.0f, -1.0f);
-            Vector3 rightPos = isCargo ? new Vector3( 10.9f, 1.62f, 0.7f) : new Vector3( 6.0f, 0.0f, -1.0f);
+            Vector3 leftPos  = isCargo ? new Vector3(-9.7f, 1.55f, 0.4f) : new Vector3(-5.1f, 0.0f, -0.8f);
+            Vector3 rightPos = isCargo ? new Vector3( 9.7f, 1.55f, 0.4f) : new Vector3( 5.1f, 0.0f, -0.8f);
             if (_leftTrail == null) _leftTrail = CreateTrail("LeftWingTrail", leftPos);
             else _leftTrail.transform.localPosition = leftPos;
             if (_rightTrail == null) _rightTrail = CreateTrail("RightWingTrail", rightPos);
@@ -251,7 +251,8 @@ namespace BlockfallSkies
                 removed++;
             }
 
-            PruneFloatingBlocks();
+            // Do NOT run BFS PruneFloatingBlocks on invisible tracker cells —
+            // previously that wiped out disconnected wing/tail groups in one hit (causing sudden 21% -> AIRCRAFT LOST!).
             RecountStats();
         }
 

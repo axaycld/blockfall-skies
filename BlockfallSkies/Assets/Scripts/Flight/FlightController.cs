@@ -519,18 +519,77 @@ namespace BlockfallSkies
             IsLockedOnByEnemy = false;
             OnFlareDeployed?.Invoke();
 
-            for (int i = -1; i <= 1; i += 2)
+            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Shader trailShader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            var coreMat = new Material(flat);
+            coreMat.SetColor("_BaseColor", Palette.Hex("#FFF9DC"));
+            coreMat.SetColor("_EmissionColor", Palette.Hex("#FFD982") * 3.8f);
+            var smokeMat = new Material(trailShader);
+
+            if (_isHeavyCargo)
             {
-                var fl = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                fl.transform.position = transform.position - transform.forward * 2f;
-                fl.transform.localScale = Vector3.one * 0.5f;
-                Destroy(fl.GetComponent<Collider>());
-                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-                fl.GetComponent<MeshRenderer>().sharedMaterial = new Material(unlit) { color = Palette.KeyLight };
-                var rb = fl.AddComponent<Rigidbody>();
-                rb.linearVelocity = transform.right * (i * 18f) - transform.up * 8f;
-                Destroy(fl, 2.2f);
+                // Iconic C-130 "Angel Wing" Countermeasure Flare Pattern (matching reference photos!):
+                // Sweeping symmetrical left & right glowing arcs + dense vertical belly cascade with thick white smoke!
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float frac = i / 11f;
+                        Vector3 ejectDir = (
+                            transform.right * (side * Mathf.Lerp(0.45f, 1.35f, frac)) +
+                            transform.up * Mathf.Lerp(0.18f, -0.55f, frac) -
+                            transform.forward * Mathf.Lerp(0.35f, 0.95f, frac)
+                        ).normalized;
+                        Vector3 spawnPos = transform.position + transform.right * (side * 1.4f) - transform.forward * 2.2f - transform.up * 0.4f;
+                        SpawnSmokeFlare(spawnPos, ejectDir * Mathf.Lerp(26f, 44f, frac) + transform.forward * (_speed * 0.42f), coreMat, smokeMat, 0.42f, 2.8f, 0.85f);
+                    }
+                }
+                // Central vertical belly cascade forming the Angel's glowing tail column!
+                for (int b = 0; b < 10; b++)
+                {
+                    float spreadX = UnityEngine.Random.Range(-0.18f, 0.18f);
+                    Vector3 ejectDir = (transform.right * spreadX - transform.up * 1.0f - transform.forward * UnityEngine.Random.Range(0.25f, 0.55f)).normalized;
+                    Vector3 spawnPos = transform.position - transform.forward * 2.4f - transform.up * 1.1f;
+                    SpawnSmokeFlare(spawnPos, ejectDir * UnityEngine.Random.Range(22f, 34f) + transform.forward * (_speed * 0.45f), coreMat, smokeMat, 0.46f, 2.6f, 0.95f);
+                }
             }
+            else
+            {
+                // Crisp defensive 10-flare fan for Patchwork Fighter
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float frac = i / 4f;
+                        Vector3 ejectDir = (transform.right * (side * Mathf.Lerp(0.5f, 1.1f, frac)) - transform.up * 0.45f - transform.forward * 0.6f).normalized;
+                        SpawnSmokeFlare(transform.position - transform.forward * 2f, ejectDir * 24f + transform.forward * (_speed * 0.35f), coreMat, smokeMat, 0.36f, 2.1f, 0.65f);
+                    }
+                }
+            }
+        }
+
+        private void SpawnSmokeFlare(Vector3 pos, Vector3 velocity, Material coreMat, Material smokeMat, float size, float trailTime, float trailWidth)
+        {
+            var fl = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fl.name = "AngelWingFlare";
+            fl.transform.position = pos;
+            fl.transform.localScale = Vector3.one * size;
+            Destroy(fl.GetComponent<Collider>());
+            fl.GetComponent<MeshRenderer>().sharedMaterial = coreMat;
+
+            var tr = fl.AddComponent<TrailRenderer>();
+            tr.time = trailTime;
+            tr.startWidth = trailWidth;
+            tr.endWidth = trailWidth * 1.85f;
+            tr.sharedMaterial = smokeMat;
+            tr.startColor = new Color(1.0f, 0.94f, 0.78f, 0.85f);
+            tr.endColor = new Color(0.75f, 0.80f, 0.88f, 0.0f);
+
+            var rb = fl.AddComponent<Rigidbody>();
+            rb.useGravity = true;
+            rb.linearDamping = 1.15f;
+            rb.linearVelocity = velocity;
+            Destroy(fl, trailTime + 1.2f);
         }
     }
 
