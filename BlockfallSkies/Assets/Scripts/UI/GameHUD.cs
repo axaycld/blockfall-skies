@@ -101,7 +101,7 @@ namespace BlockfallSkies
             _briefTitle = Text(t, new(0, 370), new(780, 54), 38, TextAlignmentOptions.Left); _briefTitle.color = Color.white; _briefBody = Text(t, new(0, 80), new(780, 500), 23, TextAlignmentOptions.TopLeft); _briefBody.color = new Color(.86f, .9f, .94f);
             _launch = Btn(t, "LAUNCH", new(-200, -235), new(380, 70), () => Gm.LaunchFromBriefing(), true); _hullButton = Btn(t, "REINFORCE HULL", new(200, -235), new(380, 70), () => Gm.ReinforceHull()).GetComponentInChildren<TextMeshProUGUI>();
             for (int i = 0; i < Story.Chapters; i++) { int m = i + 1; _chapters[i] = Btn(t, $"{m}", new(-342f + i * 63f, -320), new(57, 54), () => Gm.ShowBriefing(m)).GetComponentInChildren<TextMeshProUGUI>(); } Btn(t, "SKIRMISH", new(316f, -320), new(148, 54), () => Gm.ShowBriefing(0));
-            _salvage = Text(t, new(0, -405), new(780, 80), 19, TextAlignmentOptions.TopLeft); _salvage.color = new Color(.7f, .78f, .82f);
+            BuildSound(t, new(680, -340)); _salvage = Text(t, new(0, -405), new(780, 80), 19, TextAlignmentOptions.TopLeft); _salvage.color = new Color(.7f, .78f, .82f);
         }
 
         private void BuildPause()
@@ -109,9 +109,22 @@ namespace BlockfallSkies
             var shade = Box(_root, "Pause", Vector2.zero, Vector2.zero, new Color(0f, .01f, .02f, .7f), null, true); Stretch(shade.rectTransform); _pause = shade.gameObject; var t = shade.transform;
             var h = Text(t, new(0, 330), new(600, 60), 44, TextAlignmentOptions.Center); h.text = "PAUSED"; h.color = Color.white;
             _resume = Btn(t, "RESUME", new(0, 235), new(460, 62), () => Gm.SetPaused(false), true); Btn(t, "RETRY FROM CHECKPOINT", new(0, 162), new(460, 62), () => Gm.RetryFromCheckpoint()); Btn(t, "RESTART MISSION", new(0, 89), new(460, 62), () => Gm.RestartMission()); Btn(t, "MISSION SELECT", new(0, 16), new(460, 62), () => Gm.ShowBriefing(Gm.CurrentMissionNumber)); Btn(t, "RESET STORY PROGRESS", new(0, -57), new(460, 62), () => Gm.ResetCampaignFromBeginning()); Btn(t, "QUIT GAME", new(0, -130), new(460, 62), Application.Quit);
-            var c = Text(t, new(0, -310), new(1000, 260), 22, TextAlignmentOptions.Top); c.color = new Color(.82f, .88f, .9f);
+            BuildSound(t, new(500, 110)); var c = Text(t, new(0, -310), new(1000, 260), 22, TextAlignmentOptions.Top); c.color = new Color(.82f, .88f, .9f);
             c.text = "<b>KEYBOARD</b>   W/S pitch   A/D roll   Q/E yaw   Shift/Ctrl throttle   Space guns   F missile   Tab target (hold to track)   R flares   Right mouse look   Esc pause\n\n<b>GAMEPAD</b>   Left stick fly   LB/RB yaw   RT/LT throttle   A guns   B missile   Y target (hold to track)   X flares   Right stick look   Start pause";
         }
+
+        /// <summary>Three rows of minus, level, plus.</summary>
+        private void BuildSound(Transform t, Vector2 at)
+        {
+            var box = Box(t, "Sound", at, new(420, 250), Panel, null, true).transform; var h = Text(box, new(0, 92), new(380, 40), 26, TextAlignmentOptions.Center); h.text = "SOUND"; h.color = Gold;
+            void Row(float y, string label, System.Func<float> get, System.Action<float> set)
+            {
+                var v = Text(box, new(0, y), new(260, 40), 21, TextAlignmentOptions.Center); v.color = Color.white; void Show() => v.text = $"{label}   {get() * 100f:0}%"; void Step(float d) { set(Mathf.Clamp01(Mathf.Round((get() + d) * 10f) / 10f)); Sfx.SaveVolumes(); _soundRows?.Invoke(); }
+                _soundRows += Show; Btn(box, "-", new(-166, y), new(56, 48), () => Step(-.1f)); Btn(box, "+", new(166, y), new(56, 48), () => Step(.1f)); Show();
+            }
+            Row(38f, "MUSIC", () => Sfx.MusicVolume, x => Sfx.MusicVolume = x); Row(-20f, "EFFECTS", () => Sfx.EffectsVolume, x => Sfx.EffectsVolume = x); Row(-78f, "RADIO", () => Sfx.RadioVolume, x => Sfx.RadioVolume = x);
+        }
+        private System.Action _soundRows;
 
         private void BuildEnd()
         {

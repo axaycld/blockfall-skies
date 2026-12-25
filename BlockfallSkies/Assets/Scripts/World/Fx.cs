@@ -82,7 +82,7 @@ namespace BlockfallSkies
         /// <summary>Lattice energy letting go: cyan light, a wide ring and a shower of glowing blocks.</summary>
         public static void Energy(Vector3 p, float size, Vector3 drift = default)
         {
-            if (I == null) return; var c = new Color(.35f, .85f, 1f); Glow(p, size * 9f, .45f, c); Emit(I._ring, p, drift * .3f, size * 9f, .6f, new Color(.4f, .85f, 1f, .8f)); Embers(p, 70, Mathf.Clamp(size * .09f, .3f, 1.6f), drift * .5f, size * 5f, c, 2.4f); I.Flash(p, size * 30f, size * size * 200f + 3000f, c);
+            if (I == null) return; Sfx.At(Sfx.Clip.Energy, p, Mathf.Clamp(.35f + size * .012f, .4f, 1f), size > 60f ? .6f : 1f); var c = new Color(.35f, .85f, 1f); Glow(p, size * 9f, .45f, c); Emit(I._ring, p, drift * .3f, size * 9f, .6f, new Color(.4f, .85f, 1f, .8f)); Embers(p, 70, Mathf.Clamp(size * .09f, .3f, 1.6f), drift * .5f, size * 5f, c, 2.4f); I.Flash(p, size * 30f, size * size * 200f + 3000f, c);
         }
 
         /// <summary>A round striking a wall, the ground or the sea.</summary>
@@ -90,7 +90,7 @@ namespace BlockfallSkies
         {
             if (I == null) return;
             if (!wall && World.Height(p.x, p.z) < 0f) { p.y = .3f; for (int i = 0; i < 3; i++) Smoke(p, new Vector3(Random.Range(-1f, 1f), 9f + i * 5f, Random.Range(-1f, 1f)), 1.3f + i * .4f, .8f, new Color(.85f, .93f, .97f, .8f)); Emit(I._ripple, p, Vector3.zero, 5f, .8f, new Color(.9f, .97f, 1f, .4f)); return; }
-            Sparks(p, 5, 20f); Smoke(p, Random.onUnitSphere * 3f + Vector3.up * 5f, 2.6f, 1.3f, wall ? new Color(.5f, .47f, .43f, .7f) : new Color(.36f, .30f, .22f, .7f)); Embers(p, 2, .14f, Vector3.zero, 9f, new Color(1f, .75f, .35f), .5f);
+            if (wall) Sfx.At(Sfx.Clip.Hit, p, .35f, .8f); Sparks(p, 5, 20f); Smoke(p, Random.onUnitSphere * 3f + Vector3.up * 5f, 2.6f, 1.3f, wall ? new Color(.5f, .47f, .43f, .7f) : new Color(.36f, .30f, .22f, .7f)); Embers(p, 2, .14f, Vector3.zero, 9f, new Color(1f, .75f, .35f), .5f);
         }
 
         /// <summary>Loose voxels thrown from a hit.</summary>
@@ -103,7 +103,7 @@ namespace BlockfallSkies
         {
             for (int i = 0; i < 14; i++) Smoke(p + Random.insideUnitSphere * size * .3f, new Vector3(Random.Range(-1f, 1f) * size * .5f, Random.Range(.8f, 3f) * size, Random.Range(-1f, 1f) * size * .5f), size * Random.Range(.6f, 1.1f), Random.Range(1.2f, 2.4f), new Color(.85f, .92f, .96f, .7f));
             if (I != null) { Emit(I._ripple, new Vector3(p.x, .4f, p.z), Vector3.zero, size * 5f, 1.8f, new Color(.9f, .97f, 1f, .5f)); Blocks(p, 26, size * .05f, Vector3.up * size * 1.5f, new Color(.75f, .88f, .95f), size * 1.3f); }
-            Sfx.At(Sfx.Clip.Explosion, p, .35f, .55f);
+            Sfx.At(Sfx.Clip.Splash, p, Mathf.Clamp(size * .04f, .3f, 1f), size > 24f ? .75f : 1f);
         }
 
         public static void Flares(Vector3 p, Vector3 v) => I?._flares.Add(new Flare { P = p, Last = p, V = v, Life = Random.Range(2.6f, 3.6f) });

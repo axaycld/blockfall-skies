@@ -85,7 +85,7 @@ namespace BlockfallSkies
             _flash = Mathf.MoveTowards(_flash, 0f, 3.2f * Time.deltaTime); Shader.SetGlobalFloat("_Flash", _flash); _grade.postExposure.value = _exposure + _flash * _flash * 1.1f; if (_bolt != null && _flash < .45f) _bolt.enabled = false; if (!_storm || (_nextBolt -= Time.deltaTime) > 0f) return;
             _nextBolt = Random.Range(3f, 9f); _flash = 1f; if (_bolt == null) { _bolt = new GameObject("Lightning").AddComponent<LineRenderer>(); _bolt.sharedMaterial = Models.FxMat(2, true, new Color(.7f, .85f, 1f) * 9f); _bolt.startWidth = 16f; _bolt.endWidth = 6f; }
             Transform c = CameraRig.Instance.Cam.transform; Vector3 f = Vector3.ProjectOnPlane(c.forward, Vector3.up).normalized, p = c.position + Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f) * f * Random.Range(2500f, 4000f); p.y = 1700f; _bolt.positionCount = 18; for (int i = 0; i < 18; i++) { _bolt.SetPosition(i, p); p += new Vector3(Random.Range(-70f, 70f), -88f, Random.Range(-70f, 70f)); } _bolt.enabled = true;
-            Sfx.At(Sfx.Clip.Explosion, c.position + f * 300f, .5f, .45f);
+            Sfx.At(Sfx.Clip.Thunder, c.position + f * 480f, 1f);
         }
 
         /// <summary>0 by day, 1 at night.</summary>

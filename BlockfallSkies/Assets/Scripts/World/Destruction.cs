@@ -150,7 +150,7 @@ namespace BlockfallSkies
         private static void Collapse(Building b)
         {
             if (b.In.Falls.Count >= Max) { b.Hp = b.FullHp * .3f; return; } b.Down = true; Collapsed++; Fx.Quench(b.Base); Fx.Quench(b.Shaft); Solids.Remove(b.Base); if (b.Shaft != b.Base) Solids.Remove(b.Shaft); float h = b.Shaft.max.y - World.CityY; b.In.Falls.Add(new Vector4(b.Seed, 0f, 0f, 0f));
-            Falling.Add(new Fall { B = b, Slot = b.In.Falls.Count - 1, Time = 2.2f + h / 55f, Lean = Random.insideUnitCircle * .22f }); Sfx.At(Sfx.Clip.Explosion, b.Base.center, 1f, .42f);
+            Falling.Add(new Fall { B = b, Slot = b.In.Falls.Count - 1, Time = 2.2f + h / 55f, Lean = Random.insideUnitCircle * .22f }); Sfx.At(Sfx.Clip.Crumble, b.Base.center, 1f);
             if (Vector3.Distance(b.Base.center, GameLoopManager.Instance.Player.transform.position) < 900f) GameLoopManager.Instance.Shake(.35f); OnCollapse?.Invoke(b.Base.center);
         }
 

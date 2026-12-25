@@ -5,6 +5,7 @@ namespace BlockfallSkies
     /// <summary>Friendly fighter: holds formation, and breaks off to attack nearby contacts in combat.</summary>
     public class Wingman : MonoBehaviour
     {
+        public static readonly System.Collections.Generic.List<Wingman> All = new(); private void OnEnable() => All.Add(this); private void OnDisable() => All.Remove(this);
         private Vector3 _slot; private float _fire, _task; private EnemyCraft _prey; private Transform _body; private float _speed = 175f, _roll;
         public Vector3 Velocity => transform.forward * _speed;
 

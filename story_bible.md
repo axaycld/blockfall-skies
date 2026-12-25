@@ -89,7 +89,7 @@ Vale told the machine: *whatever is lost, put it back.* He never told it when to
 ---
 
 ## Music
-Composed in code (`World/Score.cs`). One eight-bar melody runs through all of it: piano for home, slow and bare for grief, brass in battle, both octaves in the finale.
+Composed in code (`World/Score.cs`), and it drops back when someone speaks. Radio voices are pitched blips (`World/Sfx.cs`): one tone per character, and the Lattice and its copies never rise or fall. One eight-bar melody runs through all of it: piano for home, slow and bare for grief, brass in battle, both octaves in the finale.
 
 ## Art Direction
 - **Voxel art at life-size scale.** Everything is built from blocks, but dimensions are real: fighters use blocks of about 0.2 m, buildings 0.5 m window pixels on a 1 m grid, hills 24 m x 8 m terraces, and a street grid of 130 x 100 m.

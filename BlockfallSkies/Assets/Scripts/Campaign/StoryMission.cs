@@ -130,10 +130,10 @@ namespace BlockfallSkies
     /// <summary>A ship that blows apart into blocks and pulls itself back together.</summary>
     public class Regrow : MonoBehaviour
     {
-        private readonly List<(Transform t, Vector3 home, Vector3 far)> _bits = new(); private float _t, _length; private GameObject _model;
+        private readonly List<(Transform t, Vector3 home, Vector3 far)> _bits = new(); private float _t, _length, _extent, _clank; private GameObject _model;
         public static Regrow Start(GameObject ship, float length, Vector3 extents)
         {
-            var r = ship.AddComponent<Regrow>(); r._length = length; r._model = ship.transform.GetChild(0).gameObject; r._model.SetActive(false); var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            var r = ship.AddComponent<Regrow>(); r._length = length; r._extent = extents.magnitude; r._model = ship.transform.GetChild(0).gameObject; r._model.SetActive(false); var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             for (int i = 0; i < 260; i++) { float side = Random.value < .5f ? -1f : 1f; var h = new Vector3(side * Random.Range(.35f, 1f) * extents.x, Random.Range(-1f, 1f) * extents.y, Random.Range(-1f, 1f) * extents.z); var b = Models.AddMesh(ship.transform, "Block", cube, Models.Mat(i % 9 == 0 ? "EmCyan" : i % 4 == 0 ? "Paint2" : "Paint", Livery.Korrin), h, Vector3.one * Random.Range(10f, 28f), true).transform; r._bits.Add((b, h, h * Random.Range(1.5f, 3f) + Random.insideUnitSphere * 130f + Vector3.down * 40f)); }
             return r;
         }
@@ -141,7 +141,8 @@ namespace BlockfallSkies
         {
             _t += Time.deltaTime; float k = Mathf.Clamp01(_t / _length), w = k < .25f ? 1f - Mathf.Pow(1f - k / .25f, 3f) : k < .5f ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (k - .5f) / .5f);
             foreach (var (t, home, far) in _bits) { t.localPosition = Vector3.LerpUnclamped(home, far, w); t.Rotate(40f * w * Time.deltaTime, 30f * w * Time.deltaTime, 0f); if (k > .5f && Random.value < .4f * Time.deltaTime) Fx.Glow(t.position, 26f, .25f, new Color(.35f, .8f, 1f)); }
-            if (k < 1f) return; foreach (var b in _bits) Destroy(b.t.gameObject); _model.SetActive(true); Destroy(this);
+            if (k > .45f && k < 1f && (_clank -= Time.deltaTime) <= 0f) { _clank = Mathf.Lerp(.7f, .25f, k); Sfx.At(Sfx.Clip.Assemble, transform.position + Random.onUnitSphere * _extent * .5f, 1f, Random.Range(.55f, .8f)); }
+            if (k < 1f) return; Sfx.At(Sfx.Clip.Hit, transform.position, 1f, .35f); foreach (var b in _bits) Destroy(b.t.gameObject); _model.SetActive(true); Destroy(this);
         }
     }
 
@@ -149,7 +150,7 @@ namespace BlockfallSkies
     public class AssemblyWall : MonoBehaviour
     {
         private readonly List<(Transform t, Vector3 home, Vector3 far)> _cells = new(); private Vector3 _gap; private float _gapR, _last, _size; private bool _solid;
-        public bool Sealed; public Action Struck; public Vector3 Gap => transform.TransformPoint(_gap);
+        private float _clank; public bool Sealed; public Action Struck; public Vector3 Gap => transform.TransformPoint(_gap);
 
         public static AssemblyWall Spawn(Vector3 centre, Quaternion rot, float half, Vector2 gap, float gapR, float cell, bool round = true)
         {
@@ -166,13 +167,14 @@ namespace BlockfallSkies
 
         private void Update()
         {
-            var gm = GameLoopManager.Instance; if (gm.State != LoopState.Playing) return; Vector3 l = transform.InverseTransformPoint(gm.Player.transform.position); if (!_solid) { float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1250f, 480f, l.magnitude)); Place(k); if (k >= 1f) _solid = true; }
+            var gm = GameLoopManager.Instance; if (gm.State != LoopState.Playing) return; Vector3 l = transform.InverseTransformPoint(gm.Player.transform.position); if (!_solid) { float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1250f, 480f, l.magnitude)); Place(k); if (k > .02f && (_clank -= Time.deltaTime) <= 0f) { _clank = .4f; Sfx.At(Sfx.Clip.Assemble, transform.position, .9f); } if (k >= 1f) _solid = true; }
             bool crossed = _last != 0f && Mathf.Sign(l.z) != Mathf.Sign(_last) && Mathf.Abs(l.z - _last) < 60f; _last = l.z; Vector2 at = l; if (!crossed || !gm.Player.ControlAllowed || Mathf.Abs(l.x) > _size || Mathf.Abs(l.y) > _size) return;
             if (!Sealed && (at - (Vector2)_gap).magnitude < _gapR + 9f) return; gm.PlayerPlane.DamageAtWorldPoint(gm.Player.transform.position + gm.Player.transform.forward * 5f, 5f); Shatter(); Struck?.Invoke();
         }
 
         public void Shatter()
         {
+            Sfx.At(Sfx.Clip.Crumble, transform.position, .8f, 1.5f);
             Vector3 v = GameLoopManager.Instance.Player.Velocity * .3f; int n = 0; foreach (var c in _cells) if (n++ % 4 == 0) Fx.Blocks(c.t.position, 7, 4f, v, new Color(.22f, .23f, .26f), 45f); Fx.Explosion(transform.TransformPoint(_gap), 26f); Fx.Energy(transform.position, 20f); GameLoopManager.Instance.Shake(.5f); Destroy(gameObject);
         }
     }

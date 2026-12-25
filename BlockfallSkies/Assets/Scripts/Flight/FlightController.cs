@@ -147,7 +147,7 @@ namespace BlockfallSkies
             LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
             KeepInAirspace(dt, auto); GroundContact(e, dt, auto); Velocity = (transform.position - before) / dt; if (Velocity.magnitude > 600f) Velocity = transform.forward * _speed;
             if (!auto && _collisionCooldown <= 0f) HitStructures(e);
-            _plane.Animate(_throttle, LoadFactor, AltitudeAboveGround); Sfx.Engine(IsHeavy, .15f + .85f * Mathf.Max(_throttle * .8f, _speed / e.Max * .6f), _speed / Fighter.Max);
+            _plane.Animate(_throttle, LoadFactor, AltitudeAboveGround); Sfx.Engine(IsHeavy, .15f + .85f * Mathf.Max(_throttle * .8f, _speed / e.Max * .6f), _speed / Fighter.Max, IsHeavy || OnGround && _speed < 5f ? 0f : Mathf.InverseLerp(.6f, 1f, _throttle));
 
             if (guns) FireGuns(); if (missile) FireMissile(); if (flare) DeployFlares(); if (next) { CycleTarget(gm.Targets); Sfx.Ui(Sfx.Clip.Click); }
             if (CurrentTarget != null && !CurrentTarget.IsAlive) CycleTarget(gm.Targets);

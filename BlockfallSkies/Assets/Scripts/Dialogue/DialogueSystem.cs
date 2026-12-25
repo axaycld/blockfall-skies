@@ -90,7 +90,6 @@ namespace BlockfallSkies
             {
                 _current = _queue.Dequeue();
                 _timer = _current.Value.Duration;
-                Sfx.Ui(Sfx.Clip.Radio, .35f);
             }
             else
             {
