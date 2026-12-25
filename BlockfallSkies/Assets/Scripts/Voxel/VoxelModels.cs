@@ -210,15 +210,24 @@ namespace BlockfallSkies
             Object.Destroy(mainBeam.GetComponent<Collider>());
             mainBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
 
-            // Real cyan plasma pool light at street impact point (illuminates surrounding skyscrapers!)
+            // Real Forward+ cyan plasma pool light at street impact point + under-hull reactor light (illuminates skyscrapers & citadel!)
             var impactLightGo = new GameObject("BeamGroundGlow");
             impactLightGo.transform.SetParent(root.transform, false);
-            impactLightGo.transform.localPosition = new Vector3(0f, -pos.y + 38f, 0f);
+            impactLightGo.transform.localPosition = new Vector3(0f, -pos.y + 45f, 0f);
             var ptLight = impactLightGo.AddComponent<Light>();
             ptLight.type = LightType.Point;
             ptLight.color = Palette.EngineGlow;
-            ptLight.range = 180f;
-            ptLight.intensity = 18f;
+            ptLight.range = 240f;
+            ptLight.intensity = 95f;
+
+            var underLightGo = new GameObject("CitadelUnderGlow");
+            underLightGo.transform.SetParent(root.transform, false);
+            underLightGo.transform.localPosition = new Vector3(0f, -24f, 0f);
+            var uLight = underLightGo.AddComponent<Light>();
+            uLight.type = LightType.Point;
+            uLight.color = Palette.EngineGlow;
+            uLight.range = 190f;
+            uLight.intensity = 85f;
 
             // Crackling animated electric lightning bolts arcing down the beam into the city!
             var fx = root.AddComponent<LatticeBeamFX>();

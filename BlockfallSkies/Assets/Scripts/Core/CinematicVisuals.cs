@@ -52,6 +52,7 @@ namespace BlockfallSkies
         {
             SetupPostProcessing();
             SetupMoonlight();
+            BuildForwardPlusCityLights();
             BuildStormClouds();
             BuildSeaMist();
             SetupSkyLightning();
@@ -79,25 +80,30 @@ namespace BlockfallSkies
 
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
 
-            // Bloom ONLY triggers on genuine HDR emissive lights (> 1.35) — NEVER on regular lit roofs/planes!
+            // HDR ACES Filmic Pipeline + Split Toning (cool navy shadows, warm golden-amber city highlights — Ref Image 2!)
             var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.35f);
-            bloom.intensity.Override(0.65f);
-            bloom.scatter.Override(0.72f);
-            bloom.clamp.Override(6.5f);
+            bloom.threshold.Override(1.12f);
+            bloom.intensity.Override(0.85f);
+            bloom.scatter.Override(0.76f);
+            bloom.clamp.Override(7.5f);
             bloom.highQualityFiltering.Override(true);
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
 
             var colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.05f);
+            colorAdj.postExposure.Override(0.14f);
             colorAdj.contrast.Override(16f);
-            colorAdj.saturation.Override(6f);
+            colorAdj.saturation.Override(10f);
+
+            var split = profile.Add<SplitToning>(true);
+            split.shadows.Override(Palette.Hex("#203354"));
+            split.highlights.Override(Palette.Hex("#FFE2B5"));
+            split.balance.Override(-12f);
 
             var vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.22f);
-            vig.smoothness.Override(0.48f);
+            vig.intensity.Override(0.24f);
+            vig.smoothness.Override(0.50f);
 
             vol.profile = profile;
         }
@@ -126,6 +132,77 @@ namespace BlockfallSkies
             RenderSettings.ambientSkyColor = Palette.Hex("#0E182B");
             RenderSettings.ambientEquatorColor = Palette.Hex("#080E1A");
             RenderSettings.ambientGroundColor = Palette.Hex("#0C0A09");
+        }
+
+        /// <summary>
+        /// Spawns 38 real Unity 6 URP Forward+ local PointLights across Valmora's street canyons,
+        /// neon plazas, Bay Bridge, Airbase Hangars & Runway so surrounding walls, roads, water & C-130
+        /// catch authentic multi-color nocturnal bounce light (Ref Image 2!).
+        /// </summary>
+        private void BuildForwardPlusCityLights()
+        {
+            var root = new GameObject("ForwardPlusCityLights");
+            root.transform.SetParent(transform, false);
+
+            void AddLight(string name, Vector3 pos, Color col, float range, float intensity)
+            {
+                var go = new GameObject(name);
+                go.transform.SetParent(root.transform, false);
+                go.transform.position = pos;
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = col;
+                l.range = range;
+                l.intensity = intensity;
+                l.shadows = LightShadows.None;
+            }
+
+            Color warmGold  = Palette.Hex("#FFA94D");
+            Color warmPeach = Palette.Hex("#FFBE78");
+            Color cyanNeon  = Palette.Hex("#38BDF8");
+            Color pinkNeon  = Palette.Hex("#FF5E9C");
+            Color hangarLit = Palette.Hex("#FFD17A");
+
+            // Airbase Runway, Hangar Bays & ATC Tower real Forward+ pools (illuminates wet asphalt & C-130!)
+            AddLight("HangarLight_0", new Vector3(68f, 14f, -340f), hangarLit, 95f, 38f);
+            AddLight("HangarLight_1", new Vector3(68f, 14f, -260f), hangarLit, 95f, 38f);
+            AddLight("HangarLight_2", new Vector3(68f, 14f, -180f), hangarLit, 95f, 38f);
+            AddLight("ATCLight",      new Vector3(48f, 28f, -110f), cyanNeon,  90f, 32f);
+            AddLight("RunwayLightS",  new Vector3(0f,  16f, -360f), warmPeach, 110f, 24f);
+            AddLight("RunwayLightN",  new Vector3(0f,  16f,  -85f), warmPeach, 110f, 24f);
+
+            // Bay Bridge warm deck lamps reflecting on the harbor water below!
+            AddLight("BridgeLightA",  new Vector3(122f, 18f,   10f), warmGold, 105f, 34f);
+            AddLight("BridgeLightB",  new Vector3(138f, 18f,  115f), warmGold, 105f, 34f);
+
+            // Downtown, Old Town, Dockyards & Midtown multi-color street-canyon GI pools (Ref Image 2!)
+            (Vector3 pos, Color col, float range, float intensity)[] cityPools =
+            {
+                (new Vector3( 110f, 34f, 470f), warmGold,  175f, 75f),
+                (new Vector3( 285f, 42f, 540f), cyanNeon,  165f, 68f),
+                (new Vector3(  20f, 32f, 620f), warmPeach, 175f, 72f),
+                (new Vector3( 185f, 36f, 690f), pinkNeon,  155f, 62f),
+                (new Vector3(-165f, 36f, 490f), cyanNeon,  160f, 64f),
+                (new Vector3(-310f, 30f, 420f), warmGold,  170f, 68f),
+                (new Vector3(-240f, 30f, 560f), warmPeach, 165f, 64f),
+                (new Vector3( 430f, 32f, 450f), warmGold,  165f, 64f),
+                (new Vector3( 520f, 30f, 560f), cyanNeon,  160f, 58f),
+                (new Vector3( 130f, 46f, 770f), cyanNeon,  180f, 72f),
+                (new Vector3( -40f, 42f, 890f), warmGold,  185f, 76f),
+                (new Vector3( 340f, 44f, 910f), warmPeach, 210f, 95f), // Stadium floodlight glow!
+                (new Vector3( 520f, 38f, 820f), pinkNeon,  165f, 60f),
+                (new Vector3(-520f, 36f, 760f), warmGold,  170f, 64f),
+                (new Vector3( 240f, 40f, 990f), cyanNeon,  175f, 66f),
+                (new Vector3(-160f, 32f, 780f), warmGold,  165f, 60f),
+                (new Vector3( 660f, 32f, 880f), warmPeach, 165f, 56f),
+                (new Vector3(-620f, 32f, 820f), warmGold,  165f, 56f),
+                (new Vector3(  80f, 32f, 310f), warmGold,  155f, 60f),
+                (new Vector3( 260f, 32f, 340f), pinkNeon,  150f, 54f),
+                (new Vector3(-120f, 30f, 320f), warmPeach, 150f, 54f),
+                (new Vector3(-620f, 54f,-120f), warmPeach, 145f, 55f)  // West Island Lighthouse glow!
+            };
+            for (int i = 0; i < cityPools.Length; i++)
+                AddLight($"CityPool_{i}", cityPools[i].pos, cityPools[i].col, cityPools[i].range, cityPools[i].intensity);
         }
 
         private void BuildStormClouds()

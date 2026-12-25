@@ -275,6 +275,14 @@ namespace BlockfallSkies
                         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", pillarCol);
                         if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", pillarCol * 2.4f);
                     }
+                    if (_redPlatform != null)
+                    {
+                        foreach (var l in _redPlatform.GetComponentsInChildren<Light>())
+                        {
+                            l.color = Color.Lerp(Palette.EngineGlow, Palette.Hex("#FF4A1A"), redT);
+                            l.intensity = Mathf.Lerp(90f, 185f, redT);
+                        }
+                    }
 
                     if (!_blackoutLinePlayed && _seq.BeatElapsed >= 2.2f)
                     {

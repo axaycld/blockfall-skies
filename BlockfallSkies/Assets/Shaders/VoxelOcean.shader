@@ -2,20 +2,25 @@ Shader "BlockfallSkies/VoxelOcean"
 {
     Properties
     {
-        _DeepColor ("Deep Night Water", Color) = (0.014, 0.036, 0.078, 1)
-        _ShallowColor ("Swell Crest Color", Color) = (0.032, 0.088, 0.168, 1)
-        _SkyReflectColor ("Night Sky Sheen", Color) = (0.082, 0.145, 0.245, 1)
-        _FoamColor ("Sea Foam Color", Color) = (0.48, 0.68, 0.82, 1)
-        _WaveSpeed ("Wave Speed", Float) = 0.85
+        _DeepColor ("Deep Night Water", Color) = (0.012, 0.028, 0.062, 1)
+        _ShallowColor ("Wave Crest Color", Color) = (0.024, 0.058, 0.115, 1)
+        _SkyReflectColor ("Night Sky Reflection", Color) = (0.070, 0.125, 0.215, 1)
+        _FoamColor ("Sea Foam Color", Color) = (0.42, 0.60, 0.76, 1)
+        _WaveSpeed ("Wave Speed", Float) = 0.75
     }
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
         Pass
         {
+            Name "ForwardLit"
+            Tags { "LightMode"="UniversalForward" }
+
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _FORWARD_PLUS
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -62,57 +67,37 @@ Shader "BlockfallSkies/VoxelOcean"
                 return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
             }
 
+            // Clean, glossy natural wind-driven night ocean waves (ZERO wormy caustics or checkerboards!)
             float WaveHeight(float2 p, float t)
             {
                 const float2x2 rot = float2x2(0.80, -0.60, 0.60, 0.80);
-                // Broad drifting ocean swells
-                float h = vnoise(p * 0.018 + float2(t * 0.34, t * 0.20)) * 0.45;
-                // Crossing medium liquid chop
-                h += vnoise(mul(rot, p * 0.058) + float2(-t * 0.68, t * 0.42)) * 0.30;
-                // Fine wind-driven surface ripples (makes the water unmistakably alive!)
-                h += vnoise(mul(rot, mul(rot, p * 0.165)) + float2(t * 1.15, -t * 0.85)) * 0.16;
-                h += vnoise(p * 0.42 + float2(-t * 1.85, t * 1.35)) * 0.09;
+                float h = vnoise(p * 0.016 + float2(t * 0.28, t * 0.16)) * 0.48;
+                h += vnoise(mul(rot, p * 0.048) + float2(-t * 0.52, t * 0.34)) * 0.28;
+                h += vnoise(mul(rot, mul(rot, p * 0.140)) + float2(t * 0.95, -t * 0.72)) * 0.15;
+                h += vnoise(p * 0.36 + float2(-t * 1.45, t * 1.05)) * 0.09;
                 return h;
             }
 
-            // Soft shimmering caustic / moonlight ripple web on the surface
-            float WaterCaustics(float2 p, float t)
-            {
-                float c1 = abs(vnoise(p * 0.09 + float2(t * 0.55, -t * 0.35)) - 0.5);
-                float c2 = abs(vnoise(p * 0.13 + float2(-t * 0.42, t * 0.62)) - 0.5);
-                float web = 1.0 - smoothstep(0.0, 0.11, min(c1, c2));
-                return web;
-            }
-
-            // Animated sea foam lapping gently along shorelines, bridge pylons & harbor cargo ships
             float HarborFoam(float2 p, float t, float waveH)
             {
                 float foam = 0.0;
-
-                // Airbase peninsula elliptical shoreline foam
+                // Subtle airbase shoreline lapping foam
                 float2 airD = (p - float2(15.0, -255.0)) / float2(185.0, 245.0);
                 float airEdge = abs(length(airD) - 1.0);
-                foam = max(foam, 1.0 - smoothstep(0.0, 0.055, airEdge));
+                foam = max(foam, (1.0 - smoothstep(0.0, 0.032, airEdge)) * 0.65);
 
-                // Bay Bridge twin pylon splash rings
-                float dPylon1 = length(p - float2(118.0, 12.0));
-                float dPylon2 = length(p - float2(142.0, 118.0));
-                float pylonRing = min(dPylon1, dPylon2);
-                float ringWave = sin(pylonRing * 0.55 - t * 3.2) * 0.5 + 0.5;
-                foam = max(foam, (1.0 - smoothstep(6.0, 22.0, pylonRing)) * (0.45 + 0.55 * ringWave));
+                // Subtle bridge pylon ripple rings
+                float dPylon = min(length(p - float2(118.0, 12.0)), length(p - float2(142.0, 118.0)));
+                float ringWave = sin(dPylon * 0.55 - t * 2.8) * 0.5 + 0.5;
+                foam = max(foam, (1.0 - smoothstep(5.0, 16.0, dPylon)) * ringWave * 0.55);
 
-                // Harbor Cargo Ship hull foam & drifting wake trails
-                float2 ship0 = float2(-190.0, 115.0);
-                float2 ship1 = float2( 365.0, 130.0);
-                float2 ship2 = float2( 485.0, 245.0);
-                float2 ship3 = float2(-340.0, 260.0);
-                float dShip = min(min(length(p - ship0), length(p - ship1)), min(length(p - ship2), length(p - ship3)));
-                float wakePulse = sin(dShip * 0.45 - t * 2.4) * 0.5 + 0.5;
-                foam = max(foam, (1.0 - smoothstep(14.0, 34.0, dShip)) * (0.35 + 0.65 * wakePulse));
+                // Subtle ship wake foam
+                float dShip = min(
+                    min(length(p - float2(-190.0, 115.0)), length(p - float2(365.0, 130.0))),
+                    min(length(p - float2(485.0, 245.0)), length(p - float2(-340.0, 260.0))));
+                foam = max(foam, (1.0 - smoothstep(12.0, 26.0, dShip)) * 0.45);
 
-                // Subtle breakup using animated wave noise so foam looks lacy & organic
-                float breakup = smoothstep(0.32, 0.78, waveH + vnoise(p * 0.22 + t * 0.8) * 0.35);
-                return foam * breakup;
+                return foam * smoothstep(0.38, 0.80, waveH);
             }
 
             Varyings vert(Attributes IN)
@@ -129,36 +114,44 @@ Shader "BlockfallSkies/VoxelOcean"
                 float2 p = IN.worldPos.xz;
                 float t = _Time.y * _WaveSpeed;
 
-                // Dual-scale finite-difference liquid wave normals (smooth ocean swells + fine moving ripples)
-                float eps = 0.85;
+                float eps = 0.95;
                 float hC = WaveHeight(p, t);
                 float hX = WaveHeight(p + float2(eps, 0.0), t);
                 float hZ = WaveHeight(p + float2(0.0, eps), t);
-                float3 N = normalize(float3((hC - hX) * 2.25, 1.0, (hC - hZ) * 2.25));
+                float3 N = normalize(float3((hC - hX) * 1.45, 1.0, (hC - hZ) * 1.45));
 
                 float3 V = normalize(_WorldSpaceCameraPos - IN.worldPos);
                 float ndv = saturate(dot(N, V));
 
-                // Deep nocturnal marine color shifting subtly between wave troughs & crests
-                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, smoothstep(0.30, 0.78, hC));
+                // Clean, glossy midnight marine base
+                half3 waterBody = lerp(_DeepColor.rgb, _ShallowColor.rgb, smoothstep(0.32, 0.78, hC));
+                float fresnel = pow(1.0 - ndv, 4.0);
+                half3 col = lerp(waterBody, _SkyReflectColor.rgb, fresnel * 0.76);
 
-                // Delicate shimmering liquid caustic / moonlight surface web
-                float caust = WaterCaustics(p, t);
-                waterBody += half3(0.032, 0.075, 0.125) * caust * saturate(1.0 - length(p - _WorldSpaceCameraPos.xz) / 950.0);
-
-                // Liquid Fresnel reflection of the foggy night sky
-                float fresnel = pow(1.0 - ndv, 3.8);
-                half3 col = lerp(waterBody, _SkyReflectColor.rgb, fresnel * 0.72);
-
-                // Crisp dancing moonlight sparkles across the moving ripples
+                // Crisp moonlight specular highlights dancing on ripples
                 Light mainLight = GetMainLight();
                 float3 L = normalize(mainLight.direction);
                 float3 H = normalize(L + V);
-                float moonGlint = pow(saturate(dot(N, H)), 190.0) * 1.15;
-                float moonSheen = pow(saturate(dot(N, H)), 32.0) * 0.14;
-                col += half3(0.65, 0.82, 1.0) * (moonGlint + moonSheen);
+                float moonGlint = pow(saturate(dot(N, H)), 240.0) * 1.35;
+                float moonSheen = pow(saturate(dot(N, H)), 42.0) * 0.14;
+                col += half3(0.70, 0.84, 1.0) * (moonGlint + moonSheen);
 
-                // Subtle, tight shimmer reflections of the Lattice Citadel beams (NO giant cyan glare blobs!)
+                // REAL URP FORWARD+ LOCAL LIGHT SPECULAR REFLECTIONS (bridge lamps, harbor glow, runway lights!)
+                #if defined(_ADDITIONAL_LIGHTS)
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = IN.worldPos;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(IN.positionHCS);
+
+                    uint pixelLightCount = GetAdditionalLightsCount();
+                    LIGHT_LOOP_BEGIN(pixelLightCount)
+                        Light addLight = GetAdditionalLight(lightIndex, IN.worldPos, half4(1, 1, 1, 1));
+                        float3 addH = normalize(addLight.direction + V);
+                        float addSpec = pow(saturate(dot(N, addH)), 96.0) * 0.65 + pow(saturate(dot(N, addH)), 18.0) * 0.08;
+                        col += addLight.color * (addSpec * addLight.distanceAttenuation);
+                    LIGHT_LOOP_END
+                #endif
+
+                // Restrained, natural shimmering reflections of the Lattice Citadel beams
                 [unroll]
                 for (int i = 0; i < 6; i++)
                 {
@@ -170,25 +163,23 @@ Shader "BlockfallSkies/VoxelOcean"
                         float dHoriz = length(p - cPos.xz);
                         float atten = saturate(1.0 - dHoriz / 1350.0);
                         atten = atten * atten;
-                        float beamGlint = pow(saturate(dot(N, hCit)), 180.0) * 0.55;
-                        float softRefl = pow(saturate(dot(N, hCit)), 36.0) * 0.06;
+                        float beamGlint = pow(saturate(dot(N, hCit)), 200.0) * 0.65;
+                        float softRefl = pow(saturate(dot(N, hCit)), 38.0) * 0.07;
                         col += _CitadelCol[i].rgb * ((beamGlint + softRefl) * atten * _CitadelCol[i].a);
                     }
                 }
 
-                // Soft warm harbor city reflections dancing on the water ripples
+                // Warm distant skyline sheen on the harbor water
                 float3 R = reflect(-V, N);
                 float2 toCity = normalize(float2(0.0, 820.0) - p + float2(0.001, 0.001));
-                float cityAlign = pow(saturate(dot(normalize(R.xz), toCity)), 14.0);
-                float cityProx = saturate(1.0 - length(p - float2(0.0, 620.0)) / 1500.0);
-                col += half3(0.58, 0.38, 0.18) * (cityAlign * cityProx * fresnel * 0.38);
+                float cityAlign = pow(saturate(dot(normalize(R.xz), toCity)), 12.0);
+                float cityProx = saturate(1.0 - length(p - float2(0.0, 620.0)) / 1600.0);
+                col += half3(0.62, 0.40, 0.18) * (cityAlign * cityProx * fresnel * 0.45);
 
-                // Subtle lacy whitecap foam on highest wave peaks + shoreline/bridge/ship foam rings!
-                float whitecaps = smoothstep(0.72, 0.88, hC) * 0.22;
-                float edgeFoam = HarborFoam(p, t, hC) * 0.55;
-                col = lerp(col, _FoamColor.rgb, saturate(whitecaps + edgeFoam));
+                // Subtle shoreline/pylon/ship foam
+                float edgeFoam = HarborFoam(p, t, hC) * 0.45;
+                col = lerp(col, _FoamColor.rgb, saturate(edgeFoam));
 
-                // Smoothly blend into atmospheric night horizon fog
                 col = MixFog(col, IN.fogFactor);
                 return half4(col, 1.0);
             }

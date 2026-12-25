@@ -326,8 +326,12 @@ namespace BlockfallSkies
             var starMat = new Material(flatShader);
             starMat.SetColor("_BaseColor", Palette.HudText);
             starMat.SetColor("_EmissionColor", Palette.HudText * 1.5f);
-            var runwayMat = new Material(flatShader);
-            runwayMat.SetColor("_BaseColor", Palette.HudPanel);
+            // Lit wet-asphalt PBR material for Runway 01 & connecting avenues (eliminates pitch-black void runway!)
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? flatShader;
+            var runwayMat = new Material(urpLit);
+            runwayMat.SetColor("_BaseColor", Palette.Hex("#262D3B"));
+            runwayMat.SetFloat("_Smoothness", 0.46f);
+            runwayMat.SetFloat("_Metallic", 0.08f);
             var lampMat = new Material(flatShader);
             lampMat.SetColor("_BaseColor", Palette.TargetAccent);
             lampMat.SetColor("_EmissionColor", Palette.TargetAccent * 1.5f);
@@ -844,10 +848,10 @@ namespace BlockfallSkies
 
             if (State == LoopState.Briefing)
             {
-                // Ace Combat-style live 3D camera flyover during Pre-Sortie Briefing
-                float t = Time.time * 0.14f;
-                Vector3 focus = CurrentMissionNumber == 3 ? new Vector3(0f, 35f, 220f) : new Vector3(0f, 75f, 20f);
-                Vector3 orbitPos = focus + new Vector3(Mathf.Cos(t) * 210f, 95f + Mathf.Sin(t * 1.5f) * 20f, Mathf.Sin(t) * 210f);
+                // Ace Combat-style heroic low-angle flyover across the glowing Bay Skyline & 4 Citadels (Ref Image 2!)
+                float t = Time.time * 0.12f;
+                Vector3 focus = CurrentMissionNumber == 3 ? new Vector3(0f, 45f, 320f) : new Vector3(110f, 115f, 640f);
+                Vector3 orbitPos = new Vector3(Mathf.Sin(t) * 280f - 80f, 72f + Mathf.Sin(t * 1.4f) * 14f, 160f + Mathf.Cos(t) * 120f);
                 _camTf.position = Vector3.Lerp(_camTf.position, orbitPos, 2.5f * Time.deltaTime);
                 _camTf.rotation = Quaternion.Slerp(_camTf.rotation, Quaternion.LookRotation(focus - _camTf.position, Vector3.up), 3f * Time.deltaTime);
                 return;
@@ -874,12 +878,14 @@ namespace BlockfallSkies
 
             if (_introOverviewCamera)
             {
-                float t = Mathf.Clamp01(Sequencer != null ? Sequencer.BeatElapsed / 6.2f : 1f);
+                // Heroic low-angle skyline establishing sweep -> smoothly settles behind C-130 on Runway 01!
+                // Frames Valmora's glowing skyline & all 4 colossal Lattice Citadels in the upper sky (Ref Image 2!)
+                float t = Mathf.Clamp01(Sequencer != null ? Sequencer.BeatElapsed / 7.5f : 1f);
                 float ease = Mathf.SmoothStep(0f, 1f, t);
-                Vector3 startPos = new Vector3(-65f, 115f, -40f);
-                Vector3 endPos = Player.transform.position - Player.transform.forward * 19f + Player.transform.up * 6f + Player.transform.right * 8f;
+                Vector3 startPos = new Vector3(-115f, 52f, -150f);
+                Vector3 endPos = Player.transform.position - Player.transform.forward * 28f + Player.transform.up * 5.2f + Player.transform.right * 10f;
                 _camTf.position = Vector3.Lerp(startPos, endPos, ease);
-                Vector3 lookTarget = Vector3.Lerp(new Vector3(0f, 55f, 60f), Player.transform.position + Vector3.up * 2f, ease);
+                Vector3 lookTarget = Vector3.Lerp(new Vector3(110f, 135f, 680f), Player.transform.position + Player.transform.forward * 65f + Vector3.up * 12f, ease);
                 _camTf.rotation = Quaternion.LookRotation(lookTarget - _camTf.position, Vector3.up);
                 return;
             }
