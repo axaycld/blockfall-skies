@@ -7,7 +7,7 @@ Shader "BlockfallSkies/Facade"
     SubShader
     {
         Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
-        Cull Back
+        Cull Off
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -16,12 +16,27 @@ Shader "BlockfallSkies/Facade"
         CBUFFER_START(UnityPerMaterial)
         float _WindowGlow;
         CBUFFER_END
+        #define BFS_VERT_FN FallVert
+        #define BFS_CLIP_FN WallClip
+        float4 _Falls[32]; float _FallCount;      // collapsing buildings: seed, metres sunk, lean x, lean z
         #include "Include/LitPasses.hlsl"
+        void FallVert(inout Attributes v)
+        {
+            int n = (int)_FallCount; for (int k = 0; k < n; k++) if (abs(v.uv1.x - _Falls[k].x) < 1e-6) { v.pos.xz += max(0, v.pos.y - 5) * _Falls[k].zw; v.pos.y -= _Falls[k].y; }
+        }
+        float WallGap(Varyings i) { float3 c = floor(i.os - i.on * .5 + 1e-3) + .5; return HoleDist(c) + (Hash21(c.xz * 1.7 + c.y * 3.1) - .5) * 2.4; }
+        void WallClip(Varyings i) { if (_HoleInfo.x > .5) clip(WallGap(i)); }
         // uv = metres along wall / height, uv1 = (seed, style). style: 0 punched windows, 1 curtain wall, 2 ribbon, 3 warehouse, 4 roof, 5 light, 6 plain, 7 billboard
         float Rect(float2 f, float2 lo, float2 hi, float2 aa) { float2 e = smoothstep(lo - aa, lo + aa, f) * (1 - smoothstep(hi - aa, hi + aa, f)); return e.x * e.y; }
-        void Hook(Varyings i, inout SurfaceData s, inout float3 N)
+        void Wall(Varyings i, inout SurfaceData s, inout float3 N)
         {
             float style = floor(i.uv.w + .5), seed = i.uv.z; float3 tint = i.col.rgb;
+            if (dot(N, _WorldSpaceCameraPos - i.ws) < 0)
+            {
+                // Inside of a broken building: bare concrete, floor slabs and a few rooms still lit
+                N = -N; float fl = frac(i.os.y / 3.5), slab = step(fl, .16); float2 rm = floor(float2((i.os.x + i.os.z) / 4, i.os.y / 3.5));
+                s.albedo = lerp(.05, .22, slab) * (.8 + .4 * Hash21(floor(i.os.xz + i.os.y))); s.smoothness = .1; s.emission = float3(1, .5, .16) * .5 * (1 - slab) * step(.78, Hash21(rm + seed * 31)); return;
+            }
             float2 m = style == 4 ? i.ws.xz : i.uv.xy; float px = style == 4 ? 1 : .5;       // block size in metres
             float2 g = m / px + 1e-3, id = floor(g), ff = frac(g), ga = fwidth(g) + 1e-4; float far = saturate(max(ga.x, ga.y) * 1.4 - .2);
             float r = Hash21(id + seed * 91), big = Hash21(floor(id / float2(8, 3) + float2(.5 * fmod(abs(floor(id.y / 3)), 2), 0)) + seed * 57);
@@ -59,6 +74,11 @@ Shader "BlockfallSkies/Facade"
             s.emission = win * lit * warm * pane * (1 - .35 * top) * _WindowGlow + s.albedo * street * 4;
             s.occlusion = lerp(1, .75, win);
         }
+        void Hook(Varyings i, inout SurfaceData s, inout float3 N)
+        {
+            Wall(i, s, N); if (_HoleInfo.x < .5) return; float rim = saturate(1 - WallGap(i) / 3); s.albedo = lerp(s.albedo, .02, rim * .85); s.smoothness *= 1 - rim;
+            s.emission = s.emission * (1 - rim) + float3(1, .3, .06) * 1.6 * rim * step(.82, Hash21(floor(i.os.xz) + floor(i.os.y) * 3.3));
+        }
         ENDHLSL
         Pass
         {
@@ -89,7 +109,7 @@ Shader "BlockfallSkies/Facade"
             Name "DepthOnly" Tags { "LightMode"="DepthOnly" } ColorMask R
             HLSLPROGRAM
             #pragma vertex Vert
-            #pragma fragment FragNull
+            #pragma fragment FragDepth
             #pragma multi_compile_instancing
             ENDHLSL
         }

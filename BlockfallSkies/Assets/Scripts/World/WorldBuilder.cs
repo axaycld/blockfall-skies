@@ -106,10 +106,10 @@ namespace BlockfallSkies
             for (int ci = -24; ci < 24; ci += 6)
             for (int cj = 5; cj < 53; cj += 6)
             {
-                var w = new MeshWriter();
+                var w = new MeshWriter(); Destruction.OpenChunk();
                 for (int i = ci; i < ci + 6; i++)
                 for (int j = cj; j < cj + 6; j++) Block(w, i, j);
-                if (w.Count > 0) w.Build("CityBlocks", _facade, root);
+                if (w.Count > 0) Destruction.CloseChunk(w.Build("CityBlocks", _facade, root));
             }
         }
 
@@ -167,9 +167,9 @@ namespace BlockfallSkies
             foreach (float s in new[] { -1f, 1f }) { w.Box(c + new Vector2(0f, s * (bd / 2f - .25f)), bw + .5f, 1f, y, y + 1f, col, col * .8f, seed, MeshWriter.Plain, y); w.Box(c + new Vector2(s * (bw / 2f - .25f), 0f), 1f, bd - 1f, y, y + 1f, col, col * .8f, seed, MeshWriter.Plain, y); }
         }
 
-        private static void Billboard(MeshWriter w, Vector2 c, float width, float height, float y, bool alongX)
+        private static void Billboard(MeshWriter w, Vector2 c, float width, float height, float y, bool alongX, float seed)
         {
-            Color col = Color.HSVToRGB(new[] { .13f, .5f, .92f, .02f, .55f }[_rng.Next(5)], .7f, 1f); float seed = R(0f, 1f); foreach (float s in new[] { -.35f, .35f }) w.Box(c + (alongX ? new Vector2(s * width, 0f) : new Vector2(0f, s * width)), .5f, .5f, y, y + 2f, RoofGrey, RoofGrey, seed, MeshWriter.Plain, y);
+            Color col = Color.HSVToRGB(new[] { .13f, .5f, .92f, .02f, .55f }[_rng.Next(5)], .7f, 1f); R(0f, 1f); foreach (float s in new[] { -.35f, .35f }) w.Box(c + (alongX ? new Vector2(s * width, 0f) : new Vector2(0f, s * width)), .5f, .5f, y, y + 2f, RoofGrey, RoofGrey, seed, MeshWriter.Plain, y);
             w.Box(c, alongX ? width : 1f, alongX ? 1f : width, y + 2f, y + 2f + height, col, RoofGrey, seed, MeshWriter.Billboard, y + 2f);
         }
 
@@ -182,11 +182,11 @@ namespace BlockfallSkies
             {
                 Parapet(w, c, bw, bd, top, wall * 1.15f, seed);
                 if (style != MeshWriter.Warehouse && bw > 26f && bd > 22f && Chance(.4f)) { float h2 = Snap(R(6f, 14f)); w.Box(c, Snap(bw * .6f), Snap(bd * .6f), top, top + h2, wall, RoofGrey, seed, style, World.CityY); Parapet(w, c, Snap(bw * .6f), Snap(bd * .6f), top + h2, wall * 1.15f, seed); }
-                else if (Chance(.12f)) Billboard(w, c + new Vector2(0f, -bd * .4f), Snap(Mathf.Min(bw * .7f, 14f)), 6f, top, true);
+                else if (Chance(.12f)) Billboard(w, c + new Vector2(0f, -bd * .4f), Snap(Mathf.Min(bw * .7f, 14f)), 6f, top, true, seed);
                 for (int k = 0; k < 4; k++) { var p = c + new Vector2(Mathf.Round(R(-.34f, .34f) * bw), Mathf.Round(R(-.34f, .34f) * bd)); w.Box(p, Snap(R(2f, 6f)), Snap(R(2f, 5f)), top, top + Snap(R(1f, 3.4f)), new Color(.22f, .23f, .24f), new Color(.17f, .17f, .18f), seed, MeshWriter.Plain, top); }
                 if (Chance(.1f)) w.Box(c + new Vector2(bw * .5f + .5f, 0f), 1f, 2f, World.CityY + 5f, top - 1f, Color.HSVToRGB(R(.45f, .95f), .75f, 1f), RoofGrey, seed, MeshWriter.Light, top);
             }
-            Solids.Add(Vol(c, bw, bd, top));
+            var vol = Vol(c, bw, bd, top); Solids.Add(vol); Destruction.Register(vol, vol, seed, wall);
         }
 
         private static void Tower(MeshWriter w, Vector2 c, float bw, float bd, float h)
@@ -204,16 +204,16 @@ namespace BlockfallSkies
             else if (form == 1) { Shaft(c, tw, Snap(td * .62f), y + pod, top - 8f); Shaft(c, Snap(tw * .62f), td, y + pod, top); }        // cross plan
             else if (form == 3) { Shaft(c, tw, td, y + pod, top); foreach (float s in new[] { -1f, 1f }) w.Box(c + new Vector2(s * tw * .5f, 0f), 2f, Snap(td * .3f), y + pod, top + 4f, trim, RoofGrey, seed, MeshWriter.Plain, y); }   // pilasters
             else { Shaft(c - new Vector2(Snap(tw * .15f), 0f), Snap(tw * .7f), td, y + pod, top); Shaft(c + new Vector2(Snap(tw * .3f), 0f), Snap(tw * .42f), Snap(td * .8f), y + pod, Snap(y + h * .78f)); }
-            Solids.Add(Vol(c, bw * .8f, bd * .8f, top));
+            var shaft = Vol(c, bw * .8f, bd * .8f, top); Solids.Add(shaft); Destruction.Register(Vol(c, bw, bd, y + pod), shaft, seed, wall);
             for (int k = 0; k < 3; k++) { float q = .5f - k * .13f; w.Box(c, Snap(tw * q), Snap(td * q), top + k * 3f, top + k * 3f + 3f, k == 1 ? trim : new Color(.18f, .18f, .2f), RoofGrey, seed, MeshWriter.Plain, top); } top += 9f;
             if (h > 100f) { if (Chance(.65f)) { float m = Snap(R(12f, 36f)); w.Box(c, 3f, 3f, top, top + m * .4f, trim, RoofGrey, seed, MeshWriter.Plain, top); w.Box(c, 1f, 1f, top, top + m, trim, RoofGrey, seed, MeshWriter.Plain, top); top += m; } }
-            w.Box(c, 2f, 2f, top, top + 2f, new Color(1f, .06f, .03f), new Color(1f, .06f, .03f), .013f, MeshWriter.Light, top);
+            w.Box(c, 2f, 2f, top, top + 2f, new Color(1f, .06f, .03f), new Color(1f, .06f, .03f), seed, MeshWriter.Light, top);
             if (Chance(.4f)) { bool cyan = Chance(.6f); w.Box(c + new Vector2(0f, -td * .5f - .5f), 2f, 1f, y + pod + 4f, y + h * .7f, cyan ? new Color(.15f, .75f, 1f) : Color.HSVToRGB(R(.8f, 1f), .8f, 1f), RoofGrey, seed, MeshWriter.Light, y); }
-            if (Chance(.45f)) Billboard(w, c + new Vector2(0f, -bd * .46f), Snap(Mathf.Min(bw * .6f, 18f)), 8f, y + pod, true);
+            if (Chance(.45f)) Billboard(w, c + new Vector2(0f, -bd * .46f), Snap(Mathf.Min(bw * .6f, 18f)), 8f, y + pod, true, seed);
         }
 
         // -- Airbase --------------------------------------------------------------------------------
-        private static Mesh Merge(List<(Vector3 pos, Vector3 size)> boxes)
+        public static Mesh Merge(List<(Vector3 pos, Vector3 size)> boxes)
         {
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); var src = cube.GetComponent<MeshFilter>().sharedMesh; Object.Destroy(cube);
             var ci = new CombineInstance[boxes.Count]; for (int i = 0; i < ci.Length; i++) ci[i] = new CombineInstance { mesh = src, transform = Matrix4x4.TRS(boxes[i].pos, Quaternion.identity, boxes[i].size) };

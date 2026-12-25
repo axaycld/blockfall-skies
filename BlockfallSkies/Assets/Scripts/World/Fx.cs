@@ -19,7 +19,7 @@ namespace BlockfallSkies
             _smoke = Make("Smoke", Models.FxMat(0, false, Color.white, true), 3500, .35f, 2.6f); _fire = Make("Fire", Models.FxMat(0, true, Color.white * 2.2f), 1200, .45f, 1.9f);
             _spark = Make("Sparks", Models.FxMat(2, true, Color.white * 6f), 1200, 1f, .3f, true); _tracer = Make("Tracers", Models.FxMat(2, true, Color.white * 7f), 900, 1f, 1f, true, .012f);
             _glow = Make("Glow", Models.FxMat(1, true, Color.white * 4f), 700, .6f, .6f);
-            _debris = Make("Debris", Models.Mat("Dark"), 900, 1f, .55f); var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); var dr = _debris.GetComponent<ParticleSystemRenderer>(); dr.renderMode = ParticleSystemRenderMode.Mesh; dr.mesh = cube.GetComponent<MeshFilter>().sharedMesh; Destroy(cube);
+            var dm0 = new Material(Shader.Find("BlockfallSkies/Surface")); dm0.SetFloat("_VCol", 1f); _debris = Make("Debris", dm0, 3000, 1f, .55f); var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); var dr = _debris.GetComponent<ParticleSystemRenderer>(); dr.renderMode = ParticleSystemRenderMode.Mesh; dr.mesh = cube.GetComponent<MeshFilter>().sharedMesh; Destroy(cube);
             var dm = _debris.main; dm.gravityModifier = 1.4f; dm.startRotation3D = true; var rot = _debris.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true; rot.x = new ParticleSystem.MinMaxCurve(-6f, 6f); rot.y = new ParticleSystem.MinMaxCurve(-6f, 6f); rot.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
             _rain = Make("Rain", Models.FxMat(2, false, new Color(.62f, .72f, .85f, .30f)), 1500, 1f, 1f, true, .035f);
             for (int i = 0; i < 5; i++) { var l = new GameObject("FlashLight").AddComponent<Light>(); l.transform.SetParent(transform); l.type = LightType.Point; l.enabled = false; _lights.Add(l); _lightPower.Add(0f); }
@@ -57,8 +57,14 @@ namespace BlockfallSkies
             Glow(p, size * 7f, .22f, new Color(1f, .8f, .5f));
             for (int i = 0; i < 12; i++) Fire(p + Random.insideUnitSphere * size * .4f, drift * .35f + Random.onUnitSphere * size * 1.1f, size * Random.Range(.9f, 1.6f), Random.Range(.45f, 1f));
             for (int i = 0; i < 12; i++) { float g = Random.Range(.10f, .22f); Smoke(p + Random.insideUnitSphere * size * .6f, drift * .3f + Random.onUnitSphere * size * .9f + Vector3.up * size * .35f, size * Random.Range(1.1f, 1.9f), Random.Range(2.2f, 4.6f), new Color(g, g, g, .85f)); }
-            Sparks(p, 22, size * 7f, drift * .3f); for (int i = 0; i < 16; i++) Emit(I._debris, p + Random.insideUnitSphere * size * .4f, drift * .5f + Random.onUnitSphere * size * Random.Range(1.5f, 4f) + Vector3.up * size, Mathf.Clamp(size * Random.Range(.05f, .17f), .3f, 3.5f), Random.Range(1.6f, 3.2f), Color.white);
+            Sparks(p, 22, size * 7f, drift * .3f); for (int i = 0; i < 16; i++) Emit(I._debris, p + Random.insideUnitSphere * size * .4f, drift * .5f + Random.onUnitSphere * size * Random.Range(1.5f, 4f) + Vector3.up * size, Mathf.Clamp(size * Random.Range(.05f, .17f), .3f, 3.5f), Random.Range(1.6f, 3.2f), new Color(.12f, .12f, .13f));
             I.Flash(p, size * 26f, size * size * 160f + 2000f); if (sound) Sfx.At(Sfx.Clip.Explosion, p, Mathf.Clamp01(.35f + size * .03f), size > 14f ? .7f : Random.Range(.9f, 1.15f));
+        }
+
+        /// <summary>Loose voxels thrown from a hit.</summary>
+        public static void Blocks(Vector3 p, int n, float size, Vector3 drift, Color c, float speed)
+        {
+            if (I == null) return; for (int i = 0; i < n; i++) { float k = Random.Range(.65f, 1.2f); Emit(I._debris, p + Random.insideUnitSphere * size, drift + Random.onUnitSphere * speed * Random.Range(.3f, 1f), size * Random.Range(.5f, 1.1f), Random.Range(1.4f, 3f), new Color(c.r * k, c.g * k, c.b * k)); }
         }
 
         public static void Splash(Vector3 p, float size)
@@ -69,7 +75,9 @@ namespace BlockfallSkies
 
         public static void Flares(Vector3 p, Vector3 v) => I?._flares.Add(new Flare { P = p, Last = p, V = v, Life = Random.Range(2.6f, 3.6f) });
         public static void Burning(Vector3 p, float size, float seconds, Transform on = null) => I?._burns.Add(new Burn { P = p, Size = size, T = seconds, On = on });
-        public static void ClearAll() { if (I == null) return; I._flares.Clear(); I._burns.Clear(); foreach (var ps in new[] { I._smoke, I._fire, I._spark, I._tracer, I._glow, I._debris, I._rain }) ps.Clear(); }
+        /// <summary>Puts out fixed fires inside a volume, used when the building under them falls.</summary>
+        public static void Quench(Bounds v) { v.Expand(6f); I?._burns.RemoveAll(b => b.On == null && v.Contains(b.P)); }
+        public static void ClearAll() { Wreckage.ClearAll(); if (I == null) return; I._flares.Clear(); I._burns.Clear(); foreach (var ps in new[] { I._smoke, I._fire, I._spark, I._tracer, I._glow, I._debris, I._rain }) ps.Clear(); }
 
         /// <summary>Nearest burning flare to a point, used to decoy missiles.</summary>
         public static bool NearestFlare(Vector3 p, float range, out Vector3 pos)

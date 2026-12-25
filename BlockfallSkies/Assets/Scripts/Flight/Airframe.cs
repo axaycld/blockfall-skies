@@ -7,7 +7,7 @@ namespace BlockfallSkies
     public class Airframe : MonoBehaviour
     {
         private const float Total = 20f;
-        private float _body, _left, _right, _engine, _bodyMax, _wingMax, _engineMax, _smoke; private GameObject _model; private readonly List<Transform> _props = new(), _flames = new(); private readonly List<Material> _mats = new(); private TrailRenderer _tl, _tr; private GameObject _gear; private Light _fill; private bool _cargo, _dead;
+        private float _body, _left, _right, _engine, _bodyMax, _wingMax, _engineMax, _smoke; private GameObject _model; private readonly List<Transform> _props = new(), _flames = new(); private readonly List<Material> _mats = new(); private TrailRenderer _tl, _tr; private GameObject _gear; private Light _fill; private bool _cargo, _dead, _lostL, _lostR; private VoxelBody _vox;
         public float LeftWingRatio => _left / _wingMax; public float RightWingRatio => _right / _wingMax; public float EngineRatio => _engine / _engineMax; public float IntegrityRatio => Mathf.Clamp01((_body + _left + _right + _engine) / (_bodyMax + 2f * _wingMax + _engineMax));
         public bool IsDestroyed => _dead; public float LastHitTime { get; private set; } = -99f; public Vector3 LastHitDir { get; private set; }
 
@@ -17,8 +17,9 @@ namespace BlockfallSkies
 
         private void Build(bool cargo)
         {
-            if (_model != null) Destroy(_model); _props.Clear(); _flames.Clear(); foreach (var m in _mats) Destroy(m); _mats.Clear(); if (_tl != null) { Destroy(_tl.gameObject); Destroy(_tr.gameObject); } if (_gear != null) Destroy(_gear); _gear = null; _cargo = cargo; _dead = false;
+            if (_model != null) Destroy(_model); _props.Clear(); _flames.Clear(); foreach (var m in _mats) Destroy(m); _mats.Clear(); if (_tl != null) { Destroy(_tl.gameObject); Destroy(_tr.gameObject); } if (_gear != null) Destroy(_gear); _gear = null; _cargo = cargo; _dead = _lostL = _lostR = false;
             _model = Models.Spawn(cargo ? "Freighter" : "Patchwork_Fighter", transform, cargo ? Livery.Freighter : Livery.Patchwork);
+            _vox = new VoxelBody(_model, _model.name);
             foreach (var r in _model.GetComponentsInChildren<MeshRenderer>()) { var ms = r.materials; _mats.AddRange(ms); }        // own copies, so scorching only marks this aircraft
             if (cargo) foreach (float x in new[] { -10.2f, -5f, 5f, 10.2f }) { var p = Models.Spawn("Freighter_Prop", transform, Livery.Freighter).transform; p.SetParent(_model.transform, true); p.localPosition = new Vector3(x, 2.1f + (Mathf.Abs(x) - 5f) * .02f, 7.75f); _props.Add(p); }
             else { foreach (float x in new[] { -.74f, .74f }) _flames.Add(Models.AddFlame(_model.transform, new Vector3(x, 0f, -8.4f), .5f, 4f, new Color(1f, .42f, .1f))); BuildGear(); }
@@ -35,19 +36,34 @@ namespace BlockfallSkies
         /// <summary>amount is in hull points; an undamaged aircraft has about 20.</summary>
         public void DamageAtWorldPoint(Vector3 at, float amount)
         {
-            var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return;
+            var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return; amount *= gm.Assist;
             Vector3 l = transform.InverseTransformPoint(at); float w = _cargo ? 5f : 2f; ref float part = ref _body; if (l.x < -w) part = ref _left; else if (l.x > w) part = ref _right; else if (_cargo ? l.z > 2f && l.y > 1f : l.z < -4f) part = ref _engine;
-            float spill = Mathf.Max(0f, amount - part); part = Mathf.Max(0f, part - amount); _body = Mathf.Max(0f, _body - spill); LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
-            foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); Fx.Sparks(at, 10, 22f, gm.Player.Velocity * .7f); Sfx.Ui(Sfx.Clip.Hit, Mathf.Clamp(.25f + amount * .25f, .3f, .9f), Random.Range(.85f, 1.1f)); gm.Shake(Mathf.Clamp01(.2f + amount * .25f)); if (_body <= 0f || IntegrityRatio < .08f) Explode();
+            float spill = Mathf.Max(0f, amount - part); part = Mathf.Max(0f, part - amount); _body = Mathf.Max(0f, _body - spill * .5f); LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
+            foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); at = _vox.Punch(at, Mathf.Clamp((_cargo ? .55f : .3f) + .38f * Mathf.Sqrt(amount), .3f, 2.6f)); Fx.Blocks(at, 4 + (int)(amount * 6f), _cargo ? .45f : .28f, gm.Player.Velocity * .85f, Skin(), 13f); LoseWings(); Fx.Sparks(at, 10, 22f, gm.Player.Velocity * .7f); Sfx.Ui(Sfx.Clip.Hit, Mathf.Clamp(.25f + amount * .25f, .3f, .9f), Random.Range(.85f, 1.1f)); gm.Shake(Mathf.Clamp01(.2f + amount * .25f)); if (_body <= 0f || IntegrityRatio < .08f) Explode();
         }
 
-        private void Explode() { _dead = true; Fx.Explosion(transform.position, 16f, transform.forward * 60f); _model.SetActive(false); if (_gear != null) _gear.SetActive(false); _tl.emitting = _tr.emitting = false; }
+        private Color Skin() => _cargo ? new Color(.36f, .39f, .3f) : Random.Range(0, 4) switch { 0 => new Color(.6f, .17f, .15f), 1 => new Color(.8f, .8f, .78f), 2 => new Color(.7f, .55f, .28f), _ => new Color(.5f, .52f, .55f) };
+
+        /// <summary>A wing section with nothing left breaks off and falls away. It comes back when repaired.</summary>
+        private void LoseWings()
+        {
+            bool l = _left <= 0f, r = _right <= 0f; if (l == _lostL && r == _lostR) return; float w = _cargo ? 9f : 3f, z = _cargo ? -5f : -4.6f; Vector3 v = GameLoopManager.Instance.Player.Velocity;
+            if (l && !_lostL) { _vox.Shed(-w, 999f, z, v); Fx.Explosion(transform.TransformPoint(-w, 0f, 0f), 5f, v); DialogueSystem.Instance.Say(SpeakerId.Pip, "Your left wing just came off! How are you still flying?!", 3f); } if (r && !_lostR) { _vox.Shed(-999f, w, z, v); Fx.Explosion(transform.TransformPoint(w, 0f, 0f), 5f, v); DialogueSystem.Instance.Say(SpeakerId.Pip, "Right wing is gone! Hold it level, Kite!", 3f); }
+            _lostL = l; _lostR = r; Wings();
+        }
+
+        private void Wings()
+        {
+            float w = _cargo ? 9f : 3f; _vox.Cut(_lostL ? -w : -999f, _lostR ? w : 999f, _cargo ? -5f : -4.6f); foreach (var p in _props) p.gameObject.SetActive(!(p.localPosition.x < -w && _lostL) && !(p.localPosition.x > w && _lostR)); _tl.gameObject.SetActive(!_lostL); _tr.gameObject.SetActive(!_lostR);
+        }
+
+        private void Explode() { _dead = true; Vector3 v = GameLoopManager.Instance.Player.Velocity; float half = _cargo ? 4f : 1.6f; _vox.Shed(-half, 999f, -999f, v); _vox.Shed(-999f, half, -999f, v); for (int i = 0; i < 4; i++) Fx.Blocks(transform.position, 22, _cargo ? .9f : .5f, v * .7f, Skin(), 30f); Fx.Explosion(transform.position, 16f, transform.forward * 60f); _model.SetActive(false); if (_gear != null) _gear.SetActive(false); _tl.emitting = _tr.emitting = false; }
 
         /// <summary>Restores up to `points` of damage, worst section first. Returns points actually repaired.</summary>
         public float Repair(float points)
         {
-            float left = points; void Fix(ref float v, float max) { float d = Mathf.Min(left, max - v); v += d; left -= d; } Fix(ref _body, _bodyMax); Fix(ref _engine, _engineMax); Fix(ref _left, _wingMax); Fix(ref _right, _wingMax);
-            foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); return points - left;
+            float before = 1f - IntegrityRatio, left = points; void Fix(ref float v, float max) { float d = Mathf.Min(left, max - v); v += d; left -= d; } Fix(ref _body, _bodyMax); Fix(ref _engine, _engineMax); Fix(ref _left, _wingMax); Fix(ref _right, _wingMax);
+            foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); float hurt = 1f - IntegrityRatio; if (before > .001f) { _vox.Heal(1f - hurt / before); _lostL = _left <= 0f; _lostR = _right <= 0f; Wings(); } return points - left;
         }
 
         /// <summary>Soft moonlit fill so the player's aircraft reads against a night sky.</summary>

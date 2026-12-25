@@ -239,7 +239,7 @@ namespace BlockfallSkies
             Color H(float r) => r > .66f ? Ink : r > .33f ? Gold : r > 0f ? Warn : new Color(.4f, .08f, .05f, .8f);
             _g.Fill(c + new Vector2(-9, -44), c + new Vector2(-5, 48), c + new Vector2(5, 48), c + new Vector2(9, -44), H(a.IntegrityRatio)); foreach (float k in new[] { -1f, 1f }) { Color w = H(k < 0f ? a.LeftWingRatio : a.RightWingRatio); _g.Fill(c + new Vector2(k * 12f, 14f), c + new Vector2(k * 58f, -10f), c + new Vector2(k * 58f, -20f), c + new Vector2(k * 12f, -16f), w); _g.Fill(c + new Vector2(k * 11f, -34f), c + new Vector2(k * 26f, -46f), c + new Vector2(k * 26f, -52f), c + new Vector2(k * 11f, -48f), H(a.EngineRatio)); }
             Tag(c + Vector2.up * 72f, $"HULL {a.IntegrityRatio * 100f:0}%", H(a.IntegrityRatio), 21f);
-            string St(string n, float cd) => cd > 0f ? $"<color=#8899A0>{n}  {cd:0.0}s</color>" : $"{n}  READY"; _weapons.gameObject.SetActive(!touch); _weapons.text = (pl.WeaponsAllowed ? "GUNS  READY\n" + St("MISSILE", pl.MissileCooldownRemaining) + "\n" : "UNARMED\n") + St("FLARES", pl.FlareCooldownRemaining);
+            string St(string n, float cd) => cd > 0f ? $"<color=#8899A0>{n}  {cd:0.0}s</color>" : $"{n}  READY"; _weapons.gameObject.SetActive(!touch); _weapons.text = (pl.WeaponsAllowed ? "GUNS  READY\n" + St("MISSILE", pl.MissileCooldownRemaining) + "\n" : (pl.CargoText ?? "UNARMED") + "\n") + St("FLARES", pl.FlareCooldownRemaining);
         }
 
         private void Radar(GameLoopManager gm, FlightController pl, bool touch)

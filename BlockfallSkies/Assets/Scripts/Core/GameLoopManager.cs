@@ -29,6 +29,10 @@ namespace BlockfallSkies
         public bool IsPaused { get; private set; }
         public bool InCutscene => IsCampaignMode && State == LoopState.Playing && Sequencer.IsRunning && Sequencer.CurrentMode == MissionMode.Cutscene;
         public bool CombatActive => State == LoopState.Playing && Player.WeaponsAllowed && Player.ControlAllowed;
+        /// <summary>Share of incoming damage that lands. Falls with every retry, so nobody gets stuck.</summary>
+        public float Assist => .7f / (1f + .35f * Mathf.Min(Sequencer.Retries, 4));
+        /// <summary>Heater batteries spent in Mission 1, mentioned again in Mission 2. -1 until Mission 1 is flown.</summary>
+        public int CratesLost { get; set; } = -1;
         public MissionBase Mission => IsCampaignMode ? _missions[CurrentMissionNumber - 1] : null;
 
         private MissionBase[] _missions;
@@ -47,6 +51,7 @@ namespace BlockfallSkies
             EnemyCraft.OnDestroyed += HandleDestroyed;
             foreach (var v in FindObjectsByType<UnityEngine.Rendering.Volume>()) v.enabled = false;     // Atmosphere supplies its own
             gameObject.AddComponent<Fx>();
+            gameObject.AddComponent<Destruction>();
             gameObject.AddComponent<Sfx>();
             gameObject.AddComponent<Guns>();
             gameObject.AddComponent<DialogueSystem>();
@@ -79,6 +84,7 @@ namespace BlockfallSkies
             RadarDetectionPct = 0f;
             _missileTimer = 14f;
             EndSummaryText = "";
+            Destruction.Restore();
         }
 
         public void ShowBriefing(int missionNum)
@@ -96,8 +102,8 @@ namespace BlockfallSkies
                     BriefingTitle = "CHAPTER 1: NIGHT FREIGHT";
                     BriefingBody =
                         "THE WORLD: Valmora floats its power grid on the Lattice. Twelve years ago Dr. Vale built it to stop another Great Freeze. After Valmora tripled export prices, the neighbouring Korrin Directorate amassed ships on the northern border.\n\n" +
-                        "YOUR JOB: You are Kite, a civilian cargo pilot hauling thermal batteries to District Four. Follow the ten-gate approach corridor and stay clear of border noise.\n\n" +
-                        "AIRCRAFT: C-130 Freighter (Unarmed, Flares Only).";
+                        "YOUR JOB: You are Kite, a civilian cargo pilot hauling thermal batteries to District Four. Follow the five gates home. Noor, the kid from your building, is waiting on the roof.\n\n" +
+                        "AIRCRAFT: C-130 Freighter (no guns, flares only, ten heater batteries in the hold).";
                     break;
                 case 2:
                     BriefingTitle = "CHAPTER 2: HIGHWAY RUNWAY";
@@ -123,7 +129,7 @@ namespace BlockfallSkies
         public void LaunchFromBriefing() => StartMission(CurrentMissionNumber);
         public void RestartMission() => StartMission(CurrentMissionNumber);
         public void NextChapter() => ShowBriefing(CurrentMissionNumber is 1 or 2 ? CurrentMissionNumber + 1 : 0);
-        public void ResetCampaignFromBeginning() { SalvageBlocks = 0; HullBonus = 0f; ShowBriefing(1); }
+        public void ResetCampaignFromBeginning() { SalvageBlocks = 0; HullBonus = 0f; CratesLost = -1; ShowBriefing(1); }
 
         public void StartMission(int number)
         {

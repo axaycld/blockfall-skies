@@ -38,6 +38,10 @@ namespace BlockfallSkies
         public bool IsFreeLooking { get; private set; }
         public bool ControlAllowed { get; private set; } = true;
         public bool WeaponsAllowed { get; private set; } = true;
+        /// <summary>Fire control held, even when unarmed: the freighter uses it to release cargo.</summary>
+        public bool FireHeld { get; private set; }
+        /// <summary>Replaces UNARMED on the HUD while cargo can be dropped.</summary>
+        public string CargoText { get; set; }
         public event Action OnFlareDeployed;
         public InputDeviceType ActiveInput { get; private set; } = Application.isMobilePlatform ? InputDeviceType.Touch : InputDeviceType.KeyboardMouse;
 
@@ -108,7 +112,7 @@ namespace BlockfallSkies
             missile |= _touchMissile; flare |= _touchFlare; next |= _touchTarget; _touchMissile = _touchFlare = _touchTarget = false; UpdateFreeLook();
             bool auto = !ControlAllowed || gm.State != LoopState.Playing;
             if (auto) { guns = missile = next = flare = follow = false; Autopilot(out pitch, out roll, out yaw, out thr, dt); }
-            if (!WeaponsAllowed) guns = missile = false;
+            FireHeld = guns; if (!WeaponsAllowed) guns = missile = false;
             FollowTargetHeld = follow; var e = E;
 
             // Speed: throttle, gravity along the flight path, and a slow return to cruise
@@ -175,7 +179,7 @@ namespace BlockfallSkies
         {
             Vector3 p = transform.position; foreach (var q in new[] { p, p + transform.forward * 7f, p - transform.right * e.Span, p + transform.right * e.Span })
             {
-                if (!Solids.Hit(q, 1.2f, out var at)) continue; _collisionCooldown = 1.4f; Fx.Explosion(at, 5f); _plane.DamageAtWorldPoint(q, q == p ? 7f : 4.5f); if (_plane.IsDestroyed) return;
+                if (!Solids.Hit(q, 1.2f, out var at)) continue; _collisionCooldown = 1.4f; Fx.Explosion(at, 5f); Destruction.Blast(at, 7f, 14f); _plane.DamageAtWorldPoint(q, q == p ? 7f : 4.5f); if (_plane.IsDestroyed) return;
                 Vector3 away = Vector3.ProjectOnPlane(p - at, Vector3.up).normalized; Vector3 dir = (Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized + away * .8f + Vector3.up * .5f).normalized; transform.rotation = Quaternion.LookRotation(dir); transform.position += (away + Vector3.up) * 14f; DialogueSystem.Instance.Say(SpeakerId.Pip, "Hull strike! Pull up, watch the towers!", 2.4f); return;
             }
         }
@@ -301,7 +305,7 @@ namespace BlockfallSkies
 
         private void FireMissile()
         {
-            if (_missileTimer > 0f || CurrentTarget == null || !CurrentTarget.IsAlive) return; if (!HasMissileLock) { Sfx.Ui(Sfx.Clip.Click, .5f, .6f); return; }
+            if (_missileTimer > 0f) return; if (!HasMissileLock) { _missileTimer = MissileCooldown; Missile.FireDumb(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed); return; }
             _missileTimer = MissileCooldown; Missile.Fire(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed, CurrentTarget);
         }
 

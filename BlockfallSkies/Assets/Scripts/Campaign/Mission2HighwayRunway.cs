@@ -57,7 +57,7 @@ namespace BlockfallSkies
         {
             if (Step == 0 && t >= 5.1f) { Step = 1; Cam.Static(new Vector3(13f, 9.5f, -2028f), new Vector3(0f, 8f, -2050f)); Radio.ClearAndPlay(SpeakerId.Anvil, "You bolted a dead wasp onto a delivery truck and called it a fighter? My brother Teo died on Platform Two for civilians like that.", 5f); }
             else if (Step == 1 && t >= 10.3f) { Step = 2; Cam.Static(new Vector3(-9f, 12f, -2085f), new Vector3(4f, 10f, -1900f)); Radio.ClearAndPlay(SpeakerId.Varga, "Five hits craters Highway Nine, our last strip. So keep it clean, test your guns, and watch Anvil's fuel truck.", 4.8f); }
-            else if (Step == 2 && t >= 15.2f) { Step = 3; Pl.SetCutsceneTakeoff(true); Cam.Track(new Vector3(34f, 10f, -1780f), Ptf); Radio.ClearAndPlay(SpeakerId.Varga, "Patchwork Squadron, wheels up!", 3.2f); }
+            else if (Step == 2 && t >= 15.2f) { Step = 3; Pl.SetCutsceneTakeoff(true); Cam.Track(new Vector3(34f, 10f, -1780f), Ptf); Radio.ClearAndPlay(SpeakerId.Varga, "Patchwork Squadron, wheels up!", 2.4f); if (Gm.CratesLost >= 0) Radio.Enqueue(SpeakerId.Noor, Gm.CratesLost == 0 ? "Kite, it's Noor! Your batteries kept the whole block warm!" : $"Kite, it's Noor. We put everybody in the {10 - Gm.CratesLost} warm flats. It's crowded. It's nice.", 4.4f); }
             else if (Step == 3 && (t >= 24f || Pl.AltitudeAboveGround > 60f)) { Step = 0; Pl.SetCutsceneTakeoff(false); Cam.Chase(); Wing(); Balloons(); Seq.SetBeat(2, MissionMode.Combat, ""); }
         }
 

@@ -12,7 +12,7 @@ namespace BlockfallSkies
         Drenn,
         Vale,
         Driver,
-        Child
+        Child, Noor
     }
 
     public struct DialogueLine
@@ -118,6 +118,7 @@ namespace BlockfallSkies
                 SpeakerId.Vale  => Palette.PatchKorrin,
                 SpeakerId.Tower => Palette.KeyLight,
                 SpeakerId.Child => Palette.TargetAccent,
+                SpeakerId.Noor  => Palette.KeyLight,
                 _               => Palette.HudText
             };
         }

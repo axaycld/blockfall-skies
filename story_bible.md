@@ -26,6 +26,7 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 - **Commander Ilse Varga:** Runs **Patchwork Squadron** from a highway airstrip. Dry, exact, never promises anyone will come home. She signed the transfer order that left the air base empty.
 - **Bram "Anvil" Okoro:** Veteran wingman who hates civilians because his brother **Teo**, a platform technician, stayed behind for a civilian evac crew and vanished.
 - **Pip:** 19-year-old radar operator who gives every enemy contact a human name to make the war less terrifying.
+- **Noor:** A kid in Kite's building, Block Nine, who listens in on a handheld radio from the roof. She is who the cargo is for, and she counts what it costs.
 - **Dr. Oren Vale:** Designer of the Lattice, missing since night one.
 - **Marshal Sefa Drenn, "Glasswing":** Korrin's best pilot, raised in a rationed northern town. She genuinely believes the seizure is a rescue until the Lattice starts harvesting her own pilots.
 
@@ -56,13 +57,13 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 ## Act 1: Lights Out
 
 ### Mission 1: Night Freight (Cargo plane, no weapons)
-- **Beat 0 (Cutscene):** Sweeping night view of Valmora's glowing towers and the floating Lattice citadels beaming cyan power below. Tower clears Freight Two-Six for approach to District Four.
-- **Beat 1 (Play, FTUE):** Parked on the auxiliary strip. Player throttles up and takes off, then flies through a **10-gate freight corridor** with live control prompts (`Pitch/Roll`, `Yaw`, `Boost/Brake`).
+- **Beat 0 (Cutscene):** Sweeping night view of Valmora's glowing towers and the floating Lattice citadels beaming cyan power below. Tower clears Freight Two-Six with ten heater batteries for District Four. Noor calls from the roof: *"Is our heater on your plane?"*
+- **Beat 1 (Play, FTUE):** Parked on the auxiliary strip. Player throttles up and takes off, then flies through a **5-gate freight corridor** with live control prompts (`Pitch/Roll`, `Yaw`, `Boost/Brake`).
 - **Beat 2 (In-Flight Mystery):** Tower frantically calls *Valkyrie Wing* for scramble orders, and gets dead silence. Someone moved the alert fighters south two hours ago.
 - **Beat 3 (Cutscene):** Camera frames Kite's cargo plane and the nearest Lattice citadel as it slowly bleeds from cyan to crimson red. Tower cuts out: *"All aircraft, we've lost the grid. District Four is dark. Stand by!"* City windows shut off district by district.
-- **Beat 4 (Cutscene & Play):** A massive **Korrin Siege Cruiser** emerges overhead, tracking Kite and raining incendiary bombs over the city. Player stays below the `180 m` radar ceiling and weaves through the falling fire.
-- **Beat 5 (Cutscene & Play):** A Korrin drone swarm locks onto Kite in three stages (**8 drones** in all) as a storm rolls in with rain and lightning. Varga cuts in on an unencrypted emergency channel: *"Unknown freighter, drop to the rooftops! Do it now!"* Player survives until help arrives, weaving over the darkened rooftops and dropping flares.
-- **Beat 6 (Rescue Cutscene & Debrief):** Two Patchwork Squadron fighters swoop in, firing cyan bursts to shatter the swarm. One crippled drone clips Kite's right wing and lodges there, humming a faint `04-17` pulse. Varga briefs the loss: Valmora's grid is down, 41 alert pilots are gone, and Kite is flying a fighter tomorrow.
+- **Beat 4 (Cutscene & Play):** A massive **Korrin Siege Cruiser** emerges overhead, tracking Kite and raining incendiary bombs over the city. Player stays below the `180 m` radar ceiling and weaves through the falling fire for a minute while towers come down ahead. Varga admits the order that emptied the air base carries her signature.
+- **Beat 5 (Cutscene & Play):** A Korrin drone swarm locks onto Kite in three waves (**7 drones** in all) as a storm rolls in. The hold is full of heater batteries that burn at two thousand degrees, so Kite kicks them off the ramp to destroy the drones, watching through the ramp camera. Every battery spent is a flat with no heat tonight. The third drone shot down leaves a piece in Kite's wing, blinking `04-17`.
+- **Beat 6 (Rescue Cutscene & Debrief):** A second swarm arrives when the fight looks won, and two Patchwork Squadron fighters shatter it. Noor reports how many flats are cold, and Mission 2 remembers the number. Varga briefs the loss: Valmora's grid is down, 41 alert pilots are gone, and Kite is flying a fighter tomorrow.
 
 ### Mission 2: Highway Runway (First patchwork fighter)
 - **Beat 0 (Multi-Shot Setup Cutscene):** Daybreak on Highway Nine. Wide shot of the petrol-station base, Anvil's fuel truck, and two parked patchwork jets. Mechanics have bolted salvaged fighter wings onto Kite's cargo cockpit, leaving the humming Korrin core sealed in the right wing. Anvil confronts Varga about letting a "box hauler" fly, and reveals his brother Teo was lost on a Lattice platform.
@@ -105,3 +106,4 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 - **Cinematic air:** sky, clouds, smoke, rain and lightning stay soft and natural so the blocks stand out. Explosions throw block debris.
 - **Citadels:** cyan beams mean Valmora holds them, red means Korrin does.
 - Models are generated by `Tools/build_models.py` in headless Blender.
+- **Everything breaks.** Hits knock blocks off aircraft where they land, and a ruined wing tears away. Missiles, bombs, gunfire and falling wrecks bite holes in buildings until they collapse into rubble. Each new sortie starts with the city whole; checkpoints keep the damage.

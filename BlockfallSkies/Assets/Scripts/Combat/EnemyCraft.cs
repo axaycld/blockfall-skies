@@ -16,7 +16,7 @@ namespace BlockfallSkies
         public static event Action<EnemyCraft, int> OnDestroyed;
         private static int _attackers;
         private class Plate { public Transform T; public Vector3 P, Out; public Quaternion Spin; }
-        private readonly List<Plate> _plates = new(); private Transform _rotor, _body; private Quaternion _bodyBase; private float _maxHp, _maxCore, _speed, _turn, _rebuild, _roll, _phase, _burst, _shot, _hurtSmoke; private bool _attacking; private Vector3 _way, _breakDir; private int _mode;
+        private readonly List<Plate> _plates = new(); private Transform _rotor, _body; private Quaternion _bodyBase; private float _maxHp, _maxCore, _speed, _turn, _rebuild, _roll, _phase, _burst, _shot, _hurtSmoke; private bool _attacking; private VoxelBody _vox; private string _model; private Vector3 _way, _breakDir; private int _mode;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Reset() { OnDestroyed = null; _attackers = 0; }
 
@@ -40,7 +40,7 @@ namespace BlockfallSkies
                 case CraftKind.ShipPart: model = "AA_Turret"; Radius = 13f; break;
                 default: model = "Korrin_Drone"; Radius = 8f; _speed = 165f; _turn = 42f; flame = .28f; nozzles = new[] { new Vector3(-.7f, 0f, -2f), new Vector3(.7f, 0f, -2f) }; break;
             }
-            _body = Models.Spawn(model, transform, Livery.Korrin).transform; _bodyBase = _body.localRotation;
+            _model = model; _body = Models.Spawn(model, transform, Livery.Korrin).transform; _bodyBase = _body.localRotation;
             if (Kind == CraftKind.ShipPart) _body.localScale *= 1.7f;
             if (Kind == CraftKind.Helicopter) { _rotor = Models.Spawn("Korrin_Rotor", _body, Livery.Korrin).transform; _rotor.localPosition = new Vector3(0f, 2.4f, 0f); }
             if (Rebuilds) foreach (Transform t in _body) if (t.name.StartsWith("Plate")) _plates.Add(new Plate { T = t, P = t.localPosition });
@@ -120,13 +120,19 @@ namespace BlockfallSkies
         }
 
         // -- Damage ---------------------------------------------------------------------------------
-        public void TakeDamage(float dmg, bool byPlayer = false)
+        public void TakeDamage(float dmg, bool byPlayer = false, Vector3? at = null)
         {
-            if (!IsAlive) return; if (byPlayer) GameLoopManager.Instance.NotifyHit(false);
+            if (!IsAlive) return; Chip(at ?? transform.position, dmg); if (byPlayer) GameLoopManager.Instance.NotifyHit(false);
             if (CoreExposed) { CoreHp -= dmg; if (CoreHp <= 0f) Kill(byPlayer); return; }
             Hp -= dmg; if (Hp > 0f) return; if (!Rebuilds) { Kill(byPlayer); return; }
             CoreExposed = true; _rebuild = 0f; if (_maxCore <= 0f) _maxCore = CoreHp; CoreHp = _maxCore; SetAttacking(false); _mode = 0; _phase = 4f; Fx.Explosion(transform.position, 9f, Velocity);
             foreach (var p in _plates) { p.Out = Random.onUnitSphere * Random.Range(16f, 34f); p.Spin = Random.rotation; }
+        }
+
+        /// <summary>Knocks voxels off where the hit landed.</summary>
+        private void Chip(Vector3 at, float dmg)
+        {
+            if (Kind == CraftKind.Balloon) return; _vox ??= new VoxelBody(_body.gameObject, _model); float r = Mathf.Clamp(Radius * .055f * Mathf.Sqrt(dmg), .5f, 4.5f); Vector3 p = _vox.Punch(at, r); Fx.Blocks(p, dmg > 20f ? 22 : 5, Mathf.Clamp(r * .5f, .3f, 1.4f), Velocity * .75f, Random.value < .3f ? new Color(.45f, .1f, .08f) : new Color(.2f, .21f, .24f), 16f);
         }
 
         private void Rebuild(float dt)
@@ -134,7 +140,7 @@ namespace BlockfallSkies
             _rebuild += dt; float t = Mathf.Clamp01(_rebuild / RebuildTime), w = t < .18f ? Mathf.Sin(t / .18f * Mathf.PI * .5f) : 1f - Mathf.SmoothStep(0f, 1f, (t - .18f) / .82f);
             foreach (var p in _plates) { p.T.localPosition = p.P + p.Out * w; p.T.localRotation = Quaternion.Slerp(Quaternion.identity, p.Spin, w); }
             if (Random.value < 12f * dt) Fx.Glow(transform.position + Random.insideUnitSphere * 3f, 14f, .15f, new Color(1f, .3f, .2f));
-            if (t >= 1f) { CoreExposed = false; Hp = _maxHp; Fx.Glow(transform.position, 70f, .4f, new Color(.4f, .8f, 1f)); }
+            if (t >= 1f) { CoreExposed = false; Hp = _maxHp; _vox?.Heal(1f); Fx.Glow(transform.position, 70f, .4f, new Color(.4f, .8f, 1f)); }
         }
 
         /// <summary>Leaves the fight without being shot down (a bomber that reached its target).</summary>
@@ -144,6 +150,8 @@ namespace BlockfallSkies
         private void Kill(bool byPlayer)
         {
             IsAlive = false; SetAttacking(false); Fx.Explosion(transform.position, Radius * 1.1f, Velocity); if (byPlayer) GameLoopManager.Instance.NotifyHit(true);
+            Fx.Blocks(transform.position, 40, Mathf.Clamp(Radius * .11f, .5f, 2f), Velocity * .6f, new Color(.2f, .21f, .24f), 34f);
+            if (_speed > 0f && !Rebuilds) { _vox ??= new VoxelBody(_body.gameObject, _model); float w = Radius * (Kind == CraftKind.Helicopter ? .16f : .2f); _vox.Shed(-w, 999f, -999f, Velocity); _vox.Shed(-999f, w, -999f, Velocity); _vox.Cut(-w, w, -999f); }
             _fall = _speed > 0f && !Rebuilds ? 3.2f : 0f; OnDestroyed?.Invoke(this, Rebuilds ? 12 : IsSide ? 10 : Kind == CraftKind.Balloon ? 2 : 5); if (_fall <= 0f) gameObject.SetActive(false);
         }
 
@@ -152,7 +160,7 @@ namespace BlockfallSkies
             _fall -= dt; Velocity += Vector3.down * 16f * dt; transform.position += Velocity * dt; transform.Rotate(20f * dt, 10f * dt, 170f * dt); if (Kind == CraftKind.Balloon) { gameObject.SetActive(false); return; }
             Fx.Smoke(transform.position, Velocity * .15f, Radius * .8f, 2.6f, new Color(.08f, .08f, .08f, .8f)); if (Random.value < 30f * dt) Fx.Fire(transform.position, Velocity * .5f, Radius * .6f, .4f);
             bool ground = transform.position.y < World.Surface(transform.position) + 3f; if (!ground && _fall > 0f && !Solids.Hit(transform.position, 4f, out _)) return;
-            if (ground && World.Height(transform.position.x, transform.position.z) < 0f) Fx.Splash(transform.position, 16f); else { Fx.Explosion(transform.position, Radius * 1.3f); if (ground) Fx.Burning(transform.position, 6f, 14f); } gameObject.SetActive(false);
+            if (ground && World.Height(transform.position.x, transform.position.z) < 0f) Fx.Splash(transform.position, 16f); else { Fx.Explosion(transform.position, Radius * 1.3f); Destruction.Blast(transform.position, Radius * 1.3f, Kind == CraftKind.Bomber ? 80f : 30f); if (ground) Fx.Burning(transform.position, 6f, 14f); } gameObject.SetActive(false);
         }
     }
 }

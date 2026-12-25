@@ -186,6 +186,8 @@ namespace BlockfallSkies
             }
         }
 
+        public static void Remove(Bounds b) { for (int x = Mathf.FloorToInt(b.min.x / Cell); x <= Mathf.FloorToInt(b.max.x / Cell); x++) for (int z = Mathf.FloorToInt(b.min.z / Cell); z <= Mathf.FloorToInt(b.max.z / Cell); z++) if (Grid.TryGetValue(new Vector2Int(x, z), out var l)) l.Remove(b); }
+
         public static bool Hit(Vector3 p, float r, out Vector3 closest)
         {
             closest = p;

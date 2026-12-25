@@ -12,6 +12,7 @@ Shader "BlockfallSkies/Surface"
         _Wear("Dirt and wear", Range(0,1)) = .3
         _Leafy("Foliage cut-out", Range(0,1)) = 0
         _Patch("Patchwork plates", Range(0,1)) = 0
+        _VCol("Use vertex colour", Range(0,1)) = 0
         _Damage("Scorching", Range(0,1)) = 0
     }
     SubShader
@@ -25,12 +26,25 @@ Shader "BlockfallSkies/Surface"
         #include "Include/Atmos.hlsl"
         CBUFFER_START(UnityPerMaterial)
         float4 _BaseColor, _Color2, _Emission;
-        float _Metallic, _Smoothness, _Camo, _Panel, _Wear, _Damage, _Leafy, _Patch;
+        float _Metallic, _Smoothness, _Camo, _Panel, _Wear, _Damage, _Leafy, _Patch, _VCol;
         CBUFFER_END
+        #define BFS_CLIP_FN VoxelClip
         #include "Include/LitPasses.hlsl"
+        float VoxelGap(Varyings i, out float3 c, out float vx)
+        {
+            vx = i.uv.x > 5 ? i.uv.x - 10 : .5; c = (floor(i.os / vx - i.on * .5 + 1e-3) + .5) * vx;
+            return HoleDist(c) + (Hash21(c.xz * 3.7 + c.y * 9.1) - .5) * vx * 1.6;
+        }
+        void VoxelClip(Varyings i)
+        {
+            if (_HoleInfo.w < .5) return; float3 c; float vx; float gap = VoxelGap(i, c, vx); float j = (Hash21(c.yz * 5.3) - .5) * vx * 3;
+            bool wing = (c.x + j < _HoleInfo.y || c.x + j > _HoleInfo.z) && c.z > _HoleInfo2.x;
+            clip(gap < 0 || (_HoleInfo.w > 1.5 ? !wing : wing) ? -1 : 1);
+        }
         // Models carry 10 + voxel size in uv.x. Everything is coloured per block so the pixels line up with the geometry.
         void Hook(Varyings i, inout SurfaceData s, inout float3 N)
         {
+            if (_VCol > 0) { s.albedo = i.col.rgb; s.smoothness = .15; return; }
             float vx = i.uv.x > 5 ? i.uv.x - 10 : .5;
             float3 g = i.os / vx, cell = floor(g - i.on * .5), a = abs(i.on);
             float2 q = a.y > max(a.x, a.z) ? g.xz : (a.x > a.z ? g.zy : g.xy), id = floor(q + 1e-3), f = frac(q + 1e-3);
@@ -61,6 +75,13 @@ Shader "BlockfallSkies/Surface"
             c = lerp(c, float3(.012, .011, .01), burn); sm = lerp(sm, .1, burn); me *= 1 - burn;
             s.albedo = c; s.metallic = me; s.smoothness = sm; s.occlusion = ao; s.emission = _Emission.rgb * (.75 + .5 * r) * (1 - .3 * edge);
             s.albedo *= lerp(.75, 1, ao);
+            if (_HoleInfo.w > .5)
+            {
+                // Charred, glowing rim around each hole and a dark interior seen through it
+                float3 hc; float hv; float gap = VoxelGap(i, hc, hv), rim = saturate(1 - gap / (hv * 2.2)); s.albedo = lerp(s.albedo, .015, rim * .85); s.metallic *= 1 - rim;
+                s.emission += float3(1, .28, .05) * 2.2 * rim * step(.72, Hash21(hc.xy * 7 + hc.z));
+                if (dot(N, _WorldSpaceCameraPos - i.ws) < 0) { N = -N; s.albedo *= .22; s.emission *= .4; }
+            }
         }
         ENDHLSL
         Pass
