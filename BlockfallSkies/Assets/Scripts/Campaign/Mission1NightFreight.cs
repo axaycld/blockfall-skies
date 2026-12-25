@@ -127,7 +127,8 @@ namespace BlockfallSkies
         {
             foreach (var r in _rings) if (r != null) Destroy(r);
             _rings.Clear();
-            foreach (var l in _cityLights) if (l != null) Destroy(l);
+            // Restore city windows instead of permanently destroying city building children!
+            foreach (var l in _cityLights) if (l != null) l.SetActive(true);
             _cityLights.Clear();
             foreach (var p in _boardingPods) if (p != null) Destroy(p);
             _boardingPods.Clear();
@@ -144,7 +145,7 @@ namespace BlockfallSkies
         private void BuildGlowingCityWindows()
         {
             // Collect all existing building window strips in the city so the blackout turns them off district-by-district
-            foreach (var go in FindObjectsByType<GameObject>(FindObjectsSortMode.None))
+            foreach (var go in FindObjectsByType<GameObject>())
             {
                 if (go.name == "WinBand" || go.name == "ShopSign")
                     _cityLights.Add(go);
@@ -153,12 +154,13 @@ namespace BlockfallSkies
 
         private void SpawnLightRings()
         {
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
             var ringMat = new Material(flat);
-            ringMat.SetColor("_BaseColor", Palette.Hex("#E0FBFF"));
-            ringMat.SetColor("_EmissionColor", Palette.EngineGlow * 3.6f);
+            ringMat.SetColor("_BaseColor", Palette.Hex("#E8FDFF"));
+            ringMat.SetColor("_EmissionColor", Palette.Hex("#58E4FF") * 3.4f);
+            Mesh torusMesh = VoxelAssetLibrary.BuildLuminousTorusMesh(22f, 1.55f, 52, 12);
 
-            // Sweeping 10-ring freight corridor cleanly ABOVE rooftops across Harbor Channel & Valmora Skyline!
+            // Sweeping 10-ring freight corridor cleanly ABOVE rooftops across Harbor Channel & Valmora Skyline (Ref Image 1!)
             Vector3[] ringCenters =
             {
                 new(0f, 68f, 60f),
@@ -179,18 +181,10 @@ namespace BlockfallSkies
                 ring.transform.position = ringCenters[r];
                 if (r + 1 < ringCenters.Length)
                     ring.transform.LookAt(ringCenters[r + 1]);
-
-                for (int i = 0; i < 40; i++)
-                {
-                    float a = (i / 40f) * Mathf.PI * 2f;
-                    var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    blk.transform.SetParent(ring.transform, false);
-                    blk.transform.localPosition = new Vector3(Mathf.Cos(a) * 20f, Mathf.Sin(a) * 20f, 0f);
-                    blk.transform.localRotation = Quaternion.Euler(0f, 0f, a * Mathf.Rad2Deg);
-                    blk.transform.localScale = new Vector3(2.4f, 3.6f, 2.0f);
-                    Destroy(blk.GetComponent<Collider>());
-                    blk.GetComponent<MeshRenderer>().sharedMaterial = ringMat;
-                }
+                ring.AddComponent<MeshFilter>().sharedMesh = torusMesh;
+                var mr = ring.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = ringMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _rings.Add(ring);
             }
         }
@@ -675,12 +669,12 @@ namespace BlockfallSkies
 
         private void AddDronesToSwarmAt(Vector3 center, int count)
         {
-            Mesh droneMesh = MicroVoxelHeroModels.BuildKorrinHunterDroneMesh();
+            Mesh droneMesh = VoxelAssetLibrary.LoadFbxMesh("Korrin_Drone", MicroVoxelHeroModels.BuildKorrinHunterDroneMesh);
             for (int i = 0; i < count; i++)
             {
                 var d = new GameObject($"KorrinDrone_{_droneSwarm.Count}");
                 d.transform.position = center + new Vector3((i - 1.5f) * 10f, (i % 2) * 4f, -Mathf.Abs(i - 1.5f) * 6f);
-                MicroVoxelHeroModels.AttachMesh(d.transform, "DroneMesh", droneMesh);
+                MicroVoxelHeroModels.AttachMesh(d.transform, "DroneMesh", droneMesh, VoxelAssetLibrary.MetalPbrMat);
                 _droneSwarm.Add(d);
             }
         }

@@ -74,8 +74,9 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // True life-size micro-voxel Patchwork Fighter (ZERO fake scaling — real added voxel resolution!)
-            _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroPatchworkMesh", MicroVoxelHeroModels.BuildPatchworkFighterMesh());
+            // Blender 5.3 sculpted Patchwork Fighter .fbx + 512x512 riveted steel PBR normal/mask material!
+            Mesh fMesh = VoxelAssetLibrary.LoadFbxMesh("Patchwork_Fighter", MicroVoxelHeroModels.BuildPatchworkFighterMesh);
+            _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroPatchworkMesh", fMesh, VoxelAssetLibrary.MetalPbrMat);
             _heroMeshObj.transform.localScale = Vector3.one;
 
             // Invisible structural damage tracker cells (outer wingtips & scars spawn debris on hit!)
@@ -103,9 +104,26 @@ namespace BlockfallSkies
             if (_heroMeshObj != null) Destroy(_heroMeshObj);
             _leftWingMax = _rightWingMax = _engineMax = _destructibleMax = 0;
 
-            // True life-size micro-voxel C-130 Cargo Plane + 4 spinning propellers (ZERO fake scaling!)
-            _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroC130Mesh", MicroVoxelHeroModels.BuildC130CargoMesh());
-            MicroVoxelHeroModels.AttachC130Propellers(_heroMeshObj.transform);
+            // Blender 5.3 sculpted C-130 Cargo Plane .fbx + 4 spinning propellers + 512x512 riveted metal PBR!
+            Mesh cMesh = VoxelAssetLibrary.LoadFbxMesh("C130_Cargo", MicroVoxelHeroModels.BuildC130CargoMesh);
+            _heroMeshObj = MicroVoxelHeroModels.AttachMesh(transform, "HeroC130Mesh", cMesh, VoxelAssetLibrary.MetalPbrMat);
+            Mesh pMesh = VoxelAssetLibrary.LoadFbxMesh("C130_Propeller", () => null);
+            if (pMesh != null)
+            {
+                float s = 0.22f;
+                float[] xs = { -27f, -14f, 14f, 27f };
+                for (int i = 0; i < xs.Length; i++)
+                {
+                    var prop = MicroVoxelHeroModels.AttachMesh(_heroMeshObj.transform, $"Prop_{i}", pMesh, VoxelAssetLibrary.MetalPbrMat);
+                    prop.transform.localPosition = new Vector3(xs[i] * s, 4f * s, 16.8f * s);
+                    var spin = prop.AddComponent<C130PropSpinner>();
+                    spin.speed = (i % 2 == 0) ? 1150f : -1150f;
+                }
+            }
+            else
+            {
+                MicroVoxelHeroModels.AttachC130Propellers(_heroMeshObj.transform);
+            }
             _heroMeshObj.transform.localScale = Vector3.one;
 
             for (int z = -5; z <= 5; z++)

@@ -63,34 +63,41 @@ Shader "BlockfallSkies/NightSkyDome"
                 float3 d = normalize(IN.dir);
                 float h = saturate(d.y);
 
-                // Smooth night sky atmospheric gradient (replaces pure dead black void!)
-                half3 col = lerp(_HorizonColor.rgb, _ZenithColor.rgb, pow(h, 0.55));
+                // Velvet deep nocturnal sky gradient matching Ref Image 1 (deep midnight indigo -> subtle slate horizon)
+                half3 col = lerp(half3(0.032, 0.056, 0.105), half3(0.008, 0.014, 0.030), pow(h, 0.50));
 
-                // Soft glowing band of nocturnal urban smog/haze sitting right behind the skyline
-                float hazeBand = exp(-abs(d.y - 0.04) * 9.0);
-                col += _CityGlowColor.rgb * hazeBand * 0.65;
+                // Soft atmospheric city-horizon haze hugging the skyline
+                float hazeBand = exp(-abs(d.y - 0.025) * 11.5);
+                col += half3(0.065, 0.095, 0.150) * hazeBand * 0.72;
 
-                // Subtle soft drifting high-altitude night clouds backlit by moonlight
+                // Soft subtle moonlit storm cloud wisps high in the sky
                 if (d.y > 0.02)
                 {
-                    float2 cloudUV = d.xz / (d.y + 0.18) * 1.45 + float2(_Time.y * 0.008, _Time.y * 0.004);
+                    float2 cloudUV = d.xz / (d.y + 0.24) * 1.35 + float2(_Time.y * 0.006, _Time.y * 0.003);
                     float c1 = vnoise(cloudUV);
-                    float c2 = vnoise(cloudUV * 2.4 + float2(4.2, -1.7));
-                    float cloud = smoothstep(0.46, 0.85, c1 * 0.68 + c2 * 0.32);
-                    col = lerp(col, half3(0.095, 0.145, 0.235), cloud * 0.42 * smoothstep(0.02, 0.22, d.y));
+                    float c2 = vnoise(cloudUV * 2.3 + float2(4.2, -1.7));
+                    float cloud = smoothstep(0.48, 0.86, c1 * 0.68 + c2 * 0.32);
+                    col = lerp(col, half3(0.060, 0.095, 0.165), cloud * 0.45 * smoothstep(0.02, 0.24, d.y));
                 }
 
-                // Soft distant moon glow in the upper sky
-                float3 moonDir = normalize(float3(-0.52, 0.44, 0.72));
+                // Subtle restrained distant moonlight glow (no washed-out white blob!)
+                float3 moonDir = normalize(float3(-0.52, 0.46, 0.72));
                 float moonDot = saturate(dot(d, moonDir));
-                col += half3(0.75, 0.84, 1.0) * pow(moonDot, 520.0) * 1.6;
-                col += half3(0.16, 0.24, 0.38) * pow(moonDot, 16.0) * 0.55;
+                col += half3(0.65, 0.78, 1.0) * pow(moonDot, 1600.0) * 0.75;
+                col += half3(0.08, 0.13, 0.22) * pow(moonDot, 22.0) * 0.28;
 
-                // Subtle delicate starfield (never chunky white cubes!)
-                float2 starGrid = floor(d.xz / (abs(d.y) + 0.15) * 140.0);
-                float starVal = hash21(starGrid);
-                float starMask = step(0.9965, starVal) * smoothstep(0.15, 0.55, d.y);
-                col += half3(0.75, 0.82, 0.95) * starMask * 0.65;
+                // Razor-sharp tiny pinpoint stars (radial sub-pixel falloff inside high-res spherical cells!)
+                float phi = atan2(d.z, d.x);
+                float theta = asin(clamp(d.y, -1.0, 1.0));
+                float2 starUV = float2(phi * 115.0, theta * 115.0);
+                float2 starId = floor(starUV);
+                float2 starLocal = frac(starUV) - 0.5;
+                float sRand = hash21(starId);
+                float2 starJitter = float2(hash21(starId + 17.3), hash21(starId + 41.7)) - 0.5;
+                float distToStar = length(starLocal - starJitter * 0.55);
+                float pinpoint = smoothstep(0.11, 0.015, distToStar) * step(0.986, sRand);
+                float twinkle = 0.65 + 0.35 * sin(_Time.y * 2.2 + sRand * 90.0);
+                col += half3(0.72, 0.82, 0.98) * pinpoint * twinkle * 0.58 * smoothstep(0.10, 0.38, d.y);
 
                 return half4(col, 1.0);
             }

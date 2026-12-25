@@ -130,8 +130,9 @@ namespace BlockfallSkies
             }
             else
             {
-                // High-density Red-Eyed Insectoid Korrin Hunter Drone (Image 3!)
-                var dm = MicroVoxelHeroModels.AttachMesh(transform, "HunterDroneMesh", MicroVoxelHeroModels.BuildKorrinHunterDroneMesh());
+                // Blender 5.3 sculpted Red-Eyed Insectoid Korrin Hunter Drone .fbx + riveted metal PBR!
+                Mesh dMesh = VoxelAssetLibrary.LoadFbxMesh("Korrin_Drone", MicroVoxelHeroModels.BuildKorrinHunterDroneMesh);
+                var dm = MicroVoxelHeroModels.AttachMesh(transform, "HunterDroneMesh", dMesh, VoxelAssetLibrary.MetalPbrMat);
                 _shell.Add(new ShellBlock { Tf = dm.transform, HomeLocalPos = Vector3.zero });
             }
 

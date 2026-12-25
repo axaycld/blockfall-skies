@@ -95,7 +95,7 @@ namespace BlockfallSkies
 
             int[] blockPool = { 0, 1, 0, 1, 4 };
             int variant = forcedVariant >= 0 ? (forcedVariant % 5) : blockPool[Mathf.Abs((int)pos.x * 3 + (int)pos.z + floors) % blockPool.Length];
-            var (shellMesh, lightsMesh) = MicroVoxelHeroModels.GetCityBuildingArchetype(variant);
+            var (shellMesh, lightsMesh) = VoxelAssetLibrary.LoadCityBuildingFbx(variant);
 
             bool isHeroTower = (variant == 2 || variant == 3);
             // Monumental real-world height proportions so city buildings tower above the C-130 instead of looking like toys!
@@ -103,7 +103,7 @@ namespace BlockfallSkies
             float sy = isHeroTower ? Mathf.Clamp(floors / 6.2f, 1.75f, 2.70f) : Mathf.Clamp(floors / 3.6f, 1.15f, 2.15f);
             root.transform.localScale = new Vector3(sx, sy, sx);
 
-            var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
+            var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh, VoxelAssetLibrary.ConcretePbrMat);
             var col = shellGo.AddComponent<BoxCollider>();
             // Tight masonry-core collider (allows skimming past awnings, billboards, L-notches & spires without phantom hits!)
             Vector3 bSize = shellMesh.bounds.size;
@@ -112,7 +112,7 @@ namespace BlockfallSkies
             col.center = bCenter;
             col.size = new Vector3(bSize.x * 0.62f, bSize.y * 0.84f, bSize.z * 0.62f);
 
-            var winGo = MicroVoxelHeroModels.AttachMesh(root.transform, "WinBand", lightsMesh);
+            var winGo = MicroVoxelHeroModels.AttachMesh(root.transform, "WinBand", lightsMesh, VoxelAssetLibrary.ConcretePbrMat);
             winGo.SetActive(litWindows);
             windowStore?.Add(winGo);
 
@@ -179,36 +179,45 @@ namespace BlockfallSkies
             var root = new GameObject(name);
             root.transform.position = pos;
 
-            // High-density micro-voxel colossal floating fortress (~170m wide, with per-instance PBR material for M1 red alert!)
-            var citadelMat = MicroVoxelHeroModels.CreateInstanceMat();
-            var hullGo = MicroVoxelHeroModels.AttachMesh(root.transform, "CitadelHull", MicroVoxelHeroModels.BuildLatticeCitadelMesh(), citadelMat);
+            // Blender 5.3 sculpted 9-spire Lattice Sky Citadel .fbx + riveted metal PBR + per-instance red alert material!
+            var citadelMat = VoxelAssetLibrary.CreateCitadelInstanceMat();
+            Mesh citMesh = VoxelAssetLibrary.LoadFbxMesh("Lattice_Citadel", MicroVoxelHeroModels.BuildLatticeCitadelMesh);
+            var hullGo = MicroVoxelHeroModels.AttachMesh(root.transform, "CitadelHull", citMesh, citadelMat);
             hullGo.transform.localScale = Vector3.one * 2.1f;
             var col = hullGo.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 4f, 0f);
             col.size = new Vector3(72f, 22f, 72f);
 
-            // 4 Subtle tapered side thruster plumes aligned to the 4 corner thruster legs (Ref Image 2!)
+            // 4 Subtle tapered glowing side thruster plumes aligned to the 4 corner thruster legs (Ref Image 1!)
             float sideOff = 13f * 1.75f * 2.1f;
-            Vector3[] sideDirs = { new(-sideOff, -42f, -sideOff), new(sideOff, -42f, -sideOff), new(-sideOff, -42f, sideOff), new(sideOff, -42f, sideOff) };
+            Vector3[] sideDirs = { new(-sideOff, -54f, -sideOff), new(sideOff, -54f, -sideOff), new(-sideOff, -54f, sideOff), new(sideOff, -54f, sideOff) };
             for (int i = 0; i < sideDirs.Length; i++)
             {
                 var sb = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 sb.name = $"SideBeam_{i}";
                 sb.transform.SetParent(root.transform, false);
                 sb.transform.localPosition = sideDirs[i];
-                sb.transform.localScale = new Vector3(2.2f, 26f, 2.2f);
+                sb.transform.localScale = new Vector3(3.6f, 42f, 3.6f);
                 Object.Destroy(sb.GetComponent<Collider>());
                 sb.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
             }
 
-            // Soft volumetric central plasma beam (translucent blue outer halo, delicate white-cyan core)
+            // Wide luminous central plasma pillar (soft feathered outer blue halo + bright white-cyan core, Ref Image 1!)
             var mainBeam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             mainBeam.name = "EnergyBeamVolumetric";
             mainBeam.transform.SetParent(root.transform, false);
             mainBeam.transform.localPosition = new Vector3(0f, -pos.y * 0.5f, 0f);
-            mainBeam.transform.localScale = new Vector3(26f, pos.y * 0.5f, 26f);
+            mainBeam.transform.localScale = new Vector3(38f, pos.y * 0.5f, 38f);
             Object.Destroy(mainBeam.GetComponent<Collider>());
             mainBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
+
+            var innerBeam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            innerBeam.name = "EnergyBeamCore";
+            innerBeam.transform.SetParent(root.transform, false);
+            innerBeam.transform.localPosition = new Vector3(0f, -pos.y * 0.5f, 0f);
+            innerBeam.transform.localScale = new Vector3(16f, pos.y * 0.5f, 16f);
+            Object.Destroy(innerBeam.GetComponent<Collider>());
+            innerBeam.GetComponent<MeshRenderer>().sharedMaterial = BeamShaderMat;
 
             // Real Forward+ cyan plasma pool light at street impact point + under-hull reactor light (illuminates skyscrapers & citadel!)
             var impactLightGo = new GameObject("BeamGroundGlow");

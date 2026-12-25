@@ -334,21 +334,46 @@ namespace BlockfallSkies
                     mr.sharedMaterial = winMat;
             }
 
-            var hullMat = new Material(flat); hullMat.SetColor("_BaseColor", Palette.PatchKorrin);
-            var coreMat = new Material(flat); coreMat.SetColor("_BaseColor", Palette.LatticeCore); coreMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.8f);
-
             _carrier = new GameObject("KorrinCarrierBoss");
-            _carrier.transform.position = new Vector3(0f, 130f, 590f);
-            for (int z = -4; z <= 4; z++)
-            for (int x = -2; x <= 2; x++)
+            _carrier.transform.position = new Vector3(0f, 155f, 620f);
+            _carrier.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+
+            // Blender 5.3 sculpted split-hull Korrin Sky Carrier .fbx + glowing blue core chasm + orbiting debris (Ref Image 3!)
+            Mesh carrierMesh = VoxelAssetLibrary.LoadFbxMesh("Korrin_Carrier", () => null);
+            if (carrierMesh != null)
             {
-                var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                blk.transform.SetParent(_carrier.transform, false);
-                blk.transform.localPosition = new Vector3(x * 16f, 0f, z * 16f);
-                blk.transform.localScale = Vector3.one * 16f;
-                Destroy(blk.GetComponent<Collider>());
-                blk.GetComponent<MeshRenderer>().sharedMaterial = (x == 0 && z == 0) ? coreMat : hullMat;
+                var hullGo = MicroVoxelHeroModels.AttachMesh(_carrier.transform, "CarrierHull", carrierMesh, VoxelAssetLibrary.MetalPbrMat);
+                hullGo.transform.localScale = Vector3.one * 1.45f;
             }
+            else
+            {
+                var hullMat = new Material(flat); hullMat.SetColor("_BaseColor", Palette.PatchKorrin);
+                var coreMat = new Material(flat); coreMat.SetColor("_BaseColor", Palette.LatticeCore); coreMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.8f);
+                for (int z = -4; z <= 4; z++)
+                for (int x = -2; x <= 2; x++)
+                {
+                    var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    blk.transform.SetParent(_carrier.transform, false);
+                    blk.transform.localPosition = new Vector3(x * 16f, 0f, z * 16f);
+                    blk.transform.localScale = Vector3.one * 16f;
+                    Destroy(blk.GetComponent<Collider>());
+                    blk.GetComponent<MeshRenderer>().sharedMaterial = (x == 0 && z == 0) ? coreMat : hullMat;
+                }
+            }
+
+            // Blinding cyan core light + crackling arcs bridging the split carrier hull (Ref Image 3!)
+            var coreLightGo = new GameObject("CarrierCoreLight");
+            coreLightGo.transform.SetParent(_carrier.transform, false);
+            var cl = coreLightGo.AddComponent<Light>();
+            cl.type = LightType.Point;
+            cl.color = Palette.EngineGlow;
+            cl.range = 260f;
+            cl.intensity = 140f;
+
+            var fx = _carrier.AddComponent<LatticeBeamFX>();
+            fx.beamHeight = 52f;
+            fx.beamRadius = 18f;
+
             GameLoopManager.Instance.SetCutsceneVesselFocus(_carrier.transform);
         }
 

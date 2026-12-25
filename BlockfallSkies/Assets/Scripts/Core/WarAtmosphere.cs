@@ -39,8 +39,7 @@ namespace BlockfallSkies
             _emberMat = new Material(flat);
             _emberMat.SetColor("_BaseColor", Palette.HullSecondary);
 
-            BuildHorizonMountains(flat);
-            // Yellow vertical searchlight poles removed to match reference nocturnal skyline cleanly
+            // Distant boxy horizon pyramids removed — organic archipelago highlands frame the skyline cleanly!
         }
 
         private void BuildHorizonMountains(Shader flat)

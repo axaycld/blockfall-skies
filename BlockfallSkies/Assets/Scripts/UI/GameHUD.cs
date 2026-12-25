@@ -12,6 +12,8 @@ namespace BlockfallSkies
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
+        private GameObject _statsPanel;
+        private GameObject _targetPanel;
         private TextMeshProUGUI _statsText;
         private TextMeshProUGUI _radioText;
         private TextMeshProUGUI _targetText;
@@ -34,6 +36,10 @@ namespace BlockfallSkies
         private GameObject _touchGroup;
         private RectTransform _minimapPanel;
         private readonly List<Image> _minimapBlips = new();
+        private TextMeshProUGUI _commsSpeakerText;
+        private TextMeshProUGUI _commsCodeText;
+        private readonly List<RectTransform> _waveBars = new();
+        private readonly List<Image> _waveBarImgs = new();
 
         private Vector2 _toyBasePos;
         private Camera _cam;
@@ -46,7 +52,7 @@ namespace BlockfallSkies
 
         private void BuildCanvas()
         {
-            if (FindFirstObjectByType<EventSystem>() == null)
+            if (FindAnyObjectByType<EventSystem>() == null)
             {
                 var es = new GameObject("EventSystem");
                 es.AddComponent<EventSystem>();
@@ -81,12 +87,12 @@ namespace BlockfallSkies
             _targetBox.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
             // Top-left backing + flight stats (positioned below letterbox bar)
-            CreateBackdrop(canvasGo.transform, new Vector2(20, -82), new Vector2(0, 1), new Vector2(460, 110));
-            _statsText = CreateLabel(canvasGo.transform, "Stats", new Vector2(34, -92), new Vector2(0, 1), new Vector2(0, 1), 22);
+            _statsPanel = CreateBackdrop(canvasGo.transform, new Vector2(20, -82), new Vector2(0, 1), new Vector2(460, 110));
+            _statsText = CreateLabel(_statsPanel.transform, "Stats", new Vector2(14, -10), new Vector2(0, 1), new Vector2(0, 1), 22);
 
             // Top-right backing + target info
-            CreateBackdrop(canvasGo.transform, new Vector2(-20, -82), new Vector2(1, 1), new Vector2(440, 92));
-            _targetText = CreateLabel(canvasGo.transform, "Target", new Vector2(-34, -92), new Vector2(1, 1), new Vector2(1, 1), 22);
+            _targetPanel = CreateBackdrop(canvasGo.transform, new Vector2(-20, -82), new Vector2(1, 1), new Vector2(440, 92));
+            _targetText = CreateLabel(_targetPanel.transform, "Target", new Vector2(-14, -10), new Vector2(1, 1), new Vector2(1, 1), 22);
             _targetText.alignment = TextAlignmentOptions.TopRight;
 
             // Top-center Mission Objective banner
@@ -104,18 +110,26 @@ namespace BlockfallSkies
             _radioText.alignment = TextAlignmentOptions.Center;
             _radioText.rectTransform.sizeDelta = new Vector2(920, 50);
 
-            // Dashboard Toy Plane indicator (rattles on missile lock)
-            var toyGo = new GameObject("ToyPlaneIndicator");
+            // Missile Lock Warning Badge (hidden during calm flight & briefing; pulses red ONLY on enemy lock!)
+            var toyGo = new GameObject("MissileLockWarn");
             toyGo.transform.SetParent(canvasGo.transform, false);
             var toyImg = toyGo.AddComponent<Image>();
-            toyImg.color = Palette.PatchMismatched;
+            toyImg.color = new Color(0.85f, 0.14f, 0.10f, 0.86f);
             _toyPlaneIcon = toyImg.rectTransform;
-            _toyPlaneIcon.anchorMin = _toyPlaneIcon.anchorMax = new Vector2(0.5f, 0.14f);
-            _toyPlaneIcon.sizeDelta = new Vector2(54, 20);
+            _toyPlaneIcon.anchorMin = _toyPlaneIcon.anchorMax = new Vector2(0.5f, 0.17f);
+            _toyPlaneIcon.sizeDelta = new Vector2(310f, 36f);
             _toyBasePos = _toyPlaneIcon.anchoredPosition;
+            var warnLbl = CreateLabel(toyGo.transform, "WarnTxt", Vector2.zero, Vector2.zero, Vector2.one, 18);
+            warnLbl.alignment = TextAlignmentOptions.Center;
+            warnLbl.rectTransform.offsetMin = warnLbl.rectTransform.offsetMax = Vector2.zero;
+            warnLbl.text = "MISSILE LOCK - FLARE [R]";
+            toyGo.SetActive(false);
 
             // Minimap Radar (bottom-left)
             BuildMinimap(canvasGo.transform);
+
+            // Reference Emerald-Cyan Radio Waveform Comms Box (bottom-right, Ref Images 1, 3 & 4!)
+            BuildRadioWaveformBox(canvasGo.transform);
 
             // Checkpoint Toast & Radar Detection Warning
             _checkpointToast = CreateLabel(canvasGo.transform, "CheckpointToast", new Vector2(0, -110), new Vector2(0.5f, 1), new Vector2(0.5f, 1), 26);
@@ -228,7 +242,9 @@ namespace BlockfallSkies
             }
 
             var ds = DialogueSystem.Instance;
-            _radioText.text = (ds != null && ds.HasActiveLine) ? ds.GetFormattedLine() : (gm.IsCampaignMode ? "" : gm.RadioLine);
+            bool radioActive = ds != null && ds.HasActiveLine;
+            _radioText.text = radioActive ? ds.GetFormattedLine() : (gm.IsCampaignMode ? "" : gm.RadioLine);
+            UpdateRadioWaveformBox(ds, radioActive);
 
             bool isCutscene = gm.IsCampaignMode && gm.Sequencer != null && gm.Sequencer.CurrentMode == MissionMode.Cutscene;
             _letterboxTop.SetActive(isCutscene);
@@ -236,15 +252,16 @@ namespace BlockfallSkies
             _objectiveText.text = (gm.IsCampaignMode && gm.Sequencer != null) ? gm.Sequencer.ObjectiveText : "SKIRMISH: CLEAR ALL CONTACTS";
             UpdateMinimap(gm);
 
-            if (p.IsLockedOnByEnemy)
+            bool showFlightHud = gm.State != LoopState.Briefing;
+            if (_statsPanel != null) _statsPanel.SetActive(showFlightHud);
+            if (_targetPanel != null) _targetPanel.SetActive(showFlightHud);
+
+            bool showLockWarn = showFlightHud && p.IsLockedOnByEnemy;
+            if (_toyPlaneIcon != null)
             {
-                _toyPlaneIcon.anchoredPosition = _toyBasePos + Random.insideUnitCircle * 9f;
-                _toyPlaneIcon.GetComponent<Image>().color = Palette.HudDanger;
-            }
-            else
-            {
-                _toyPlaneIcon.anchoredPosition = _toyBasePos;
-                _toyPlaneIcon.GetComponent<Image>().color = Palette.PatchMismatched;
+                _toyPlaneIcon.gameObject.SetActive(showLockWarn);
+                if (showLockWarn)
+                    _toyPlaneIcon.anchoredPosition = _toyBasePos + Random.insideUnitCircle * 6f;
             }
 
             if (gm.State == LoopState.Briefing)
@@ -377,6 +394,126 @@ namespace BlockfallSkies
                 _minimapBlips[i].gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// Translucent emerald-cyan Radio Waveform Comms Box matching Ref Images 1, 3 & 4 (bottom-right corner):
+        /// glowing cyan-emerald frame, frequency header ("0417.90A0.0"), broadcast icon, speaker name & 22 live equalizer bars.
+        /// </summary>
+        private void BuildRadioWaveformBox(Transform parent)
+        {
+            Color borderCol = new Color(0.24f, 0.88f, 0.68f, 0.85f);
+            Color fillCol   = new Color(0.03f, 0.13f, 0.14f, 0.72f);
+
+            var panel = new GameObject("RadioWaveformPanel");
+            panel.transform.SetParent(parent, false);
+            var bg = panel.AddComponent<Image>();
+            bg.color = fillCol;
+            var rt = bg.rectTransform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-24f, 22f);
+            rt.sizeDelta = new Vector2(290f, 114f);
+
+            // Crisp 2px glowing emerald border lines
+            void AddEdge(string n, Vector2 min, Vector2 max, Vector2 size, Vector2 pos)
+            {
+                var e = new GameObject(n);
+                e.transform.SetParent(rt, false);
+                var img = e.AddComponent<Image>();
+                img.color = borderCol;
+                var ert = img.rectTransform;
+                ert.anchorMin = min; ert.anchorMax = max;
+                ert.anchoredPosition = pos; ert.sizeDelta = size;
+            }
+            AddEdge("TopLine",   new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 2f), new Vector2(0f, -1f));
+            AddEdge("BotLine",   new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 2f), new Vector2(0f, 1f));
+            AddEdge("LeftLine",  new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(2f, 0f), new Vector2(1f, 0f));
+            AddEdge("RightLine", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(2f, 0f), new Vector2(-1f, 0f));
+
+            // Tiny tech frequency code perched above top-right edge (Ref Images 3 & 4!)
+            _commsCodeText = CreateLabel(rt, "CommsCode", new Vector2(-4f, 20f), new Vector2(1f, 1f), new Vector2(1f, 1f), 13);
+            _commsCodeText.alignment = TextAlignmentOptions.BottomRight;
+            _commsCodeText.color = new Color(0.45f, 0.94f, 0.78f, 0.80f);
+            _commsCodeText.rectTransform.sizeDelta = new Vector2(180f, 22f);
+            _commsCodeText.text = "0417.90A0.0";
+
+            // Broadcast antenna glyph box on the left
+            var iconGo = new GameObject("SignalIcon");
+            iconGo.transform.SetParent(rt, false);
+            var iconTxt = iconGo.AddComponent<TextMeshProUGUI>();
+            iconTxt.text = "((o))";
+            iconTxt.fontSize = 20;
+            iconTxt.alignment = TextAlignmentOptions.Center;
+            iconTxt.color = new Color(0.32f, 0.95f, 0.74f, 0.92f);
+            var irt = iconTxt.rectTransform;
+            irt.anchorMin = irt.anchorMax = irt.pivot = new Vector2(0f, 0.5f);
+            irt.anchoredPosition = new Vector2(12f, 8f);
+            irt.sizeDelta = new Vector2(60f, 54f);
+
+            // Speaker callsign name ("Pip", "Varga", "Anvil", "Tower")
+            _commsSpeakerText = CreateLabel(rt, "CommsSpeaker", new Vector2(80f, -12f), new Vector2(0f, 1f), new Vector2(0f, 1f), 22);
+            _commsSpeakerText.alignment = TextAlignmentOptions.TopLeft;
+            _commsSpeakerText.color = new Color(0.72f, 0.98f, 0.88f, 0.96f);
+            _commsSpeakerText.rectTransform.sizeDelta = new Vector2(195f, 34f);
+            _commsSpeakerText.text = "Pip";
+
+            // 22 vertical glowing emerald audio-spectrum bars along the bottom
+            int barCount = 22;
+            float startX = 82f;
+            float spacing = 8.8f;
+            for (int i = 0; i < barCount; i++)
+            {
+                var bar = new GameObject($"WaveBar_{i}");
+                bar.transform.SetParent(rt, false);
+                var bImg = bar.AddComponent<Image>();
+                bImg.color = new Color(0.32f, 0.96f, 0.72f, 0.90f);
+                var brt = bImg.rectTransform;
+                brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0f, 0f);
+                brt.anchoredPosition = new Vector2(startX + i * spacing, 10f);
+                brt.sizeDelta = new Vector2(4.2f, 8f);
+                _waveBars.Add(brt);
+                _waveBarImgs.Add(bImg);
+            }
+        }
+
+        private void UpdateRadioWaveformBox(DialogueSystem ds, bool active)
+        {
+            if (_waveBars.Count == 0) return;
+            float t = Time.time;
+
+            if (active && ds != null)
+            {
+                var line = ds.CurrentLine;
+                string spk = line.IsSpoof ? $"{line.Speaker}?" : line.Speaker.ToString();
+                if (_commsSpeakerText != null) _commsSpeakerText.text = spk;
+            }
+            else if (_commsSpeakerText != null)
+            {
+                _commsSpeakerText.text = "CH-04.17";
+            }
+
+            Color activeCol = new Color(0.36f, 0.98f, 0.76f, 0.94f);
+            Color idleCol   = new Color(0.20f, 0.62f, 0.54f, 0.50f);
+            int count = _waveBars.Count;
+            for (int i = 0; i < count; i++)
+            {
+                float norm = (float)i / (count - 1);
+                float env = Mathf.Sin(norm * Mathf.PI); // taller center peaks like voice audio!
+                float h;
+                if (active)
+                {
+                    float w1 = Mathf.Abs(Mathf.Sin(t * (9.5f + (i % 5) * 2.1f) + i * 0.75f));
+                    float w2 = Mathf.Abs(Mathf.Cos(t * (16.0f + (i % 3) * 3.4f) - i * 1.3f));
+                    h = Mathf.Lerp(5f, 50f, (w1 * 0.62f + w2 * 0.38f) * (0.35f + 0.65f * env));
+                }
+                else
+                {
+                    float idle = 0.5f + 0.5f * Mathf.Sin(t * 2.4f + i * 0.6f);
+                    h = Mathf.Lerp(3f, 9f, idle * (0.4f + 0.6f * env));
+                }
+                _waveBars[i].sizeDelta = new Vector2(4.2f, h);
+                _waveBarImgs[i].color = active ? activeCol : idleCol;
+            }
+        }
+
         private GameObject CreateLetterbox(Transform parent, bool top)
         {
             var go = new GameObject(top ? "LetterboxTop" : "LetterboxBot");
@@ -392,7 +529,7 @@ namespace BlockfallSkies
             return go;
         }
 
-        private void CreateBackdrop(Transform parent, Vector2 pos, Vector2 anchor, Vector2 size)
+        private GameObject CreateBackdrop(Transform parent, Vector2 pos, Vector2 anchor, Vector2 size)
         {
             var go = new GameObject("Panel");
             go.transform.SetParent(parent, false);
@@ -402,6 +539,7 @@ namespace BlockfallSkies
             rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
             rt.anchoredPosition = pos;
             rt.sizeDelta = size;
+            return go;
         }
 
         private TextMeshProUGUI CreateLabel(Transform parent, string name, Vector2 pos, Vector2 min, Vector2 max, float size)

@@ -326,12 +326,8 @@ namespace BlockfallSkies
             var starMat = new Material(flatShader);
             starMat.SetColor("_BaseColor", Palette.HudText);
             starMat.SetColor("_EmissionColor", Palette.HudText * 1.5f);
-            // Lit wet-asphalt PBR material for Runway 01 & connecting avenues (eliminates pitch-black void runway!)
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? flatShader;
-            var runwayMat = new Material(urpLit);
-            runwayMat.SetColor("_BaseColor", Palette.Hex("#262D3B"));
-            runwayMat.SetFloat("_Smoothness", 0.46f);
-            runwayMat.SetFloat("_Metallic", 0.08f);
+            // Real 512x512 Wet-Asphalt PBR material (Albedo + Normal + Puddle Smoothness!) for Runway 01 & avenues
+            var runwayMat = VoxelAssetLibrary.WetAsphaltMat;
             var lampMat = new Material(flatShader);
             lampMat.SetColor("_BaseColor", Palette.TargetAccent);
             lampMat.SetColor("_EmissionColor", Palette.TargetAccent * 1.5f);
@@ -648,15 +644,15 @@ namespace BlockfallSkies
                 placedSpots.Add(new Vector2(ht.pos.x, ht.pos.z));
             }
 
-            // 2) Distinct Organic Neighborhood Clusters (each with its own street angle & building character!)
+            // 2) Dense Bustling Organic Neighborhood Clusters (matching Ref Image 1's rich urban skyline!)
             (Vector2 center, float radius, int attempts, float baseAngle, float minGap, int minF, int maxF, int forcedVar)[] districts =
             {
-                (new Vector2(110f, 620f),  330f, 220,   4f, 44f, 6, 11, -1), // Dense Downtown Core
-                (new Vector2(-280f, 480f), 280f, 160,  18f, 48f, 3,  7,  0), // West Old Town (angled 18 deg!)
-                (new Vector2(520f, 540f),  300f, 150, -14f, 50f, 3,  6,  4), // East Harbor Dockyards (angled -14 deg!)
-                (new Vector2(-60f, 980f),  340f, 140, -8f,  58f, 2,  5,  1), // North Midtown & Foothill Edge
-                (new Vector2(680f, 880f),  260f,  90,  26f, 62f, 2,  5,  0), // Outer East Estates (sparse & organic)
-                (new Vector2(-640f, 820f), 280f,  95, -22f, 62f, 2,  5,  4)  // Outer West Industrial Pocket
+                (new Vector2(110f, 620f),  360f, 380,   4f, 34f, 5, 11, -1), // Dense Downtown Core
+                (new Vector2(-280f, 480f), 300f, 240,  18f, 38f, 3,  7,  0), // West Old Town (angled 18 deg!)
+                (new Vector2(520f, 540f),  320f, 220, -14f, 40f, 3,  6,  4), // East Harbor Dockyards (angled -14 deg!)
+                (new Vector2(-60f, 980f),  360f, 200, -8f,  46f, 2,  5,  1), // North Midtown & Foothill Edge
+                (new Vector2(680f, 880f),  280f, 120,  26f, 52f, 2,  5,  0), // Outer East Estates
+                (new Vector2(-640f, 820f), 290f, 125, -22f, 52f, 2,  5,  4)  // Outer West Industrial Pocket
             };
 
             foreach (var d in districts)
@@ -695,6 +691,17 @@ namespace BlockfallSkies
 
                     VoxelModels.CreateCityBuilding(new Vector3(x, 1.6f, z), floors, width, true, null, variant, rotY);
                     placedSpots.Add(new Vector2(x, z));
+
+                    // Warm amber glowing streetlamp + sidewalk foliage beside downtown blocks (Ref Image 1 street warmth!)
+                    if (Random.value < 0.55f)
+                    {
+                        var streetLamp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        streetLamp.name = "CityStreetLamp";
+                        streetLamp.transform.position = new Vector3(x + Random.Range(-18f, 18f), 4.6f, z + Random.Range(-18f, 18f));
+                        streetLamp.transform.localScale = new Vector3(1.25f, 1.25f, 1.25f);
+                        Destroy(streetLamp.GetComponent<Collider>());
+                        streetLamp.GetComponent<MeshRenderer>().sharedMaterial = lampMat;
+                    }
                 }
             }
 

@@ -59,19 +59,21 @@ Shader "BlockfallSkies/VoxelEnergyBeam"
                 float3 V = normalize(_WorldSpaceCameraPos - IN.posWS);
                 float facing = abs(dot(N, V));
 
-                // Soft hazy blue plasma column with luminous core (Ref Image 2!)
-                float core = pow(facing, 5.2);
-                float halo = pow(facing, 2.0);
+                // Soft Gaussian feathered plasma column matching Ref Image 1 (luminous white-cyan core + wide soft blue halo!)
+                float core = pow(facing, 3.2);
+                float halo = pow(facing, 1.35);
 
-                // Delicate floating energy motes / vertical streaks inside the beam
-                float streak = sin(IN.uv.x * 48.0 + sin(IN.uv.y * 12.0 + _Time.y * 2.0)) * 0.5 + 0.5;
-                float wave = sin(IN.uv.y * 26.0 + _Time.y * _ScrollSpeed * 4.0) * 0.5 + 0.5;
-                float pulse = 0.78 + 0.22 * (wave * 0.65 + streak * 0.35);
+                // Vertical light shafts + gentle plasma pulse
+                float streak = sin(IN.uv.x * 36.0 + sin(IN.uv.y * 10.0 + _Time.y * 1.8)) * 0.5 + 0.5;
+                float wave = sin(IN.uv.y * 20.0 - _Time.y * _ScrollSpeed * 3.2) * 0.5 + 0.5;
+                float pulse = 0.84 + 0.16 * (wave * 0.60 + streak * 0.40);
 
-                float vFade = smoothstep(0.0, 0.16, IN.uv.y) * smoothstep(1.0, 0.90, IN.uv.y);
+                // Bright reactor discharge flare at top & ground contact, soft vertical fade
+                float topHot = smoothstep(0.68, 0.98, IN.uv.y) * 0.55;
+                float vFade = smoothstep(0.0, 0.10, IN.uv.y) * smoothstep(1.0, 0.94, IN.uv.y);
 
-                half3 col = lerp(_OuterColor.rgb, _CoreColor.rgb, core) * _Intensity * pulse;
-                float alpha = saturate(halo * 0.68 * vFade);
+                half3 col = lerp(_OuterColor.rgb, _CoreColor.rgb, saturate(core + topHot * 0.45)) * (_Intensity + topHot) * pulse;
+                float alpha = saturate(halo * 0.78 * vFade);
                 return half4(col * alpha, alpha);
             }
             ENDHLSL

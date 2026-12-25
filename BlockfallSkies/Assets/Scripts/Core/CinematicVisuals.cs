@@ -17,6 +17,8 @@ namespace BlockfallSkies
         private LineRenderer _skyBolt;
         private LineRenderer _skyBranch;
         private Material _boltMat;
+        private Material _stormCloudMat;
+        private Material _stormCloudBrightMat;
 
         private struct TrafficCar { public Transform Tf; public Vector3 Dir; public float Speed; public float Limit; }
         private readonly List<TrafficCar> _traffic = new();
@@ -111,7 +113,7 @@ namespace BlockfallSkies
         private void SetupMoonlight()
         {
             Light mainLight = null;
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
             {
                 if (l.type == LightType.Directional) { mainLight = l; break; }
             }
@@ -175,31 +177,31 @@ namespace BlockfallSkies
             AddLight("BridgeLightA",  new Vector3(122f, 18f,   10f), warmGold, 105f, 34f);
             AddLight("BridgeLightB",  new Vector3(138f, 18f,  115f), warmGold, 105f, 34f);
 
-            // Downtown, Old Town, Dockyards & Midtown multi-color street-canyon GI pools (Ref Image 2!)
+            // Downtown, Old Town, Dockyards & Midtown rich warm amber street-canyon & neon GI pools (Ref Image 1!)
             (Vector3 pos, Color col, float range, float intensity)[] cityPools =
             {
-                (new Vector3( 110f, 34f, 470f), warmGold,  175f, 75f),
-                (new Vector3( 285f, 42f, 540f), cyanNeon,  165f, 68f),
-                (new Vector3(  20f, 32f, 620f), warmPeach, 175f, 72f),
-                (new Vector3( 185f, 36f, 690f), pinkNeon,  155f, 62f),
-                (new Vector3(-165f, 36f, 490f), cyanNeon,  160f, 64f),
-                (new Vector3(-310f, 30f, 420f), warmGold,  170f, 68f),
-                (new Vector3(-240f, 30f, 560f), warmPeach, 165f, 64f),
-                (new Vector3( 430f, 32f, 450f), warmGold,  165f, 64f),
-                (new Vector3( 520f, 30f, 560f), cyanNeon,  160f, 58f),
-                (new Vector3( 130f, 46f, 770f), cyanNeon,  180f, 72f),
-                (new Vector3( -40f, 42f, 890f), warmGold,  185f, 76f),
-                (new Vector3( 340f, 44f, 910f), warmPeach, 210f, 95f), // Stadium floodlight glow!
-                (new Vector3( 520f, 38f, 820f), pinkNeon,  165f, 60f),
-                (new Vector3(-520f, 36f, 760f), warmGold,  170f, 64f),
-                (new Vector3( 240f, 40f, 990f), cyanNeon,  175f, 66f),
-                (new Vector3(-160f, 32f, 780f), warmGold,  165f, 60f),
-                (new Vector3( 660f, 32f, 880f), warmPeach, 165f, 56f),
-                (new Vector3(-620f, 32f, 820f), warmGold,  165f, 56f),
-                (new Vector3(  80f, 32f, 310f), warmGold,  155f, 60f),
-                (new Vector3( 260f, 32f, 340f), pinkNeon,  150f, 54f),
-                (new Vector3(-120f, 30f, 320f), warmPeach, 150f, 54f),
-                (new Vector3(-620f, 54f,-120f), warmPeach, 145f, 55f)  // West Island Lighthouse glow!
+                (new Vector3( 110f, 32f, 470f), warmGold,  210f, 118f),
+                (new Vector3( 285f, 40f, 540f), cyanNeon,  185f,  84f),
+                (new Vector3(  20f, 30f, 620f), warmPeach, 210f, 112f),
+                (new Vector3( 185f, 34f, 690f), pinkNeon,  175f,  78f),
+                (new Vector3(-165f, 34f, 490f), warmGold,  195f,  98f),
+                (new Vector3(-310f, 28f, 420f), warmGold,  195f,  95f),
+                (new Vector3(-240f, 28f, 560f), warmPeach, 195f,  92f),
+                (new Vector3( 430f, 30f, 450f), warmGold,  195f,  92f),
+                (new Vector3( 520f, 28f, 560f), cyanNeon,  180f,  74f),
+                (new Vector3( 130f, 42f, 770f), warmGold,  210f, 108f),
+                (new Vector3( -40f, 38f, 890f), warmGold,  210f, 105f),
+                (new Vector3( 340f, 44f, 910f), warmPeach, 225f, 115f), // Stadium floodlight glow!
+                (new Vector3( 520f, 36f, 820f), pinkNeon,  180f,  76f),
+                (new Vector3(-520f, 34f, 760f), warmGold,  195f,  86f),
+                (new Vector3( 240f, 38f, 990f), cyanNeon,  190f,  82f),
+                (new Vector3(-160f, 30f, 780f), warmGold,  195f,  88f),
+                (new Vector3( 660f, 30f, 880f), warmPeach, 190f,  76f),
+                (new Vector3(-620f, 30f, 820f), warmGold,  190f,  76f),
+                (new Vector3(  80f, 30f, 310f), warmGold,  195f,  98f),
+                (new Vector3( 260f, 30f, 340f), pinkNeon,  175f,  72f),
+                (new Vector3(-120f, 28f, 320f), warmPeach, 195f,  94f),
+                (new Vector3(-620f, 54f,-120f), warmPeach, 145f,  55f)  // West Island Lighthouse glow!
             };
             for (int i = 0; i < cityPools.Length; i++)
                 AddLight($"CityPool_{i}", cityPools[i].pos, cityPools[i].col, cityPools[i].range, cityPools[i].intensity);
@@ -207,39 +209,51 @@ namespace BlockfallSkies
 
         private void BuildStormClouds()
         {
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var cloudDark = new Material(flat);
-            cloudDark.SetColor("_BaseColor", Palette.Hex("#151F30"));
-            var cloudMid = new Material(flat);
-            cloudMid.SetColor("_BaseColor", Palette.Hex("#1E2C42"));
+            Shader cloudShader = Shader.Find("BlockfallSkies/StormCloudBillboard") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Texture2D cloudTex = Resources.Load<Texture2D>("Textures/StormCloud_Alpha");
+
+            _stormCloudMat = new Material(cloudShader);
+            if (cloudTex != null) _stormCloudMat.SetTexture("_MainTex", cloudTex);
+            _stormCloudMat.SetColor("_Tint", new Color(0.16f, 0.25f, 0.42f, 0.40f));
+            _stormCloudMat.SetFloat("_LightningBoost", 0f);
+
+            _stormCloudBrightMat = new Material(cloudShader);
+            if (cloudTex != null) _stormCloudBrightMat.SetTexture("_MainTex", cloudTex);
+            _stormCloudBrightMat.SetColor("_Tint", new Color(0.24f, 0.36f, 0.56f, 0.34f));
+            _stormCloudBrightMat.SetFloat("_LightningBoost", 0f);
 
             var root = new GameObject("StormCloudDeck");
             root.transform.SetParent(transform, false);
 
-            // Vast high-altitude moody storm cloud deck spanning 6km across the sky
-            for (int c = 0; c < 72; c++)
+            // Dramatic high-altitude backlit volumetric storm cloud banks (never dark cutouts behind Citadels!)
+            for (int c = 0; c < 64; c++)
             {
-                float ang = (c / 72f) * Mathf.PI * 2f + Random.Range(-0.08f, 0.08f);
-                float dist = Random.Range(950f, 3200f);
-                float y = Random.Range(620f, 920f);
-                Vector3 center = new Vector3(Mathf.Cos(ang) * dist, y, Mathf.Sin(ang) * dist);
+                float ang = (c / 64f) * Mathf.PI * 2f + Random.Range(-0.07f, 0.07f);
+                float dist = Random.Range(950f, 2750f);
+                float y = Random.Range(460f, 920f);
+                Vector3 center = new Vector3(Mathf.Cos(ang) * dist, y, Mathf.Sin(ang) * dist + 250f);
+                Vector3 toCenter = (new Vector3(0f, y * 0.6f, 350f) - center).normalized;
+                Quaternion faceIn = Quaternion.LookRotation(-toCenter, Vector3.up);
 
-                int puffs = Random.Range(3, 6);
-                for (int p = 0; p < puffs; p++)
+                int layers = Random.Range(2, 4);
+                for (int p = 0; p < layers; p++)
                 {
-                    var puff = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    puff.name = "StormCloud";
-                    puff.transform.SetParent(root.transform, false);
-                    puff.transform.position = center + new Vector3(
-                        Random.Range(-150f, 150f),
-                        Random.Range(-30f, 38f),
-                        Random.Range(-150f, 150f));
-                    puff.transform.localScale = new Vector3(
-                        Random.Range(180f, 380f),
-                        Random.Range(30f, 65f),
-                        Random.Range(180f, 380f));
-                    Destroy(puff.GetComponent<Collider>());
-                    puff.GetComponent<MeshRenderer>().sharedMaterial = (p % 2 == 0) ? cloudDark : cloudMid;
+                    var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    quad.name = $"VolumetricCloud_{c}_{p}";
+                    quad.transform.SetParent(root.transform, false);
+                    quad.transform.position = center + new Vector3(
+                        Random.Range(-180f, 180f),
+                        Random.Range(-45f, 55f),
+                        Random.Range(-180f, 180f));
+                    quad.transform.rotation = faceIn * Quaternion.Euler(Random.Range(-18f, 24f), Random.Range(-22f, 22f), Random.Range(-14f, 14f));
+                    float w = Random.Range(420f, 880f);
+                    float h = Random.Range(210f, 430f);
+                    quad.transform.localScale = new Vector3(w, h, 1f);
+                    Destroy(quad.GetComponent<Collider>());
+                    var mr = quad.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = (p == 0) ? _stormCloudMat : _stormCloudBrightMat;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.receiveShadows = false;
                 }
             }
         }
@@ -284,11 +298,18 @@ namespace BlockfallSkies
             {
                 _flashIntensity = Mathf.MoveTowards(_flashIntensity, 0f, Time.deltaTime * 6.5f);
                 _lightningFlashLight.intensity = _flashIntensity;
+                if (_stormCloudMat != null) _stormCloudMat.SetFloat("_LightningBoost", _flashIntensity * 1.15f);
+                if (_stormCloudBrightMat != null) _stormCloudBrightMat.SetFloat("_LightningBoost", _flashIntensity * 1.65f);
                 if (_flashIntensity < 0.35f)
                 {
                     if (_skyBolt != null) _skyBolt.enabled = false;
                     if (_skyBranch != null) _skyBranch.enabled = false;
                 }
+            }
+            else if (_stormCloudMat != null)
+            {
+                _stormCloudMat.SetFloat("_LightningBoost", 0f);
+                if (_stormCloudBrightMat != null) _stormCloudBrightMat.SetFloat("_LightningBoost", 0f);
             }
 
             _lightningTimer -= Time.deltaTime;
@@ -461,7 +482,8 @@ namespace BlockfallSkies
     }
 
     /// <summary>
-    /// Crackling electric blue-white lightning arcs running down each Lattice Citadel energy beam (Ref Images 1 & 2).
+    /// Crackling electric blue-white lightning arcs + floating plasma motes running inside each
+    /// Lattice Citadel energy beam (Ref Images 1 & 2).
     /// </summary>
     public class LatticeBeamFX : MonoBehaviour
     {
@@ -469,11 +491,18 @@ namespace BlockfallSkies
         public float beamRadius = 6.5f;
 
         private readonly List<LineRenderer> _arcs = new();
+        private readonly List<Transform> _motes = new();
+        private readonly List<float> _moteSpeeds = new();
         private float _reseedTimer;
         private static Material _arcMat;
+        private static Material _moteMat;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetArcMat() => _arcMat = null;
+        private static void ResetArcMat()
+        {
+            _arcMat = null;
+            _moteMat = null;
+        }
 
         private void Start()
         {
@@ -481,7 +510,13 @@ namespace BlockfallSkies
             {
                 Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
                 _arcMat = new Material(unlit);
-                _arcMat.color = new Color(0.68f, 0.92f, 1.0f, 1.0f) * 2.4f;
+                _arcMat.color = new Color(0.75f, 0.96f, 1.0f, 1.0f) * 3.0f;
+            }
+            if (_moteMat == null)
+            {
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+                _moteMat = new Material(unlit);
+                _moteMat.color = new Color(0.84f, 0.97f, 1.0f, 1.0f) * 3.6f;
             }
 
             for (int i = 0; i < 2; i++)
@@ -490,12 +525,32 @@ namespace BlockfallSkies
                 go.transform.SetParent(transform, false);
                 var lr = go.AddComponent<LineRenderer>();
                 lr.sharedMaterial = _arcMat;
-                lr.startWidth = i == 0 ? 1.15f : 0.65f;
-                lr.endWidth = i == 0 ? 0.80f : 0.35f;
+                lr.startWidth = i == 0 ? 1.25f : 0.65f;
+                lr.endWidth = i == 0 ? 0.85f : 0.35f;
                 lr.useWorldSpace = true;
                 lr.shadowCastingMode = ShadowCastingMode.Off;
                 lr.receiveShadows = false;
                 _arcs.Add(lr);
+            }
+
+            // 16 sparkling luminous energy motes rising/drifting inside the plasma column (Ref Image 1!)
+            for (int m = 0; m < 16; m++)
+            {
+                var mote = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                mote.name = $"BeamMote_{m}";
+                mote.transform.SetParent(transform, false);
+                float ang = Random.Range(0f, Mathf.PI * 2f);
+                float rad = Random.Range(2.5f, beamRadius * 1.18f);
+                mote.transform.localPosition = new Vector3(Mathf.Cos(ang) * rad, -Random.Range(8f, beamHeight - 8f), Mathf.Sin(ang) * rad);
+                float sz = Random.Range(0.75f, 1.85f);
+                mote.transform.localScale = new Vector3(sz, sz * Random.Range(1.2f, 2.6f), sz);
+                Destroy(mote.GetComponent<Collider>());
+                var mr = mote.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = _moteMat;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+                _motes.Add(mote.transform);
+                _moteSpeeds.Add(Random.Range(14f, 34f) * (m % 3 == 0 ? -1f : 1f));
             }
             ReseedArcs();
         }
@@ -507,6 +562,18 @@ namespace BlockfallSkies
             {
                 _reseedTimer = Random.Range(0.06f, 0.14f);
                 ReseedArcs();
+            }
+
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _motes.Count; i++)
+            {
+                var mt = _motes[i];
+                if (mt == null) continue;
+                Vector3 lp = mt.localPosition;
+                lp.y += _moteSpeeds[i] * dt;
+                if (lp.y > -6f) lp.y = -beamHeight + 6f;
+                else if (lp.y < -beamHeight + 6f) lp.y = -6f;
+                mt.localPosition = lp;
             }
         }
 

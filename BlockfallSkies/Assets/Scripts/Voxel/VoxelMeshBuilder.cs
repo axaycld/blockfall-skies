@@ -174,37 +174,20 @@ namespace BlockfallSkies
     /// </summary>
     public static class MicroVoxelHeroModels
     {
-        private static Material _pbrMat;
         private static Mesh _c130Mesh, _fighterMesh, _droneMesh, _bomberMesh, _heliMesh, _rebuilderMesh, _citadelMesh, _propMesh, _cruiserMesh, _hangarMesh, _atcMesh, _islandMesh, _bayBridgeMesh, _cargoShipMesh, _lighthouseMesh, _craneMesh, _stadiumMesh, _constructionMesh;
         private static readonly Dictionary<int, (Mesh shell, Mesh lights)> _buildingCache = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticCaches()
         {
-            _pbrMat = null;
             _c130Mesh = _fighterMesh = _droneMesh = _bomberMesh = _heliMesh = _rebuilderMesh = _citadelMesh = _propMesh = _cruiserMesh = _hangarMesh = _atcMesh = null;
             _islandMesh = _bayBridgeMesh = _cargoShipMesh = _lighthouseMesh = _craneMesh = _stadiumMesh = _constructionMesh = null;
             _buildingCache.Clear();
         }
 
-        public static Material PbrMat
-        {
-            get
-            {
-                if (_pbrMat == null)
-                {
-                    Shader s = Shader.Find("BlockfallSkies/VoxelMicroPBR") ?? Shader.Find("Universal Render Pipeline/Lit");
-                    _pbrMat = new Material(s);
-                }
-                return _pbrMat;
-            }
-        }
+        public static Material PbrMat => VoxelAssetLibrary.MetalPbrMat;
 
-        public static Material CreateInstanceMat()
-        {
-            Shader s = Shader.Find("BlockfallSkies/VoxelMicroPBR") ?? Shader.Find("Universal Render Pipeline/Lit");
-            return new Material(s);
-        }
+        public static Material CreateInstanceMat() => new Material(VoxelAssetLibrary.MetalPbrMat);
 
         public static GameObject AttachMesh(Transform parent, string name, Mesh mesh, Material customMat = null)
         {
@@ -1175,12 +1158,12 @@ namespace BlockfallSkies
             float stepY = 5.5f;
             var g = new VoxelGridBuilder(cell, false);
 
-            Color cSand  = Palette.Hex("#47443B");
-            Color cRock  = Palette.Hex("#2F3642");
-            Color cCliff = Palette.Hex("#3F4958");
-            Color cGrass = Palette.Hex("#243B2A");
-            Color cPark  = Palette.Hex("#2D4A33");
-            Color cUrban = Palette.Hex("#1A202B");
+            Color cSand  = Palette.Hex("#25272C");
+            Color cRock  = Palette.Hex("#0E141F");
+            Color cCliff = Palette.Hex("#151D2B");
+            Color cGrass = Palette.Hex("#142419");
+            Color cPark  = Palette.Hex("#1A2D20");
+            Color cUrban = Palette.Hex("#121721");
 
             for (int gx = -56; gx <= 56; gx++)
             for (int gz = -26; gz <= 68; gz++)
@@ -1190,18 +1173,17 @@ namespace BlockfallSkies
                 float elev = SampleIslandElevation(wx, wz, out int biome);
                 if (biome == 0) continue;
 
-                // Keep flat urban/airbase plateau thin (covered by textured VoxelCityGround),
-                // and sculpt rich multi-level voxel cliffs, rocky shores, green parks & highland hills!
+                // Smooth organic nocturnal shading (ZERO checkerboard parks, ZERO bright grey mountain stairs!)
                 int topY = biome == 2 ? 0 : Mathf.Max(0, Mathf.RoundToInt(elev / stepY));
+                float nShade = Mathf.PerlinNoise(gx * 0.14f + 5.1f, gz * 0.14f + 9.3f);
                 for (int y = 0; y <= topY; y++)
                 {
-                    // Skip underground interior voxels below topY - 2 for lean triangle count
                     if (y < topY - 2 && y > 0) continue;
                     Color col;
                     if (biome == 2) col = cUrban;
                     else if (biome == 1) col = (y == 0) ? cSand : cRock;
-                    else if (biome == 3) col = (y == topY) ? ((gx + gz) % 2 == 0 ? cPark : cGrass) : cRock;
-                    else col = (y == topY && topY < 8) ? cGrass : (y % 2 == 0 ? cCliff : cRock);
+                    else if (biome == 3) col = (y == topY) ? Color.Lerp(cGrass, cPark, nShade) : cRock;
+                    else col = Color.Lerp(cRock, cCliff, nShade * 0.65f);
 
                     g.Set(gx, y, gz, col);
                 }
