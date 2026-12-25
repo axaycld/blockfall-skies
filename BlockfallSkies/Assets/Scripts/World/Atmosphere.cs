@@ -104,9 +104,9 @@ namespace BlockfallSkies
 
         public static void RegisterCitadel(int i, Vector3 pos) => CitPos[i] = new Vector4(pos.x, pos.y, pos.z, 260f);
 
-        public static void SetCitadelAlert(int i, float alert)
+        public static void SetCitadelAlert(int i, float alert, float power = 1f)
         {
-            CitCol[i] = Color.Lerp(new Color(.30f, .72f, 1f), new Color(1f, .14f, .06f), alert) * 1.6f;
+            CitCol[i] = Color.Lerp(new Color(.30f, .72f, 1f), new Color(1f, .14f, .06f), alert) * (1.6f * power);
             Shader.SetGlobalVectorArray("_CitadelPos", CitPos); Shader.SetGlobalVectorArray("_CitadelCol", CitCol);
         }
     }

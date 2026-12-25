@@ -52,12 +52,15 @@ namespace BlockfallSkies
             foreach (var v in FindObjectsByType<UnityEngine.Rendering.Volume>()) v.enabled = false;     // Atmosphere supplies its own
             gameObject.AddComponent<Fx>();
             gameObject.AddComponent<Destruction>();
-            gameObject.AddComponent<Sfx>();
+            gameObject.AddComponent<Sfx>(); gameObject.AddComponent<Score>();
+            SalvageBlocks = Story.Number("salvage", 0); HullBonus = Story.Number("hull", 0) * .15f; CratesLost = Story.Number("crates", -1);
             gameObject.AddComponent<Guns>();
             gameObject.AddComponent<DialogueSystem>();
             gameObject.AddComponent<CameraRig>();
             Sequencer = gameObject.AddComponent<MissionSequencer>();
-            _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>() };
+            _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>(),
+                gameObject.AddComponent<Mission4ItGrewBack>(), gameObject.AddComponent<Mission5CanyonSignal>(), gameObject.AddComponent<Mission6Glasswing>(), gameObject.AddComponent<Mission7FriendlyVoices>(),
+                gameObject.AddComponent<Mission8TheDefector>(), gameObject.AddComponent<Mission9EveryWing>(), gameObject.AddComponent<Mission10HollowSun>() };
             WorldBuilder.Build();
             gameObject.AddComponent<Atmosphere>(); gameObject.AddComponent<Clouds>();
             var go = new GameObject("Kite");
@@ -66,7 +69,7 @@ namespace BlockfallSkies
             gameObject.AddComponent<GameHUD>();
         }
 
-        private void Start() => ShowBriefing(1);
+        private void Start() => ShowBriefing(Story.Next);
 
         private void OnDestroy()
         {
@@ -84,7 +87,7 @@ namespace BlockfallSkies
             RadarDetectionPct = 0f;
             _missileTimer = 14f;
             EndSummaryText = "";
-            Destruction.Restore();
+            Destruction.Restore(); Score.Auto(); EnemyCraft.Ceiling = 1100f; Player.MissilesJammed = false; PlayerPlane.Guarded = false; foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetPower(1f);
         }
 
         public void ShowBriefing(int missionNum)
@@ -94,42 +97,30 @@ namespace BlockfallSkies
             State = LoopState.Briefing;
             Player.SetMissionPermissions(false, false);
             Player.ResetFlight(new Vector3(0f, 900f, -6000f), Quaternion.identity);
-            Atmosphere.Instance.Set(missionNum switch { 1 => TimeOfDay.Dusk, 2 => TimeOfDay.Dawn, 3 => TimeOfDay.Night, _ => TimeOfDay.Day });
+            Atmosphere.Instance.Set(missionNum switch { 1 or 6 or 9 => TimeOfDay.Dusk, 2 or 5 or 8 => TimeOfDay.Dawn, 3 or 7 or 10 => TimeOfDay.Night, _ => TimeOfDay.Day });
 
-            switch (missionNum)
-            {
-                case 1:
-                    BriefingTitle = "CHAPTER 1: NIGHT FREIGHT";
-                    BriefingBody =
-                        "THE WORLD: Valmora floats its power grid on the Lattice. Twelve years ago Dr. Vale built it to stop another Great Freeze. After Valmora tripled export prices, the neighbouring Korrin Directorate amassed ships on the northern border.\n\n" +
-                        "YOUR JOB: You are Kite, a civilian cargo pilot hauling thermal batteries to District Four. Follow the five gates home. Noor, the kid from your building, is waiting on the roof.\n\n" +
-                        "AIRCRAFT: C-130 Freighter (no guns, flares only, ten heater batteries in the hold).";
-                    break;
-                case 2:
-                    BriefingTitle = "CHAPTER 2: HIGHWAY RUNWAY";
-                    BriefingBody =
-                        "SITUATION: Korrin seized the Lattice overnight. All 41 alert fighters of Valkyrie Wing vanished south before the strike. Only Patchwork Squadron remains, flying rebuilt wrecks off Highway Nine.\n\n" +
-                        "YOUR JOB: Mechanics bolted salvaged fighter wings onto your cargo nose, leaving the humming 04-17 drone core sealed inside. Hold Highway Nine and protect Anvil's fuel truck across four waves.\n\n" +
-                        "FAILURE CONDITION: Highway Runway destroyed (5 hits), or the fuel truck is lost.";
-                    break;
-                case 3:
-                    BriefingTitle = "CHAPTER 3: CANDLE RUN";
-                    BriefingBody =
-                        "SITUATION: St. Orsa's Hospital on the northern ridge has twenty minutes of reserve battery left. Four fuel trucks are rolling up the blacked-out coastal road.\n\n" +
-                        "YOUR JOB: Light the dark mountain hairpins with flares, clear Korrin ambushers and bridge drones, and break the Heavy Gunship blockade.\n\n" +
-                        "FAILURE CONDITION: Fewer than 2 of 4 fuel trucks reach St. Orsa's.";
-                    break;
-                default:
-                    BriefingTitle = "FREE SKIRMISH";
-                    BriefingBody = "Clear daylight over Valmora Bay. Shoot down three drones and two Lattice rebuilders. Break a rebuilder's armour, then destroy its exposed core before the plates return.";
-                    break;
-            }
+            (BriefingTitle, BriefingBody) = Briefing(missionNum);
         }
+
+        private static (string, string) Briefing(int n) => n switch
+        {
+            1 => ("CHAPTER 1: NIGHT FREIGHT", "Valmora floats its power on the Lattice, a ring of platforms that beam heat and light to every home. Across the border, Korrin's towns have gone two winters without either.\n\nYou are Kite. You fly cargo, you never talk on the radio, and tonight you have ten heater batteries for the flats in District Four. One of them is for Noor, the girl who waits on your roof every night until your plane comes home.\n\nFREIGHTER. No guns. Flares, and whatever is in the hold."),
+            2 => ("CHAPTER 2: HIGHWAY RUNWAY", "Korrin took the Lattice in one night. All forty-one pilots of Valkyrie Wing were sent south two hours before it happened. Nobody will say who signed the order.\n\nWhat is left is a motorway, a fuel truck, and Patchwork Squadron. They have bolted fighter wings to your cargo cockpit. Anvil thinks it is a joke. Prove him wrong.\n\nYou lose if the runway takes five hits or the fuel truck is destroyed."),
+            3 => ("CHAPTER 3: CANDLE RUN", "St. Orsa's Hospital has twenty minutes of battery left and a ward full of children. Four fuel trucks are driving up a cliff road in the dark.\n\nFly ahead of them. Drop flares so they can see the bends. Clear everything waiting in the hills.\n\nYou lose if fewer than two trucks survive."),
+            4 => ("CHAPTER 4: IT GREW BACK", "The thing that rose behind the hospital is parked over the bay, and four thousand people live in its shadow.\n\nTake it apart: escorts, guns, engines. Then find out what it does when it dies.\n\nThere are people inside it. Remember that. Others will."),
+            5 => ("CHAPTER 5: CANYON SIGNAL", "The drone core in your wing keeps repeating four digits: zero four, one seven. Pip has worked out that it is an address.\n\nFly alone, below 150 metres, up the northern canyon to an old relay tower. Stay close and listen to what someone left there.\n\nGetting in is the easy part."),
+            6 => ("CHAPTER 6: GLASSWING", "Everyone has heard the tape. Marshal Sefa Drenn, the best pilot Korrin has, wants to talk about it. In the air. Alone. With you.\n\nThere is a storm over the bay.\n\nAnvil has lit the lamp."),
+            7 => ("CHAPTER 7: FRIENDLY VOICES", "Contacts from the south, squawking Valmoran codes. After nineteen days, Valkyrie Wing is coming home.\n\nCommander Varga has asked you to go up and bring them in. She said please."),
+            8 => ("CHAPTER 8: THE DEFECTOR", "The Lattice has run out of Valmoran aircraft to eat, so it has started on Korrin's. Marshal Drenn is calling for help on every channel she has.\n\nShe has the man who built it aboard an old freighter, and she cannot protect him alone."),
+            9 => ("CHAPTER 9: EVERY WING", "Three shields guard the way to the core. Every pilot who can still fly is going, theirs and ours, in whatever paint was left.\n\nYou will not be able to be everywhere at once.\n\nVarga has made a promise."),
+            10 => ("CHAPTER 10: HOLLOW SUN", "Four locks. Four numbers. One old machine that only ever wanted to put things back.\n\nWhen it stops, every light in two countries goes out for good. Noor says not to worry about that.\n\nCome home."),
+            _ => ("FREE SKIRMISH", "Clear daylight over Valmora Bay. Shoot down three drones and two Lattice rebuilders. Break a rebuilder's armour, then destroy its exposed core before the plates return.")
+        };
 
         public void LaunchFromBriefing() => StartMission(CurrentMissionNumber);
         public void RestartMission() => StartMission(CurrentMissionNumber);
-        public void NextChapter() => ShowBriefing(CurrentMissionNumber is 1 or 2 ? CurrentMissionNumber + 1 : 0);
-        public void ResetCampaignFromBeginning() { SalvageBlocks = 0; HullBonus = 0f; CratesLost = -1; ShowBriefing(1); }
+        public void NextChapter() => ShowBriefing(CurrentMissionNumber is >= 1 and < Story.Chapters ? CurrentMissionNumber + 1 : 0);
+        public void ResetCampaignFromBeginning() { Story.Clear(); SalvageBlocks = 0; HullBonus = 0f; CratesLost = -1; ShowBriefing(1); }
 
         public void StartMission(int number)
         {
@@ -173,7 +164,8 @@ namespace BlockfallSkies
             return r == 0 && hull >= .7f ? "S" : r <= 1 && hull >= .4f ? "A" : r <= 2 ? "B" : "C";
         }
 
-        public void CompleteCampaignMission(string summary) { State = LoopState.Won; EndSummaryText = summary; }
+        public void CompleteCampaignMission(string summary) { State = LoopState.Won; EndSummaryText = summary; Story.Finish(CurrentMissionNumber); SaveProgress(); }
+        private void SaveProgress() { Story.SetNumber("salvage", SalvageBlocks); Story.SetNumber("hull", Mathf.RoundToInt(HullBonus / .15f)); Story.SetNumber("crates", CratesLost); }
         public void FailCampaignMission(string summary) { State = LoopState.Lost; EndSummaryText = summary; }
         public void TriggerCheckpointToast() => CheckpointToastTimer = 2.6f;
         public void Shake(float k) => CameraRig.Instance.Shake(k);
@@ -190,7 +182,7 @@ namespace BlockfallSkies
         public void ReinforceHull()
         {
             if (SalvageBlocks < 15 || HullBonus >= .44f) return;
-            SalvageBlocks -= 15; HullBonus += .15f; Sfx.Ui(Sfx.Clip.Kill, .5f);
+            SalvageBlocks -= 15; HullBonus += .15f; SaveProgress(); Sfx.Ui(Sfx.Clip.Kill, .5f);
         }
 
         private void HandleDestroyed(EnemyCraft target, int salvage)

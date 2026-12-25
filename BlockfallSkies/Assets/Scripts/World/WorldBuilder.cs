@@ -380,12 +380,12 @@ namespace BlockfallSkies
     /// <summary>Energy column under a citadel, tinted by its alert level.</summary>
     public class Citadel : MonoBehaviour
     {
-        public int Index; public float Alert;
+        public int Index; public float Alert; private float _power = 1f; private Vector3 _home;
         private MaterialPropertyBlock _mpb; private MeshRenderer _outer, _inner; private readonly MeshRenderer[] _side = new MeshRenderer[4];
 
         private void Start()
         {
-            _mpb = new MaterialPropertyBlock(); float h = transform.position.y - 40f;
+            _home = transform.position; _mpb = new MaterialPropertyBlock(); float h = transform.position.y - 40f;
             _outer = Models.AddMesh(null, "Beam", Models.Tube(true, 46f, 40f), Models.FxMat(3, true, Color.white), new(transform.position.x, 0f, transform.position.z), new(1f, h, 1f));
             _inner = Models.AddMesh(null, "BeamCore", Models.Tube(true, 20f, 18f), Models.FxMat(3, true, Color.white), new(transform.position.x, 0f, transform.position.z), new(1f, h, 1f));
             for (int k = 0; k < 4; k++) { Vector3 p = transform.TransformPoint(Quaternion.Euler(0f, k * 90f, 0f) * new Vector3(204f, -50f, 0f)); _side[k] = Models.AddMesh(null, "SideBeam", Models.Tube(true, 9f, 9f), Models.FxMat(5, true, Color.white), p + Vector3.down * 260f, new(1f, 260f, 1f)); }
@@ -394,9 +394,20 @@ namespace BlockfallSkies
 
         public void SetAlert(float a) { Alert = a; Atmosphere.SetCitadelAlert(Index, a); if (_outer != null) Apply(); }
 
+        /// <summary>Beam strength. At zero the platform is dead and has begun to settle toward the ground.</summary>
+        private Dictionary<MeshRenderer, Material[]> _lit;
+        /// <summary>Swaps every glowing block for a dead one, and back.</summary>
+        private void Glow(bool on)
+        {
+            if (_lit == null) { if (on) return; _lit = new(); foreach (var r in GetComponentsInChildren<MeshRenderer>()) { bool em = false; foreach (var m in r.sharedMaterials) em |= m != null && m.name.StartsWith("Em"); if (em) _lit[r] = r.sharedMaterials; } }
+            foreach (var kv in _lit) { if (kv.Key == null) continue; var a = (Material[])kv.Value.Clone(); if (!on) for (int i = 0; i < a.Length; i++) if (a[i] != null && a[i].name.StartsWith("Em")) a[i] = Models.Mat("Dark"); kv.Key.sharedMaterials = a; }
+        }
+
+        public void SetPower(float p) { _power = p; if (_outer == null) return; Glow(p > .01f); transform.position = _home + Vector3.down * (1f - p) * 60f; foreach (var r in new[] { _outer, _inner }) r.enabled = p > .01f; foreach (var r in _side) r.enabled = p > .01f; Atmosphere.SetCitadelAlert(Index, Alert, p); if (p > .01f) Apply(); }
+
         private void Apply()
         {
-            Color c = Color.Lerp(new Color(.22f, .62f, 1f), new Color(1f, .12f, .04f), Alert);
+            Color c = Color.Lerp(new Color(.22f, .62f, 1f), new Color(1f, .12f, .04f), Alert) * _power;
             _mpb.SetColor("_Color", (c * .9f)); _outer.SetPropertyBlock(_mpb); _mpb.SetColor("_Color", (c + Color.white * .4f) * 1.8f); _inner.SetPropertyBlock(_mpb); foreach (var s in _side) s.SetPropertyBlock(_mpb);
         }
     }

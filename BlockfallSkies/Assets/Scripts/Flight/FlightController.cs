@@ -46,7 +46,13 @@ namespace BlockfallSkies
         public InputDeviceType ActiveInput { get; private set; } = Application.isMobilePlatform ? InputDeviceType.Touch : InputDeviceType.KeyboardMouse;
 
         /// <summary>True when a missile fired now would guide on the current target.</summary>
-        public bool HasMissileLock => CurrentTarget != null && CurrentTarget.IsAlive && Vector3.Distance(transform.position, CurrentTarget.transform.position) < MissileRange && Vector3.Angle(transform.forward, CurrentTarget.transform.position - transform.position) < 32f;
+        public bool HasMissileLock => !MissilesJammed && CurrentTarget != null && CurrentTarget.IsAlive && Vector3.Distance(transform.position, CurrentTarget.transform.position) < MissileRange && Vector3.Angle(transform.forward, CurrentTarget.transform.position - transform.position) < 32f;
+
+        /// <summary>Heat or jamming keeps missiles on the rails; guns still work.</summary>
+        public bool MissilesJammed { get; set; }
+        private float _rockL = -9f, _rockR = -9f;
+        /// <summary>True just after the wings have been tipped one way and then the other: the signal for "it is me".</summary>
+        public bool RockedWings { get; private set; }
 
         public string Hint(string key)
         {
@@ -137,6 +143,7 @@ namespace BlockfallSkies
                 else if (level && Mathf.Abs(roll) < .05f && Mathf.Abs(pit) < 40f && Mathf.Abs(bank) < 25f) transform.rotation = Quaternion.Euler(a.x, a.y, Mathf.Lerp(bank, 0f, 1.2f * dt));
                 transform.Rotate(Vector3.up, -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad) * e.BankYaw * dt * Mathf.Clamp01(1f - Mathf.Abs(transform.forward.y)), Space.World);
             }
+            float tip = Mathf.DeltaAngle(0f, transform.eulerAngles.z); if (tip > 17f) _rockL = Time.time; if (tip < -17f) _rockR = Time.time; RockedWings = !auto && !OnGround && _rockL > 0f && _rockR > 0f && Mathf.Abs(_rockL - _rockR) < 3f && Time.time - Mathf.Max(_rockL, _rockR) < .2f;
             LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
             KeepInAirspace(dt, auto); GroundContact(e, dt, auto); Velocity = (transform.position - before) / dt; if (Velocity.magnitude > 600f) Velocity = transform.forward * _speed;
             if (!auto && _collisionCooldown <= 0f) HitStructures(e);
@@ -153,7 +160,7 @@ namespace BlockfallSkies
             if (_cutsceneTakeoff) { thr = 1f; pitch = _speed > E.Rotate && Mathf.DeltaAngle(0f, transform.eulerAngles.x) > -11f ? -.6f : 0f; if (OnGround) return; }
             else if (OnGround) { _speed = Mathf.MoveTowards(_speed, 0f, 12f * dt); return; }
             Vector3 p = transform.position; float need = 170f; for (int i = 1; i <= 3; i++) { Vector3 q = p + transform.forward * (i * 260f); need = Mathf.Max(need, World.Surface(q) + 130f, Solids.Top(q, 70f) + 60f); }
-            Vector3 c = World.Centre - p; c.y = 0f; float wantBank = 0f; if (c.magnitude > 3800f) wantBank = Mathf.Clamp(-Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.forward, Vector3.up), c, Vector3.up), -25f, 25f);
+            Vector3 c = World.Centre - p; c.y = 0f; float wantBank = 0f; if (c.magnitude > 3800f && p.y < 2000f) wantBank = Mathf.Clamp(-Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.forward, Vector3.up), c, Vector3.up), -25f, 25f);
             Vector3 a = transform.eulerAngles; float wantPitch = _cutsceneTakeoff ? -11f : Mathf.Clamp((p.y - need) * .12f, -20f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(wantPitch, a.y, wantBank), 1.3f * dt); pitch = 0f;
         }
@@ -305,7 +312,7 @@ namespace BlockfallSkies
 
         private void FireMissile()
         {
-            if (_missileTimer > 0f) return; if (!HasMissileLock) { _missileTimer = MissileCooldown; Missile.FireDumb(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed); return; }
+            if (_missileTimer > 0f) return; if (MissilesJammed) { _missileTimer = 1f; Sfx.Ui(Sfx.Clip.Click, .5f, .6f); return; } if (!HasMissileLock) { _missileTimer = MissileCooldown; Missile.FireDumb(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed); return; }
             _missileTimer = MissileCooldown; Missile.Fire(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed, CurrentTarget);
         }
 

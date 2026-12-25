@@ -17,7 +17,7 @@ namespace BlockfallSkies
         private readonly List<TextMeshProUGUI> _tags = new(); private int _tagCount;
         private readonly List<Marker> _markers = new();
         private TextMeshProUGUI _speed, _alt, _heading, _objective, _target, _weapons, _alert, _toast, _speaker, _line, _briefTitle, _briefBody, _salvage, _endTitle, _endBody, _hullButton;
-        private float _bars;
+        private float _bars; private TextMeshProUGUI _card; private readonly TextMeshProUGUI[] _chapters = new TextMeshProUGUI[Story.Chapters];
         private GameObject _flight, _radio, _barTop, _barBot, _briefing, _pause, _end, _touch, _retry, _next, _pauseButton, _launch, _resume, _restart;
         private Image _hurt; private HudLines _wave; private GameObject _openPanel;
 
@@ -43,6 +43,7 @@ namespace BlockfallSkies
             _weapons = Text(_flight.transform, new(-44, 44), new(300, 150), 24, TextAlignmentOptions.BottomRight, new(1, 0));
             _alert = Text(_flight.transform, new(0, 235), new(900, 60), 36, TextAlignmentOptions.Center); _alert.color = Warn;
             _toast = Text(_root, new(0, 320), new(600, 50), 32, TextAlignmentOptions.Center); _toast.color = Gold;
+            _card = Text(_root, new(0, 300), new(1500, 260), 40, TextAlignmentOptions.Center);
             _barTop = Bar(1f); _barBot = Bar(0f);
 
             var radio = Box(_root, "Radio", new(0, 46), new(1060, 104), new Color(.02f, .07f, .06f, .78f), new(.5f, 0)); _radio = radio.gameObject;
@@ -99,7 +100,7 @@ namespace BlockfallSkies
             var brand = Text(t, new(0, 420), new(780, 40), 24, TextAlignmentOptions.Left); brand.text = "BLOCKFALL SKIES"; brand.color = Gold; Btn(t, "QUIT", new(330, 420), new(120, 44), Application.Quit);
             _briefTitle = Text(t, new(0, 370), new(780, 54), 38, TextAlignmentOptions.Left); _briefTitle.color = Color.white; _briefBody = Text(t, new(0, 80), new(780, 500), 23, TextAlignmentOptions.TopLeft); _briefBody.color = new Color(.86f, .9f, .94f);
             _launch = Btn(t, "LAUNCH", new(-200, -235), new(380, 70), () => Gm.LaunchFromBriefing(), true); _hullButton = Btn(t, "REINFORCE HULL", new(200, -235), new(380, 70), () => Gm.ReinforceHull()).GetComponentInChildren<TextMeshProUGUI>();
-            for (int i = 0; i < 4; i++) { int m = i == 3 ? 0 : i + 1; Btn(t, i == 3 ? "SKIRMISH" : $"CHAPTER {m}", new(-292.5f + i * 195f, -320), new(185, 54), () => Gm.ShowBriefing(m)); }
+            for (int i = 0; i < Story.Chapters; i++) { int m = i + 1; _chapters[i] = Btn(t, $"{m}", new(-342f + i * 63f, -320), new(57, 54), () => Gm.ShowBriefing(m)).GetComponentInChildren<TextMeshProUGUI>(); } Btn(t, "SKIRMISH", new(316f, -320), new(148, 54), () => Gm.ShowBriefing(0));
             _salvage = Text(t, new(0, -405), new(780, 80), 19, TextAlignmentOptions.TopLeft); _salvage.color = new Color(.7f, .78f, .82f);
         }
 
@@ -130,6 +131,7 @@ namespace BlockfallSkies
             _flight.SetActive(fly); _bars = Mathf.MoveTowards(_bars, playing && cut ? 1f : 0f, Time.unscaledDeltaTime / .7f); foreach (var bar in new[] { _barTop, _barBot }) { bar.SetActive(_bars > 0f); ((RectTransform)bar.transform).sizeDelta = new Vector2(0f, 96f * Mathf.SmoothStep(0f, 1f, _bars)); } _touch.SetActive(fly && touch); _pauseButton.SetActive(playing && !gm.IsPaused && touch); _briefing.SetActive(gm.State == LoopState.Briefing); _pause.SetActive(gm.IsPaused); _end.SetActive(gm.State is LoopState.Won or LoopState.Lost);
             var ds = DialogueSystem.Instance; bool talk = ds.HasActiveLine && gm.State != LoopState.Briefing && !gm.IsPaused; _radio.SetActive(talk);
             if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; Waveform(); }
+            float ct = gm.Sequencer.BeatElapsed; string title = playing && cut ? gm.Sequencer.ObjectiveText : ""; bool roll = title.Length > 90; _card.text = title; _card.fontSize = roll ? 25 : 40; _card.color = new Color(1f, .95f, .85f, Mathf.Clamp01(ct - .8f) * Mathf.Clamp01((roll ? 24f : 6f) - ct)); _card.gameObject.SetActive(title != "" && ct < 25f);
             _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = "CHECKPOINT REACHED";
             float since = Time.time - gm.PlayerPlane.LastHitTime; _hurt.color = new Color(.8f, .05f, 0f, playing ? Mathf.Clamp01(.22f - since * .5f) : 0f);
             Panels(gm); if (fly) Flight(gm, pl, touch);
@@ -147,8 +149,8 @@ namespace BlockfallSkies
         {
             if (gm.State == LoopState.Briefing)
             {
-                _briefTitle.text = gm.BriefingTitle; _briefBody.text = gm.BriefingBody; bool maxed = gm.HullBonus >= .44f; _hullButton.text = maxed ? "HULL AT MAXIMUM" : "REINFORCE HULL (15)"; _hullButton.GetComponentInParent<Button>().interactable = !maxed && gm.SalvageBlocks >= 15;
-                _salvage.text = $"SALVAGE {gm.SalvageBlocks}   |   HULL +{gm.HullBonus * 100f:0}%\nShoot down enemies to earn salvage. Each reinforcement adds 15% hull for every later sortie.";
+                _briefTitle.text = gm.BriefingTitle; for (int i = 0; i < Story.Chapters; i++) _chapters[i].color = i + 1 == gm.CurrentMissionNumber ? Gold : Story.Done(i + 1) ? new Color(.45f, 1f, .75f) : Color.white; _briefBody.text = gm.BriefingBody; bool maxed = gm.HullBonus >= .44f; _hullButton.text = maxed ? "HULL AT MAXIMUM" : "REINFORCE HULL (15)"; _hullButton.GetComponentInParent<Button>().interactable = !maxed && gm.SalvageBlocks >= 15;
+                _salvage.text = $"SALVAGE {gm.SalvageBlocks}   |   HULL +{gm.HullBonus * 100f:0}%\nChapters in green are finished. Your story and salvage are saved after every chapter.";
             }
             if (_end.activeSelf)
             {
@@ -240,7 +242,7 @@ namespace BlockfallSkies
             Color H(float r) => r > .66f ? Ink : r > .33f ? Gold : r > 0f ? Warn : new Color(.4f, .08f, .05f, .8f);
             _g.Fill(c + new Vector2(-9, -44), c + new Vector2(-5, 48), c + new Vector2(5, 48), c + new Vector2(9, -44), H(a.IntegrityRatio)); foreach (float k in new[] { -1f, 1f }) { Color w = H(k < 0f ? a.LeftWingRatio : a.RightWingRatio); _g.Fill(c + new Vector2(k * 12f, 14f), c + new Vector2(k * 58f, -10f), c + new Vector2(k * 58f, -20f), c + new Vector2(k * 12f, -16f), w); _g.Fill(c + new Vector2(k * 11f, -34f), c + new Vector2(k * 26f, -46f), c + new Vector2(k * 26f, -52f), c + new Vector2(k * 11f, -48f), H(a.EngineRatio)); }
             Tag(c + Vector2.up * 72f, $"HULL {a.IntegrityRatio * 100f:0}%", H(a.IntegrityRatio), 21f);
-            string St(string n, float cd) => cd > 0f ? $"<color=#8899A0>{n}  {cd:0.0}s</color>" : $"{n}  READY"; _weapons.gameObject.SetActive(!touch); _weapons.text = (pl.WeaponsAllowed ? "GUNS  READY\n" + St("MISSILE", pl.MissileCooldownRemaining) + "\n" : (pl.CargoText ?? "UNARMED") + "\n") + St("FLARES", pl.FlareCooldownRemaining);
+            string St(string n, float cd) => cd > 0f ? $"<color=#8899A0>{n}  {cd:0.0}s</color>" : $"{n}  READY"; _weapons.gameObject.SetActive(!touch); _weapons.text = (pl.WeaponsAllowed ? "GUNS  READY\n" + (pl.MissilesJammed ? "<color=#8899A0>MISSILE  JAMMED</color>" : St("MISSILE", pl.MissileCooldownRemaining)) + "\n" : (pl.CargoText ?? "UNARMED") + "\n") + St("FLARES", pl.FlareCooldownRemaining);
         }
 
         private void Radar(GameLoopManager gm, FlightController pl, bool touch)

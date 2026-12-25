@@ -9,6 +9,8 @@ namespace BlockfallSkies
         private const float Total = 20f;
         private float _body, _left, _right, _engine, _bodyMax, _wingMax, _engineMax, _smoke; private GameObject _model; private readonly List<Transform> _props = new(), _flames = new(); private readonly List<Material> _mats = new(); private TrailRenderer _tl, _tr; private GameObject _gear; private Light _fill; private bool _cargo, _dead, _lostL, _lostR; private VoxelBody _vox;
         public float LeftWingRatio => _left / _wingMax; public float RightWingRatio => _right / _wingMax; public float EngineRatio => _engine / _engineMax; public float IntegrityRatio => Mathf.Clamp01((_body + _left + _right + _engine) / (_bodyMax + 2f * _wingMax + _engineMax));
+        /// <summary>Story scenes where the aircraft may be battered but not lost.</summary>
+        public bool Guarded { get; set; }
         public bool IsDestroyed => _dead; public float LastHitTime { get; private set; } = -99f; public Vector3 LastHitDir { get; private set; }
 
         private void Awake() => Build(false);
@@ -36,11 +38,14 @@ namespace BlockfallSkies
         /// <summary>amount is in hull points; an undamaged aircraft has about 20.</summary>
         public void DamageAtWorldPoint(Vector3 at, float amount)
         {
-            var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return; amount *= gm.Assist;
+            var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return; amount *= gm.Assist; if (Guarded && (IntegrityRatio < .3f || _body < _bodyMax * .4f)) amount = 0f;
             Vector3 l = transform.InverseTransformPoint(at); float w = _cargo ? 5f : 2f; ref float part = ref _body; if (l.x < -w) part = ref _left; else if (l.x > w) part = ref _right; else if (_cargo ? l.z > 2f && l.y > 1f : l.z < -4f) part = ref _engine;
             float spill = Mathf.Max(0f, amount - part); part = Mathf.Max(0f, part - amount); _body = Mathf.Max(0f, _body - spill * .5f); LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
             foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); at = _vox.Punch(at, Mathf.Clamp((_cargo ? .55f : .3f) + .38f * Mathf.Sqrt(amount), .3f, 2.6f)); Fx.Blocks(at, 4 + (int)(amount * 6f), _cargo ? .45f : .28f, gm.Player.Velocity * .85f, Skin(), 13f); LoseWings(); Fx.Sparks(at, 10, 22f, gm.Player.Velocity * .7f); Sfx.Ui(Sfx.Clip.Hit, Mathf.Clamp(.25f + amount * .25f, .3f, .9f), Random.Range(.85f, 1.1f)); gm.Shake(Mathf.Clamp01(.2f + amount * .25f)); if (_body <= 0f || IntegrityRatio < .08f) Explode();
         }
+
+        /// <summary>Tears a wing off outright, for a story moment.</summary>
+        public void Shear(bool right) { if (right) _right = 0f; else _left = 0f; foreach (var m in _mats) m.SetFloat("_Damage", .6f); LoseWings(); GameLoopManager.Instance.Shake(1f); Sfx.Ui(Sfx.Clip.Explosion, .8f); }
 
         private Color Skin() => _cargo ? new Color(.36f, .39f, .3f) : Random.Range(0, 4) switch { 0 => new Color(.6f, .17f, .15f), 1 => new Color(.8f, .8f, .78f), 2 => new Color(.7f, .55f, .28f), _ => new Color(.5f, .52f, .55f) };
 

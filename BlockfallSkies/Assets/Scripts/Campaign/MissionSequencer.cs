@@ -70,6 +70,7 @@ namespace BlockfallSkies
 
         public void SetBeat(int index, MissionMode mode, string objective)
         {
+            Score.Auto();
             BeatIndex = index;
             CurrentMode = mode;
             ObjectiveText = objective;

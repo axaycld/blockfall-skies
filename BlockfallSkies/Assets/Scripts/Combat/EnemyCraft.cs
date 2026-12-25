@@ -5,14 +5,14 @@ using Random = UnityEngine.Random;
 
 namespace BlockfallSkies
 {
-    public enum CraftKind { Drone, Helicopter, Bomber, Rebuilder, Balloon, AaTurret, Command, ShipPart }
+    public enum CraftKind { Drone, Helicopter, Bomber, Rebuilder, Balloon, AaTurret, Command, ShipPart, Ace, Mimic, Contact, Node, Lifeboat }
 
     /// <summary>One enemy: movement, gunnery, damage and, for Lattice craft, scatter-and-rebuild.</summary>
     public class EnemyCraft : MonoBehaviour
     {
-        public CraftKind Kind; public string Label; public bool IsSide, JamsRadar, Hostile = true; public float Hp, CoreHp = 30f, RebuildTime = 5.5f, Roam = 700f; public Vector3? Destination; public Vector3 Home;
+        public CraftKind Kind; public string Label; public bool IsSide, JamsRadar, Hostile = true, Armoured, Weaves; public float Cruise = 1f; public bool Hurt => Hp < _maxHp; public float Hp, CoreHp = 30f, RebuildTime = 5.5f, Roam = 700f; public Vector3? Destination; public Vector3 Home;
         public float Radius { get; private set; } = 8f; public Vector3 Velocity { get; private set; } public bool IsAlive { get; private set; } = true; public bool CoreExposed { get; private set; }
-        public bool Rebuilds => Kind == CraftKind.Rebuilder; public bool CanLaunch => IsAlive && Hostile && !CoreExposed && Kind is CraftKind.Drone or CraftKind.Helicopter or CraftKind.Command or CraftKind.Rebuilder;
+        public bool Rebuilds => Kind == CraftKind.Rebuilder; public bool CanLaunch => IsAlive && Hostile && !CoreExposed && Kind is CraftKind.Drone or CraftKind.Helicopter or CraftKind.Command or CraftKind.Rebuilder or CraftKind.Ace or CraftKind.Mimic;
         public static event Action<EnemyCraft, int> OnDestroyed;
         private static int _attackers;
         private class Plate { public Transform T; public Vector3 P, Out; public Quaternion Spin; }
@@ -28,7 +28,7 @@ namespace BlockfallSkies
 
         private void Build()
         {
-            string model; float flame = 0f; Vector3[] nozzles = null;
+            string model; var livery = Livery.Korrin; float flame = 0f; Vector3[] nozzles = null;
             switch (Kind)
             {
                 case CraftKind.Helicopter: model = "Korrin_Helicopter"; Radius = 9f; _speed = 58f; _turn = 45f; break;
@@ -38,16 +38,30 @@ namespace BlockfallSkies
                 case CraftKind.AaTurret: model = "AA_Turret"; Radius = 8f; break;
                 case CraftKind.Command: model = "Korrin_Bomber"; Radius = 21f; _speed = 130f; _turn = 22f; break;
                 case CraftKind.ShipPart: model = "AA_Turret"; Radius = 13f; break;
+                case CraftKind.Ace: model = "Squadron_Fighter"; Radius = 9f; _speed = 205f; _turn = 60f; flame = .5f; nozzles = new[] { new Vector3(-.74f, 0f, -8.4f), new Vector3(.74f, 0f, -8.4f) }; break;
+                case CraftKind.Mimic: case CraftKind.Contact: model = "Squadron_Fighter"; livery = Livery.Valmora; Radius = 9f; _speed = Kind == CraftKind.Contact ? 125f : 175f; _turn = 46f; flame = .42f; nozzles = new[] { new Vector3(-.74f, 0f, -8.4f), new Vector3(.74f, 0f, -8.4f) }; Hostile = Kind == CraftKind.Mimic; break;
+                case CraftKind.Lifeboat: model = "Boarding_Pod"; Radius = 9f; _speed = 62f; Hostile = false; break;
+                case CraftKind.Node: BuildNode(); return;
                 default: model = "Korrin_Drone"; Radius = 8f; _speed = 165f; _turn = 42f; flame = .28f; nozzles = new[] { new Vector3(-.7f, 0f, -2f), new Vector3(.7f, 0f, -2f) }; break;
             }
-            _model = model; _body = Models.Spawn(model, transform, Livery.Korrin).transform; _bodyBase = _body.localRotation;
+            _model = model; _body = Models.Spawn(model, transform, livery).transform; _bodyBase = _body.localRotation;
             if (Kind == CraftKind.ShipPart) _body.localScale *= 1.7f;
             if (Kind == CraftKind.Helicopter) { _rotor = Models.Spawn("Korrin_Rotor", _body, Livery.Korrin).transform; _rotor.localPosition = new Vector3(0f, 2.4f, 0f); }
             if (Rebuilds) foreach (Transform t in _body) if (t.name.StartsWith("Plate")) _plates.Add(new Plate { T = t, P = t.localPosition });
             if (nozzles != null) foreach (var n in nozzles) Models.AddFlame(_body, n, flame, 5f, new Color(1f, .4f, .2f));
-            if (Kind is CraftKind.Drone or CraftKind.Rebuilder or CraftKind.Command) Models.AddTrail(transform, new Vector3(0f, 0f, -5f), .9f, .7f, 2.4f, new Color(1f, 1f, 1f, .22f), new Color(1f, 1f, 1f, 0f));
+            if (Kind is CraftKind.Drone or CraftKind.Rebuilder or CraftKind.Command or CraftKind.Mimic or CraftKind.Contact) Models.AddTrail(transform, new Vector3(0f, 0f, -5f), .9f, .7f, 2.4f, new Color(1f, 1f, 1f, .22f), new Color(1f, 1f, 1f, 0f));
+            if (Kind == CraftKind.Ace) foreach (float s in new[] { -1f, 1f }) Models.AddTrail(transform, new Vector3(s * 6.2f, 0f, -2.6f), 1.8f, .5f, 1.6f, new Color(.6f, .95f, 1f, .7f), new Color(.6f, .95f, 1f, 0f), true);
             _way = Home; _phase = Random.Range(0f, 6f); if (_speed > 0f) transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         }
+
+        /// <summary>A glowing Lattice block in a metal cage. Its size is set by whoever places it.</summary>
+        private void BuildNode()
+        {
+            _model = "Node"; _body = new GameObject("Node").transform; _body.SetParent(transform, false); var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx"); _glass = Models.AddMesh(_body, "Core", cube, Models.Mat("EmCyan"), Vector3.zero, Vector3.one * 1.15f);
+            foreach (float x in new[] { -.7f, .7f }) foreach (float y in new[] { -.7f, .7f }) { Models.AddMesh(_body, "Bar", cube, Models.Mat("Metal", Livery.Korrin), new(x, y, 0f), new(.28f, .28f, 1.7f), true); Models.AddMesh(_body, "Bar", cube, Models.Mat("Paint", Livery.Korrin), new(x, 0f, y), new(.28f, 1.7f, .28f), true); Models.AddMesh(_body, "Bar", cube, Models.Mat("Paint2", Livery.Korrin), new(0f, x, y), new(1.7f, .28f, .28f), true); }
+            Hostile = false; Resize(14f);
+        }
+        private MeshRenderer _glass; public void Resize(float radius) { Radius = radius; _body.localScale = Vector3.one * radius; }
 
         private void OnDisable() => SetAttacking(false);
         private void SetAttacking(bool on) { if (on == _attacking) return; _attacking = on; _attackers += on ? 1 : -1; }
@@ -60,6 +74,10 @@ namespace BlockfallSkies
             Vector3 before = transform.position;
             switch (Kind)
             {
+                case CraftKind.Node: _body.Rotate(0f, 22f * dt, 0f, Space.Self); _glass.sharedMaterial = Models.Mat(Armoured ? "EmRed" : Mathf.Repeat(Time.time, .6f) < .3f ? "EmWhite" : "EmCyan"); break;
+                case CraftKind.Lifeboat: case CraftKind.Contact:
+                    if (Destination.HasValue) { Vector3 d = Destination.Value - transform.position; if (d.sqrMagnitude > 400f) transform.rotation = Quaternion.LookRotation(d); transform.position += transform.forward * (_speed * Cruise * dt); }
+                    if (Weaves && dist < 1500f) _body.localRotation = Quaternion.Euler(0f, 0f, 38f * Mathf.Sin(Time.time * 3.2f + Home.x)) * _bodyBase; break;
                 case CraftKind.Balloon: transform.position = Home + new Vector3(Mathf.Sin(Time.time * .3f + Home.x) * 6f, Mathf.Sin(Time.time * .45f + Home.z) * 4f, 0f); break;
                 case CraftKind.AaTurret: case CraftKind.ShipPart:
                     if (dist < 2600f) { var flat = Vector3.ProjectOnPlane(to, transform.parent != null ? transform.parent.up : Vector3.up); if (flat.sqrMagnitude > 1f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat), 60f * dt); }
@@ -109,7 +127,7 @@ namespace BlockfallSkies
             Vector3 lv = transform.InverseTransformDirection(Velocity); _body.localRotation = Quaternion.Slerp(_body.localRotation, Quaternion.Euler(lv.z * .32f, 0f, -lv.x * .32f) * _bodyBase, 3f * dt);
         }
 
-        private const float Ceiling = 1100f; private static float _nextVolley;
+        public static float Ceiling = 1100f; private static float _nextVolley;
 
         /// <summary>Fires short bursts at the player with a given cone of error. Gunners that are not dogfighting take turns, so a cluster never opens up all at once.</summary>
         private void Burst(Vector3 muzzle, float rate, float pause, float spread)
@@ -122,7 +140,10 @@ namespace BlockfallSkies
         // -- Damage ---------------------------------------------------------------------------------
         public void TakeDamage(float dmg, bool byPlayer = false, Vector3? at = null)
         {
-            if (!IsAlive) return; Chip(at ?? transform.position, dmg); if (byPlayer) GameLoopManager.Instance.NotifyHit(false);
+            if (!IsAlive) return; if (Armoured) { Fx.Sparks(at ?? transform.position, 6, 30f); if (byPlayer) Sfx.Ui(Sfx.Clip.Hit, .15f, 1.8f); return; }
+            if (Kind == CraftKind.Ace && dmg > 30f && Random.value < .5f) { for (int i = 0; i < 6; i++) Fx.Flares(transform.position, Velocity * .6f + Random.onUnitSphere * 40f); return; }
+            if (Kind == CraftKind.Contact && !Weaves) { Kind = CraftKind.Mimic; Hostile = true; }      // a copy drops the act once it is hit
+            Chip(at ?? transform.position, dmg); if (byPlayer) GameLoopManager.Instance.NotifyHit(false);
             if (CoreExposed) { CoreHp -= dmg; if (CoreHp <= 0f) Kill(byPlayer); return; }
             Hp -= dmg; if (Hp > 0f) return; if (!Rebuilds) { Kill(byPlayer); return; }
             CoreExposed = true; _rebuild = 0f; if (_maxCore <= 0f) _maxCore = CoreHp; CoreHp = _maxCore; SetAttacking(false); _mode = 0; _phase = 4f; Fx.Explosion(transform.position, 9f, Velocity);
@@ -132,7 +153,7 @@ namespace BlockfallSkies
         /// <summary>Knocks voxels off where the hit landed.</summary>
         private void Chip(Vector3 at, float dmg)
         {
-            if (Kind == CraftKind.Balloon) return; _vox ??= new VoxelBody(_body.gameObject, _model); float r = Mathf.Clamp(Radius * .055f * Mathf.Sqrt(dmg), .5f, 4.5f); Vector3 p = _vox.Punch(at, r); Fx.Blocks(p, dmg > 20f ? 22 : 5, Mathf.Clamp(r * .5f, .3f, 1.4f), Velocity * .75f, Random.value < .3f ? new Color(.45f, .1f, .08f) : new Color(.2f, .21f, .24f), 16f);
+            if (Kind == CraftKind.Balloon) return; if (Kind == CraftKind.Node) { Fx.Blocks(at, 5, Mathf.Clamp(Radius * .05f, .6f, 3f), Vector3.zero, new Color(.35f, .75f, 1f), 24f); return; } _vox ??= new VoxelBody(_body.gameObject, _model); float r = Mathf.Clamp(Radius * .055f * Mathf.Sqrt(dmg), .5f, 4.5f); Vector3 p = _vox.Punch(at, r); Fx.Blocks(p, dmg > 20f ? 22 : 5, Mathf.Clamp(r * .5f, .3f, 1.4f), Velocity * .75f, Random.value < .3f ? new Color(.45f, .1f, .08f) : new Color(.2f, .21f, .24f), 16f);
         }
 
         private void Rebuild(float dt)
@@ -149,10 +170,10 @@ namespace BlockfallSkies
         private float _fall;
         private void Kill(bool byPlayer)
         {
-            IsAlive = false; SetAttacking(false); Fx.Explosion(transform.position, Radius * 1.1f, Velocity); if (Rebuilds) Fx.Energy(transform.position, Radius * 1.2f, Velocity); if (byPlayer) GameLoopManager.Instance.NotifyHit(true);
+            IsAlive = false; SetAttacking(false); Fx.Explosion(transform.position, Radius * 1.1f, Velocity); if (Rebuilds || Kind is CraftKind.Node or CraftKind.Mimic) Fx.Energy(transform.position, Radius * 1.2f, Velocity); if (byPlayer) GameLoopManager.Instance.NotifyHit(true);
             Fx.Blocks(transform.position, 40, Mathf.Clamp(Radius * .11f, .5f, 2f), Velocity * .6f, new Color(.2f, .21f, .24f), 34f);
             if (_speed > 0f && !Rebuilds) { _vox ??= new VoxelBody(_body.gameObject, _model); float w = Radius * (Kind == CraftKind.Helicopter ? .16f : .2f); _vox.Shed(-w, 999f, -999f, Velocity); _vox.Shed(-999f, w, -999f, Velocity); _vox.Cut(-w, w, -999f); }
-            _fall = _speed > 0f && !Rebuilds ? 3.2f : 0f; OnDestroyed?.Invoke(this, Rebuilds ? 12 : IsSide ? 10 : Kind == CraftKind.Balloon ? 2 : 5); if (_fall <= 0f) gameObject.SetActive(false);
+            _fall = _speed > 0f && !Rebuilds ? 3.2f : 0f; OnDestroyed?.Invoke(this, Rebuilds ? 12 : !Hostile && Kind != CraftKind.Node && Kind != CraftKind.Balloon ? 0 : IsSide ? 10 : Kind == CraftKind.Balloon ? 2 : 5); if (_fall <= 0f) gameObject.SetActive(false);
         }
 
         private void Wreck(float dt)

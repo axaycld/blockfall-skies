@@ -12,7 +12,7 @@ namespace BlockfallSkies
         Drenn,
         Vale,
         Driver,
-        Child, Noor
+        Child, Noor, Teo, Valkyrie, Lattice
     }
 
     public struct DialogueLine
@@ -119,6 +119,8 @@ namespace BlockfallSkies
                 SpeakerId.Tower => Palette.KeyLight,
                 SpeakerId.Child => Palette.TargetAccent,
                 SpeakerId.Noor  => Palette.KeyLight,
+                SpeakerId.Teo   => Palette.PatchMismatched,
+                SpeakerId.Lattice => Palette.LatticeCore,
                 _               => Palette.HudText
             };
         }

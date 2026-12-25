@@ -1,34 +1,68 @@
 # Blockfall Skies: Story Bible
-*Draft 3: A voxel air-combat campaign*
+*Draft 4: the full ten-chapter campaign, as built in the game*
 
 ---
 
-## Premise
-The nation of Valmora floats its power grid on the **Lattice**, a chain of self-repairing sky platforms that beam energy to the ground. Twelve years ago, a brutal winter killed 3,000 people when ground lines collapsed. Dr. Oren Vale built the Lattice to make sure it could never happen again, and Korrin helped fund it on a promise of cheap power. After an election, Valmora tripled the export price. Korrin's northern towns rationed heat for two winters.
+## What the story is about
+**You can live without the machine that keeps you warm. You cannot live without people who leave a light on for you.**
 
-When the **Korrin Directorate** seizes the Lattice overnight, Valmora goes dark. By morning, Valmora's 41 alert fighters (Valkyrie Wing) are gone, moved south on a suspicious "exercise" order signed hours before the attack.
+A silent cargo pilot becomes the person two enemy countries follow home.
 
-You are **Kite**, a civilian freight pilot who flew through the opening strike to deliver thermal batteries to District Four, where your own flat is. You land on a highway with a still-humming enemy drone core embedded in your wing. With regular command shattered, Commander Ilse Varga puts you in a patchwork fighter built from your cargo cockpit and salvaged wings.
+### Two small things that carry the whole story
+| Motif | Planted | Grows | Pays off |
+| :--- | :--- | :--- | :--- |
+| **Rock your wings** ("it's me") | Ch 1: Noor invents it because Kite never talks | Ch 6: Drenn saw a plane do it twelve years ago. Ch 7: copies of dead pilots cannot do it | Ch 10: a dark, battered plane is about to be shot down, and the *player* has to rock its wings |
+| **Leave a light on** ("come home") | Ch 2: Anvil keeps a lamp burning for his lost brother Teo | Ch 6: the lamp guides Kite home on one wing. Ch 9: Varga's last order is to keep it filled | Ch 10: with the grid gone for good, a whole city lights candles by hand |
 
-**The core hook:** Everything in this world is built from blocks (voxels). Korrin has linked its fleet to the Lattice's repair protocol, so destroyed enemies rebuild themselves mid-air unless you shatter their glowing **core**. Worse, the repair system has no upper limit, and by Act 3 it stops caring whose side you are on.
+### Rules for writing it
+- Kite never speaks. Other people read meaning into what Kite does, and that is also why the Lattice can never copy Kite.
+- Opponents have good reasons. Drenn took the lights because her mother's bedroom was nine degrees.
+- Short radio lines. Jokes before the hurt, silence after it. When Varga dies there is no music and nobody talks.
+- Every chapter has its own thing to do, not only more targets.
+- Choices are made by flying, and people remember them.
+- The ending gets an aftermath.
 
 ---
 
-## Three Ongoing Mysteries (The Player's Hook)
-1. **Who moved Valkyrie Wing?** 41 alert fighters were ordered south two hours before the raid. Varga carries their names in her pocket, and only Kite learns why.
-2. **What is the signal inside Kite's wing?** The drone core lodged in Kite's right wing in Mission 1 hums a repeating four-digit code (`04-17`) on short-range radio. It matches the numbers Dr. Vale hid in Mission 5.
-3. **Who taught Kite to fly?** Patchwork Squadron assumes Kite is just a box hauler, yet Kite flies canyon passes like an ace. Twelve years ago, Kite walked away from Valmora's test-pilot program when the Lattice replaced ground crews.
+## The world
+Valmora floats its power grid on the **Lattice**, sky platforms that beam heat and light to the ground. Dr. Oren Vale built it after the Great Freeze, whose dead were finally counted on 17 April: 3,006 people. Neighbouring **Korrin** helped pay for it, then lost it when Valmora tripled the price. Korrin's northern towns froze for two winters.
+
+Vale told the machine: *whatever is lost, put it back.* He never told it when to stop. It rebuilds with whatever is near, and it keeps the voices of what it takes.
+
+## The three mysteries, and their answers
+1. **Who moved Valkyrie Wing?** Varga signed the order, to save 41 pilots from burning on the ground. It sent them right underneath a platform, which took them all.
+2. **What is 04-17?** The address of Vale's tape, the date the dead were counted, and the only command the Lattice still obeys. It ends the Lattice; it does not repair it.
+3. **Who taught Kite to fly?** Kite was a test pilot who stole a plane on the night of the counting, crossed the border with no lights, and dropped heaters on the Korrin town of Halvet. A sixteen-year-old on a roof saw it rock its wings. That was Sefa Drenn.
+
+## People
+- **Kite (player):** silent cargo pilot from Block Nine.
+- **Noor:** the kid on Block Nine's roof with a handheld radio and a torch. She sees what adults miss.
+- **Bram "Anvil" Okoro:** calls Kite "delivery truck" until the night it matters. Burns a lamp for Teo.
+- **Commander Ilse Varga:** never promises that anyone will come home. Knows 41 names by heart.
+- **Pip:** 19, radar operator. Gives enemies funny names so they will not be people. By the end, Pip is the tower.
+- **Marshal Sefa Drenn, "Glasswing":** Korrin's best pilot, and what Kite's one kind act made. She says please.
+- **Dr. Oren Vale:** built it, sorry for it, turns it off himself.
+- **Teo Okoro:** technician who stayed behind so his crew could leave. Fixed heaters in Halvet with a soup spoon.
 
 ---
 
-## Characters
-- **Kite (player):** Silent freight pilot with a quiet past. Known through radio reactions, flying habits, and the mismatched salvage blocks bolted onto Kite's plane.
-- **Commander Ilse Varga:** Runs **Patchwork Squadron** from a highway airstrip. Dry, exact, never promises anyone will come home. She signed the transfer order that left the air base empty.
-- **Bram "Anvil" Okoro:** Veteran wingman who hates civilians because his brother **Teo**, a platform technician, stayed behind for a civilian evac crew and vanished.
-- **Pip:** 19-year-old radar operator who gives every enemy contact a human name to make the war less terrifying.
-- **Noor:** A kid in Kite's building, Block Nine, who listens in on a handheld radio from the roof. She is who the cargo is for, and she counts what it costs.
-- **Dr. Oren Vale:** Designer of the Lattice, missing since night one.
-- **Marshal Sefa Drenn, "Glasswing":** Korrin's best pilot, raised in a rationed northern town. She genuinely believes the seizure is a rescue until the Lattice starts harvesting her own pilots.
+## Act 1: Lights Out
+1. **Night Freight.** Unarmed freighter. Noor asks Kite to rock the wings. The grid falls, towers come down, and Kite's only weapon is the heaters meant for the neighbours. Each one spent is a cold flat.
+2. **Highway Runway.** First fighter, first squadron. Anvil does not want Kite there. By dusk he mentions a lamp.
+3. **Candle Run.** Light a cliff road with flares for four fuel trucks. A child holds a brother's hand in the dark. Then something enormous rises behind the hospital.
+
+## Act 2: The Machine That Remembers
+4. **It Grew Back.** Take a carrier apart, watch it reassemble, hit its heart while it is open. **Choice:** its lifeboats are leaving. Hold fire, or don't. Drenn remembers either way.
+5. **Canyon Signal.** Alone, below 150 m, under the bridge and up the gorge. Circle a relay to hear Vale's tape, with Teo's voice on it. Then the cliffs start building walls. Drenn appears beside you and lets you go.
+6. **Glasswing.** A duel in a storm. You crack her canopy and lose a wing. She has the shot and does not take it. Fly home on one wing toward a small yellow lamp. Anvil says "Kite".
+7. **Friendly Voices.** Valkyrie Wing comes home, and it is not them. Real pilots rock their wings; copies fly dead straight. Anvil turns back for his brother's voice and is shot down. Guard the tug that goes out for him. Pip wipes the funny names off the board.
+
+## Act 3: Every Light
+8. **The Defector.** The Lattice eats Korrin too. Fly beside Drenn, cut the arms off Vale's freighter. Turning it off means no power, ever, for anyone. "We have candles," says Noor. Drenn hands Anvil his brother's badge. Varga promises, for the first time, that everyone is coming home.
+9. **Every Wing.** Forty-one names. Three shields. **Choice:** Anvil is burning in the west and six hundred people are on a ferry in the east; a very fast pilot can save both. The last shield will not break, so Varga holds it open from inside. Pip stops saying "Commander" and says "Ilse?". Nobody has command, so everyone forms up on Kite.
+10. **Hollow Sun.** Four locks, four numbers, one gun run. The core asks "We're home?" and Vale says yes. Teo gets out; Vale stays to turn off his own lights. Outrun the fire. The grid dies platform by platform. Noor: "Light the candles." An unknown plane comes out of the smoke, and the player rocks its wings. Pip: "I'm calling it Kite."
+
+**Aftermath:** two brothers by a lamp, a freighter loading heaters for Halvet, an empty fighter with a light beside it and 42 names, and Noor on the roof asking Kite to rock the wings.
 
 ---
 
@@ -54,51 +88,8 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 
 ---
 
-## Act 1: Lights Out
-
-### Mission 1: Night Freight (Cargo plane, no weapons)
-- **Beat 0 (Cutscene):** Sweeping night view of Valmora's glowing towers and the floating Lattice citadels beaming cyan power below. Tower clears Freight Two-Six with ten heater batteries for District Four. Noor calls from the roof: *"Is our heater on your plane?"*
-- **Beat 1 (Play, FTUE):** Parked on the auxiliary strip. Player throttles up and takes off, then flies through a **5-gate freight corridor** with live control prompts (`Pitch/Roll`, `Yaw`, `Boost/Brake`).
-- **Beat 2 (In-Flight Mystery):** Tower frantically calls *Valkyrie Wing* for scramble orders, and gets dead silence. Someone moved the alert fighters south two hours ago.
-- **Beat 3 (Cutscene):** Camera frames Kite's cargo plane and the nearest Lattice citadel as it slowly bleeds from cyan to crimson red. Tower cuts out: *"All aircraft, we've lost the grid. District Four is dark. Stand by!"* City windows shut off district by district.
-- **Beat 4 (Cutscene & Play):** A massive **Korrin Siege Cruiser** emerges overhead, tracking Kite and raining incendiary bombs over the city. Player stays below the `180 m` radar ceiling and weaves through the falling fire for a minute while towers come down ahead. Varga admits the order that emptied the air base carries her signature.
-- **Beat 5 (Cutscene & Play):** A Korrin drone swarm locks onto Kite in three waves (**7 drones** in all) as a storm rolls in. The hold is full of heater batteries that burn at two thousand degrees, so Kite kicks them off the ramp to destroy the drones, watching through the ramp camera. Every battery spent is a flat with no heat tonight. The third drone shot down leaves a piece in Kite's wing, blinking `04-17`.
-- **Beat 6 (Rescue Cutscene & Debrief):** A second swarm arrives when the fight looks won, and two Patchwork Squadron fighters shatter it. Noor reports how many flats are cold, and Mission 2 remembers the number. Varga briefs the loss: Valmora's grid is down, 41 alert pilots are gone, and Kite is flying a fighter tomorrow.
-
-### Mission 2: Highway Runway (First patchwork fighter)
-- **Beat 0 (Multi-Shot Setup Cutscene):** Daybreak on Highway Nine. Wide shot of the petrol-station base, Anvil's fuel truck, and two parked patchwork jets. Mechanics have bolted salvaged fighter wings onto Kite's cargo cockpit, leaving the humming Korrin core sealed in the right wing. Anvil confronts Varga about letting a "box hauler" fly, and reveals his brother Teo was lost on a Lattice platform.
-- **Beat 1 (Takeoff Cutscene):** Kite's patchwork fighter accelerates down Highway Nine and lifts off into the dawn sky before handing control to the player.
-- **Beat 2 (Combat, Gun & Missile Test):** Destroy **8 target balloons** while Pip and Anvil banter on comms.
-- **Beat 3 (Combat, Wave 1):** **12 Korrin scout drones** and 2 radar jammers probe the highway. Pip names the lead contact *Gerald*. Anvil snaps at Pip to stop naming them, then pauses when Kite pulls a high-G canyon turn that no freight pilot should know.
-- **Beat 4 (Combat, Wave 2):** **10 attackers** dive on Anvil's fuel truck at the north end of the strip. During the dogfight, a stray unencrypted Korrin burst leaks across the channel: *"Keep the Valmoran tech alive. Nobody else can fix the northern heaters."* Anvil freezes on comms.
-- **Beat 5 (Combat, Wave 3):** **8 heavy Korrin bombers and 6 escorts** fly straight for the highway runway. If the strip takes **5 hits**, the mission fails.
-- **Beat 5b (Combat, Wave 4):** **Rebuilders and command craft** (9 in all) re-form in mid-air. Break their armour, then shatter the exposed core.
-- **Beat 6 (Ending Cutscene):** Anvil admits Kite saved his fuel truck (*"Don't get used to thanks."*). Varga orders an immediate midnight sortie: St. Orsa's hospital generator is nearly empty.
-
-### Mission 3: Candle Run (Escort & The First Surprise)
-- **Beat 0 (Setup Cutscene):** St. Orsa's Hospital sits dark on the northern ridge. Four fuel trucks wait on an unlit mountain road.
-- **Beat 1 (Play):** Fly low and drop **flares** (`R` / `X`) to light the road turns for the convoy drivers.
-- **Beat 2 (Combat):** **14 attack helicopters and AA guns** ambush the convoy along the road.
-- **Beat 3 (Combat):** **10 Korrin drones and 3 rebuilders** target the St. Orsa gorge bridge ahead of the trucks, then **6 rebuilders and 6 interceptors** hit the ridge road.
-- **Beat 4 (Combat, Mini-Boss):** A **Heavy Korrin Gunship** blocks the hospital approach. Player strips its four turrets, then its engines, then the exposed core.
-- **Beat 5 (Cliffhanger Cutscene):** Hospital windows flare bright gold as the trucks arrive. Then, behind the hospital, **the shattered gunship's blocks twitch and pull back together** as a colossal **Korrin Carrier** rises out of the clouds, glowing with Lattice energy. Pip goes quiet: *"I don't have a name for that one."*
-
----
-
-## Act 2: The Rebuilders (Planned Missions 4 to 7)
-- **Mission 4: It Grew Back:** Strike the Carrier's escorts, break its engines and flight deck, survive its mid-air rebuild, and destroy its exposed **glowing core** during the 5-second window.
-- **Mission 5: Canyon Signal:** Fly below the canyon rim to stay under radar, circle a low-band relay for 40 seconds, and escape collapsing walls. The decrypted tape is Dr. Vale reading the `04-17` shutdown codes: *"If you hear this, they locked me out."*
-- **Mission 6: Glasswing:** Thunderstorm duel against Marshal Sefa Drenn. She recognizes Kite from night one (*"You flew through our drop without firing a shot, then tore up my carrier."*). Kite's wing shears off; Drenn holds fire and tells Kite to come back better.
-- **Mission 7: Friendly Voices:** Night harbour defense. Korrin EW drones replay spliced squadron voices (including Anvil's) through captured relays. Real friendlies rock their wings; fakes fly in rigid lines. Anvil is shot down and rescued overnight; Pip wipes the nickname board clean.
-
----
-
-## Act 3: Core (Planned Missions 8 to 10)
-- **Mission 8: The Defector:** Drenn defects on open comms because the Lattice has exceeded its repair limit and is now cannibalizing Korrin planes. Rescue Dr. Vale's evac shuttle from grabbing block-arms. Drenn hands Anvil Teo's technician badge: *"He fixed our heaters at the northern garrison. He was alive on Sunday."*
-- **Mission 9: Every Wing:** Varga reads all 41 lost pilots' names aloud before launch. Break 3 shield pylons, fight voxel copies of past bosses, and choose to save Anvil or the Korrin defector tanker (saving both is possible with a fast clear; if Anvil is forced to eject, he is grounded for Mission 10).
-- **Mission 10: Hollow Sun (Finale):** Fly into the central Lattice core tunnel as walls assemble ahead. Vale guides the squadron through 4 thermal locks using the `04-17` codes. Core heat scrambles missiles, forcing a direct gun run on the beating core, followed by an unarmed full-throttle escape as the platform collapses. Pip spots one battered, mismatched plane clearing the smoke: *"New contact. Very ugly, lots of odd blocks. I'm calling it Kite."*
-
----
+## Music
+Composed in code (`World/Score.cs`). One eight-bar melody runs through all of it: piano for home, slow and bare for grief, brass in battle, both octaves in the finale.
 
 ## Art Direction
 - **Voxel art at life-size scale.** Everything is built from blocks, but dimensions are real: fighters use blocks of about 0.2 m, buildings 0.5 m window pixels on a 1 m grid, hills 24 m x 8 m terraces, and a street grid of 130 x 100 m.
