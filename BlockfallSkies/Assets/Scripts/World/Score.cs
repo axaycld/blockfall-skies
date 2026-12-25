@@ -30,7 +30,7 @@ namespace BlockfallSkies
         {
             var gm = GameLoopManager.Instance; if (gm == null) return; Mood want = gm.State == LoopState.Lost ? Mood.Grief : _set ?? (gm.State == LoopState.Briefing || gm.State == LoopState.Won ? Mood.Home : gm.CombatActive ? Mood.Battle : Mood.Tension);
             if (want != _now && (want == Mood.Silence || Ready(want))) { _now = want; (_a, _b) = (_b, _a); if (want != Mood.Silence) { _a.clip = _clips[want]; _a.volume = 0f; _a.Play(); } }
-            float dt = Time.unscaledDeltaTime, full = (_now == Mood.Battle ? .52f : .42f) * (gm.IsPaused ? .4f : 1f); _a.volume = Mathf.MoveTowards(_a.volume, _now == Mood.Silence ? 0f : full * Sfx.MusicVolume * Mathf.Lerp(.65f, 1f, Sfx.Duck), .45f * dt); _b.volume = Mathf.MoveTowards(_b.volume, 0f, .3f * dt); if (_b.volume <= 0f && _b.isPlaying) _b.Stop();
+            float dt = Time.unscaledDeltaTime, full = (_now == Mood.Battle ? .52f : .42f) * (gm.IsPaused ? .4f : 1f) * (StudioIntro.Showing ? 0f : 1f); _a.volume = Mathf.MoveTowards(_a.volume, _now == Mood.Silence ? 0f : full * Sfx.MusicVolume * Mathf.Lerp(.65f, 1f, Sfx.Duck), .45f * dt); _b.volume = Mathf.MoveTowards(_b.volume, 0f, .3f * dt); if (_b.volume <= 0f && _b.isPlaying) _b.Stop();
         }
 
         private bool Ready(Mood m) { if (_clips.ContainsKey(m)) return true; var w = _work[m]; if (!w.IsCompletedSuccessfully) return false; var c = AudioClip.Create(m.ToString(), w.Result.Length, 1, Rate, false); c.SetData(w.Result, 0); _clips[m] = c; _work.Remove(m); return true; }

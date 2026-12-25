@@ -44,7 +44,7 @@ namespace BlockfallSkies
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
         {
-            if (Instance == null) new GameObject("GameManager").AddComponent<GameLoopManager>();
+            if (Instance == null) StudioIntro.Begin(() => new GameObject("GameManager").AddComponent<GameLoopManager>());
         }
 
         private void Awake()

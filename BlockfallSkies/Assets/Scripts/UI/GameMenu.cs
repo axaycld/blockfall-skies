@@ -113,6 +113,9 @@ namespace BlockfallSkies
             bool max = Gm.HullBonus >= .44f; _hull.text = max ? "HULL AT MAXIMUM" : "STRONGER HULL: 15 SALVAGE"; _hullButton.interactable = !max && Gm.SalvageBlocks >= 15; _wallet.text = $"SALVAGE  {Gm.SalvageBlocks}      HULL  +{Gm.HullBonus * 100f:0}%"; _reset.SetActive(!Overlay); _resetLabel.text = _erase ? "ERASE ALL STORY PROGRESS? PRESS AGAIN" : "RESET STORY PROGRESS"; _resetLabel.color = _erase ? Ui.Warn : _resetLabel.color;
         }
 
+        /// <summary>Puts the cursor back on the page after the opening logo.</summary>
+        public void Refocus() { if (_shown != MenuPage.None) Ui.Focus(_first[(int)_shown]); }
+
         private void Update()
         {
             var gm = Gm; if (gm == null || _root == null) return; if (gm.State != LoopState.Briefing && !gm.IsPaused) _overlay = MenuPage.None; var want = gm.State == LoopState.Briefing ? Home : _overlay;

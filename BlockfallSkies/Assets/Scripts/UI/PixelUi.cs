@@ -126,11 +126,13 @@ namespace BlockfallSkies
     }
 
     /// <summary>Raised block button. Pointing at it selects it, so mouse, keys and gamepad share one highlight.</summary>
-    public class PixelButton : Button
+    public class PixelButton : Button, IPointerMoveHandler
     {
         public PixelText Label, Sub; public bool Primary; public Color? Tint; private static float _quiet;
         protected override void DoStateTransition(SelectionState state, bool instant) { base.DoStateTransition(state, instant); Paint(); }
-        public override void OnPointerEnter(PointerEventData e) { base.OnPointerEnter(e); if (IsInteractable()) Select(); }
+        // A mouse that just lies there must not steal the cursor from a keyboard or gamepad when a page opens under it
+        public override void OnPointerEnter(PointerEventData e) { if (e.IsPointerMoving()) { base.OnPointerEnter(e); if (IsInteractable()) Select(); } }
+        public void OnPointerMove(PointerEventData e) { if (IsInteractable() && currentSelectionState is SelectionState.Normal) { base.OnPointerEnter(e); Select(); } }
         public override void OnSelect(BaseEventData e) { base.OnSelect(e); if (Time.unscaledTime > _quiet && e != null) { _quiet = Time.unscaledTime + .05f; Sfx.Ui(Sfx.Clip.Click, .22f, 1.7f); } }
         public void Paint()
         {
@@ -143,11 +145,12 @@ namespace BlockfallSkies
     }
 
     /// <summary>Ten blocks to fill. Left and right change it, or click a block.</summary>
-    public class PixelSlider : Selectable, IPointerClickHandler, IDragHandler
+    public class PixelSlider : Selectable, IPointerClickHandler, IDragHandler, IPointerMoveHandler
     {
         public Func<float> Get; public Action<float> Set; public HudLines Bar; public PixelText Label;
         public override void OnMove(AxisEventData e) { if (e.moveDir is MoveDirection.Left or MoveDirection.Right) Put(Get() + (e.moveDir == MoveDirection.Left ? -.1f : .1f)); else base.OnMove(e); }
-        public override void OnPointerEnter(PointerEventData e) { base.OnPointerEnter(e); Select(); }
+        public override void OnPointerEnter(PointerEventData e) { if (e.IsPointerMoving()) { base.OnPointerEnter(e); Select(); } }
+        public void OnPointerMove(PointerEventData e) { if (currentSelectionState is SelectionState.Normal) { base.OnPointerEnter(e); Select(); } }
         public void OnPointerClick(PointerEventData e) => Point(e); public void OnDrag(PointerEventData e) => Point(e);
         private void Point(PointerEventData e) { if (RectTransformUtility.ScreenPointToLocalPointInRectangle(Bar.rectTransform, e.position, e.pressEventCamera, out var p) && p.x > -190f) Put(Mathf.Ceil((p.x + 160f) / 32f) / 10f); }
         private void Put(float v) { v = Mathf.Clamp01(Mathf.Round(v * 10f) / 10f); if (Mathf.Approximately(v, Get())) return; Set(v); Sfx.Ui(Sfx.Clip.Click, .6f, .8f + v * .6f); Paint(); }
