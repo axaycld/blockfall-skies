@@ -79,14 +79,19 @@ namespace BlockfallSkies
         private static float Land(float x, float z, float n, float n2)
         {
             float main = z - (560f + n * 330f + n2 * 45f - 260f * Smooth(2600f, 3400f, -x));
-            main = Mathf.Min(main, 7600f - Mathf.Abs(x) + n * 900f);
+            main -= 1100f * Smooth(2700f, 5600f, x) + 1000f * Smooth(4600f, 6800f, -x) + 260f * n * Smooth(2700f, 3600f, x);      // the south shore curves away at both ends
+            main = Mathf.Min(main, Rim(x, z, n) + n2 * 120f);
             float inlet = Mathf.Max(Mathf.Abs(x - 1750f - n * 120f) - 210f, z - 1500f - n2 * 60f);      // container harbour
             main = Mathf.Min(main, inlet);
             float ax = Mathf.Max(Mathf.Abs(x - 120f) - 560f, 0f), az = Mathf.Max(Mathf.Abs(z + 1520f) - 1470f, 0f);
             float air = 130f - Mathf.Sqrt(ax * ax + az * az) + n2 * 35f;
+            air += 340f * Mathf.Max(0f, Fbm(x * .0016f + 5f, z * .0016f + 3f, 2) + .15f);
             float isle = Mathf.Max(420f - Dist(x, z, -1900f, -500f), Mathf.Max(520f - Dist(x, z, 2500f, -900f), 380f - Dist(x, z, -1700f, -2100f))) + n * 160f + n2 * 40f;
             return Mathf.Max(main, Mathf.Max(air, isle));
         }
+
+        /// <summary>Distance (m) inside the ragged outer coast, so the mainland is a natural island rather than a square of terrain.</summary>
+        private static float Rim(float x, float z, float n) => 6900f + n * 1400f - Dist(x, z, -100f, 3200f);
 
         private static float Dist(float x, float z, float cx, float cz) => Mathf.Sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz));
 
@@ -122,7 +127,7 @@ namespace BlockfallSkies
                 if (m > 0f)
                 {
                     float ridge = 1f - Mathf.Abs(Fbm(x * .0007f + 31f, z * .0007f + 11f, 5));
-                    h += m * Smooth(0f, 500f, land) * (60f + 760f * ridge * ridge + 60f * n2);
+                    h += m * Smooth(0f, 500f, land) * Smooth(0f, 1500f, Rim(x, z, n)) * (60f + 760f * ridge * ridge + 60f * n2);
                 }
                 float isl = Mathf.Max(420f - Dist(x, z, -1900f, -500f), Mathf.Max(520f - Dist(x, z, 2500f, -900f), 380f - Dist(x, z, -1700f, -2100f)));
                 if (isl > 60f) h += (isl - 60f) * .16f * (1f + .5f * n2);

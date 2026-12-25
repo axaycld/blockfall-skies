@@ -59,7 +59,7 @@ namespace BlockfallSkies
             Sequencer = gameObject.AddComponent<MissionSequencer>();
             _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>() };
             WorldBuilder.Build();
-            gameObject.AddComponent<Atmosphere>();
+            gameObject.AddComponent<Atmosphere>(); gameObject.AddComponent<Clouds>();
             var go = new GameObject("Kite");
             PlayerPlane = go.AddComponent<Airframe>();
             Player = go.AddComponent<FlightController>();

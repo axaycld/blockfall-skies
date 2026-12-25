@@ -32,14 +32,14 @@ float3 SkyColor(float3 d, int oct)
     float s = saturate(dot(d, _AtSunDir));
     if (d.y > .015)
     {
-        float2 p = d.xz / (d.y + .12);
+        float2 p = d.xz / (d.y + .12); p = (floor(p * 11) + .5) / 11;      // blocky, to match the voxel clouds overhead
         float n = Fbm2(p * 1.35 + _Time.y * .004, oct) + .28 * Fbm2(p * 5.1 - _Time.y * .006, max(oct - 2, 1));
         float cover = smoothstep(1.02 - _AtParams.x * .62, 1.18 - _AtParams.x * .38, n + .18);
         float lit = saturate(1.25 - n);
         float3 cc = lerp(_AtHorizon * .6 + _AtZenith * .35, _AtHorizon * 1.05 + _AtSunCol * (.1 + .3 * s * s) + _AtGlow * .5 * pow(s, 3), lit);
         c = lerp(c, cc, cover * smoothstep(.015, .16, d.y) * .9);
         float m = saturate(dot(d, _AtMoonDir));
-        c += (1 - cover * .85) * _AtParams.w * (smoothstep(.99985, .99992, m) * float3(2.6, 2.7, 2.9) + pow(m, 260) * .10 + pow(m, 24) * .02);
+        c += (1 - cover * .85) * _AtParams.w * (pow(m, 260) * .10 + pow(m, 24) * .02);
     }
     return c;
 }

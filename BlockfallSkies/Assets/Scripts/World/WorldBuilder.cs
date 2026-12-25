@@ -24,7 +24,7 @@ namespace BlockfallSkies
             Solids.Clear();
             var root = new GameObject("World").transform;
             _facade = new Material(Shader.Find("BlockfallSkies/Facade"));
-            Terrain(root); Sea(root); Structures(root); City(root); Airbase(root); CoastRoad(root); Trees(root); Lattice(root);
+            Terrain(root); FarIsles(root); Clouds.Build(root); Sea(root); Structures(root); City(root); Airbase(root); CoastRoad(root); Trees(root); Lattice(root);
         }
 
         // -- Ground ---------------------------------------------------------------------------------
@@ -77,6 +77,25 @@ namespace BlockfallSkies
             Slab(root, mat, 270f, -960f, 300f, 1080f, 6.03f); Slab(root, mat, 77f, -1350f, 90f, 30f, 6.03f); Slab(root, mat, 77f, -560f, 90f, 30f, 6.03f);
         }
 
+        /// <summary>Blocky mountain islands on the horizon in every direction, beyond the airspace.</summary>
+        private static void FarIsles(Transform root)
+        {
+            const float cell = 240f; const int half = 108; float H(int i, int j)
+            {
+                float x = i * cell, z = j * cell + 3200f, r = Mathf.Sqrt(x * x + (z - 3200f) * (z - 3200f)), ring = Mathf.SmoothStep(0f, 1f, (r - 11500f) / 3500f) * Mathf.SmoothStep(0f, 1f, (25500f - r) / 3000f); if (ring <= 0f) return -40f;
+                float a = Mathf.PerlinNoise(x * .00016f + 40f, z * .00016f + 70f) - .47f, b = 1f - Mathf.Abs(Mathf.PerlinNoise(x * .0005f + 9f, z * .0005f + 3f) * 2f - 1f), c = Mathf.PerlinNoise(x * .0017f + 1f, z * .0017f + 8f); float h = a * ring * 3.2f * (300f + 1100f * b * b + 260f * c); return h < 12f ? -40f : Mathf.Round(h / 48f) * 48f + 6f;
+            }
+            var w = new List<Vector3>(); var n = new List<Vector3>(); var cl = new List<Color>(); var t = new List<int>(); var g = new float[half * 2 + 3, half * 2 + 3]; for (int i = 0; i < half * 2 + 3; i++) for (int j = 0; j < half * 2 + 3; j++) g[i, j] = H(i - half - 1, j - half - 1);
+            void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 nm, float slope) { int o = w.Count; w.Add(a); w.Add(b); w.Add(c); w.Add(d); for (int q = 0; q < 4; q++) { n.Add(nm); cl.Add(new Color(0f, 0f, slope)); } t.Add(o); t.Add(o + 1); t.Add(o + 2); t.Add(o); t.Add(o + 2); t.Add(o + 3); }
+            for (int i = 1; i < half * 2 + 2; i++) for (int j = 1; j < half * 2 + 2; j++)
+            {
+                float h = g[i, j]; if (h < 0f) continue; float x = (i - half - 1.5f) * cell, z = (j - half - 1.5f) * cell + 3200f, x1 = x + cell, z1 = z + cell; Quad(new(x, h, z), new(x, h, z1), new(x1, h, z1), new(x1, h, z), Vector3.up, 0f);
+                void Side(int di, int dj, float px, float pz, float qx, float qz) { float l = g[i + di, j + dj]; if (l < h) Quad(new(px, l, pz), new(px, h, pz), new(qx, h, qz), new(qx, l, qz), new Vector3(di, 0f, dj), .3f); }
+                Side(-1, 0, x, z1, x, z); Side(1, 0, x1, z, x1, z1); Side(0, -1, x, z, x1, z); Side(0, 1, x1, z1, x, z1);
+            }
+            var m = new Mesh { indexFormat = IndexFormat.UInt32 }; m.SetVertices(w); m.SetNormals(n); m.SetColors(cl); m.SetTriangles(t, 0); m.RecalculateBounds(); m.UploadMeshData(true); Models.AddMesh(root, "FarIsles", m, new Material(Shader.Find("BlockfallSkies/Ground")), Vector3.zero, Vector3.one);
+        }
+
         private static void Slab(Transform root, Material mat, float x, float z, float w, float d, float y)
         {
             var m = new Mesh();
@@ -88,9 +107,9 @@ namespace BlockfallSkies
 
         private static void Sea(Transform root)
         {
-            var m = new Mesh(); const float s = 40000f;
-            m.vertices = new[] { new Vector3(-s, 0, -s), new Vector3(-s, 0, s), new Vector3(s, 0, s), new Vector3(s, 0, -s) };
-            m.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up }; m.triangles = new[] { 0, 1, 2, 0, 2, 3 }; m.RecalculateBounds();
+            const int seg = 72; var v = new Vector3[seg + 1]; var nm = new Vector3[seg + 1]; var t = new int[seg * 3]; nm[seg] = Vector3.up;
+            for (int i = 0; i < seg; i++) { float a = i * Mathf.PI * 2f / seg; v[i] = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * 36000f; nm[i] = Vector3.up; t[i * 3] = seg; t[i * 3 + 1] = i; t[i * 3 + 2] = (i + 1) % seg; }
+            var m = new Mesh { vertices = v, normals = nm, triangles = t }; m.RecalculateBounds();
             Models.AddMesh(root, "Sea", m, new Material(Shader.Find("BlockfallSkies/Water")), Vector3.zero, Vector3.one).receiveShadows = false;
         }
 
