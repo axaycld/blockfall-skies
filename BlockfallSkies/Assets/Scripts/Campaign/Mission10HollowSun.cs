@@ -12,7 +12,7 @@ namespace BlockfallSkies
 
         protected override void OnCleanup() { foreach (var w in _walls) if (w != null) Destroy(w.gameObject); _walls.Clear(); if (_sun != null) Destroy(_sun); if (_candles != null) Destroy(_candles); _sun = _candles = null; }
 
-        protected override void Dress() { Atmosphere.Instance.Set(TimeOfDay.Night); Atmosphere.Instance.SetBlackout(1f, true); Citadels(1f); EnemyCraft.Ceiling = 5000f; Sun(); Fly(new Vector3(-5900f, 2500f, 700f), 60f); }
+        protected override void Dress() { Atmosphere.Instance.Set(TimeOfDay.Night); Atmosphere.Instance.SetBlackout(1f, true); Citadels(1f); EnemyCraft.Ceiling = 5000f; Sun(); Fly(new Vector3(-7800f, 2450f, 100f), 90f); }
         private void Mates() { if (Story.AnvilFlies) AddWingmen(("Anvil", new Vector3(-48f, 6f, -40f)), ("Drenn", new Vector3(48f, 6f, -40f))); else AddWingmen(("Drenn", new Vector3(48f, 6f, -40f))); }
 
         /// <summary>The Hollow Sun: a hollow ball of blocks around the core, with a bore running straight through it.</summary>
