@@ -36,7 +36,7 @@ namespace BlockfallSkies
                 Vector3 p = gm.Player.transform.position; aim = p + gm.Player.Velocity * Mathf.Min(2f, Vector3.Distance(p, transform.position) / _speed);
                 if (!_decoyRolled && Fx.NearestFlare(transform.position, 1600f, out var f)) { _decoyRolled = true; if (Random.value < .9f) _decoy = f; }
                 if (Vector3.Distance(p, transform.position) < 15f) { gm.PlayerPlane.DamageAtWorldPoint(transform.position, _damage); Burst(); return; }
-                if (_decoy.HasValue || Vector3.Angle(transform.forward, p - transform.position) > 75f) { _lost = true; Inbound.Remove(this); }
+                if (_decoy.HasValue || gm.Player.Breaking && Vector3.Distance(p, transform.position) < 520f || Vector3.Angle(transform.forward, p - transform.position) > 75f) { _lost = true; Inbound.Remove(this); }
             }
             else if (!_atPlayer && _target != null && _target.IsAlive)
             {

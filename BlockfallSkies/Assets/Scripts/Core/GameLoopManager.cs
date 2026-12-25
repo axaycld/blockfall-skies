@@ -231,7 +231,7 @@ namespace BlockfallSkies
             if (best == null) { _missileTimer = .5f; return; }
             _missileTimer = Random.Range(13f, 20f) * Loadout.MissileGap;
             Missile.FireAtPlayer(best.transform.position - best.transform.up * 3f, (p - best.transform.position).normalized, best.Velocity.magnitude);
-            DialogueSystem.Instance.Say(SpeakerId.Anvil, $"Missile inbound! Flares ({Player.Hint("Flare")}) or break hard!", 2.6f);
+            DialogueSystem.Instance.Say(SpeakerId.Anvil, $"Missile inbound! Flares ({Player.Hint("Flare")}){(Player.IsHeavy ? "" : $" or high-G turn ({Player.Hint("HighG")})")}!", 2.6f);
         }
     }
 }

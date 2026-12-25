@@ -19,11 +19,15 @@ namespace BlockfallSkies
 
         private Airframe _plane;
         private float _speed, _gunTimer, _missileTimer, _flareTimer, _smoothPitch, _smoothRoll, _smoothYaw, _collisionCooldown, _throttle, _edgeWarn;
-        private Vector2 _touchStick; private float _touchThrottleDelta; private bool _touchFire, _touchMissile, _touchFlare, _touchTarget, _cutsceneTakeoff;
+        private Vector2 _touchStick; private float _touchThrottleDelta; private bool _touchFire, _touchMissile, _touchFlare, _touchTarget, _touchHighG, _cutsceneTakeoff;
 
         public bool IsHeavy { get; private set; }
         public bool OnGround { get; private set; }
         public EnemyCraft CurrentTarget { get; private set; }
+        /// <summary>0..1: how hard the jet is hauling itself round. Far tighter turning, paid for in speed.</summary>
+        public float HighG { get; private set; } private float _highGTime;
+        /// <summary>True once a high-G turn has been held long enough to throw off a missile.</summary>
+        public bool Breaking => _highGTime > .35f;
         public float Speed => _speed;
         public float MaxSpeed => E.Max;
         public float Throttle => _throttle;
@@ -70,9 +74,13 @@ namespace BlockfallSkies
                 (InputDeviceType.Touch, "Boost")     => "Use Throttle Slider for Speed",
                 (_, "Boost")                         => "Hold SHIFT to Boost / CTRL to Brake",
 
-                (InputDeviceType.Gamepad, "Combat")  => "A Guns • B Missile • Y Target • LB/RB Yaw",
-                (InputDeviceType.Touch, "Combat")    => "Hold GUNS • Tap MISSILE / FLARE / TARGET",
-                (_, "Combat")                        => "SPACE Guns • F Missile • TAB Target • Q/E Yaw",
+                (InputDeviceType.Gamepad, "Combat")  => "A Guns • B Missile • Y Target • LT+RT High-G Turn",
+                (InputDeviceType.Touch, "Combat")    => "Hold GUNS • Tap MISSILE / FLARE / TARGET • Hold HIGH-G to turn hard",
+                (_, "Combat")                        => "SPACE Guns • F Missile • TAB Target • Hold C High-G Turn",
+
+                (InputDeviceType.Gamepad, "HighG")   => "LT+RT + pull",
+                (InputDeviceType.Touch, "HighG")     => "HIGH-G + pull",
+                (_, "HighG")                         => "C + S",
 
                 (InputDeviceType.Gamepad, "Flare")   => "X",
                 (InputDeviceType.Touch, "Flare")     => "FLARE Btn",
@@ -84,10 +92,11 @@ namespace BlockfallSkies
 
         public void SetCutsceneTakeoff(bool active) => _cutsceneTakeoff = active;
         public void SetCargoHandling(bool cargo) => IsHeavy = cargo;
-        public void SetMissionPermissions(bool control, bool weapons) { ControlAllowed = control; WeaponsAllowed = weapons; if (!control) _touchFire = false; }
+        public void SetMissionPermissions(bool control, bool weapons) { ControlAllowed = control; WeaponsAllowed = weapons; if (!control) _touchFire = _touchHighG = false; }
         public void SetTouchStick(Vector2 stick) => _touchStick = stick;
         public void SetTouchThrottle(float delta) => _touchThrottleDelta = delta;
         public void SetTouchFire(bool firing) => _touchFire = firing;
+        public void SetTouchHighG(bool on) => _touchHighG = on;
         public void TriggerMissile() => _touchMissile = true;
         public void TriggerFlare() => _touchFlare = true;
         public void TriggerTarget() => _touchTarget = true;
@@ -98,7 +107,7 @@ namespace BlockfallSkies
         public void ResetFlight(Vector3 pos, Quaternion rot, float speed = -1f)
         {
             transform.SetPositionAndRotation(pos, rot); _speed = speed >= 0f ? speed : E.Cruise; OnGround = World.OnRunway(pos) && pos.y < World.Surface(pos) + E.Gear + 1f; _throttle = OnGround ? 0f : .5f; Velocity = transform.forward * _speed;
-            _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; _cutsceneTakeoff = false; _collisionCooldown = 1.5f; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
+            _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; HighG = _highGTime = 0f; _cutsceneTakeoff = false; _collisionCooldown = 1.5f; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
         }
 
         /// <summary>Selects the next contact, preferring the one nearest the nose when nothing is selected.</summary>
@@ -121,10 +130,14 @@ namespace BlockfallSkies
             FireHeld = guns; if (!WeaponsAllowed) guns = missile = false;
             FollowTargetHeld = follow; var e = E;
 
+            // High-G turn: works while there is speed to spend, then fades until the jet picks up again
+            bool haul = !auto && !IsHeavy && !OnGround && HighGHeld() && Mathf.Abs(pitch) > .35f; float was = HighG; HighG = Mathf.MoveTowards(HighG, haul ? Mathf.InverseLerp(e.Min, e.Min + 45f, _speed) : 0f, (haul ? 6f : 4f) * dt); _highGTime = haul && HighG > .3f ? _highGTime + dt : 0f;
+            if (haul && was < .05f && HighG >= .05f) Sfx.Ui(Sfx.Clip.Whoosh, .55f, .7f); if (HighG > .2f) { thr = 0f; GameLoopManager.Instance.Shake(.2f * HighG); }
+
             // Speed: throttle, gravity along the flight path, and a slow return to cruise
             _throttle = Mathf.MoveTowards(_throttle, thr > 0f ? 1f : thr < 0f ? 0f : .5f, 2.5f * dt);
             float max = Mathf.Lerp(e.Cruise, e.Max, _plane.EngineRatio), min = OnGround ? 0f : e.Min;
-            if (Mathf.Abs(thr) > .05f) _speed += thr * e.Accel * dt; else if (!OnGround) _speed = Mathf.MoveTowards(_speed, e.Cruise, e.Accel * .3f * dt);
+            if (HighG > .2f) _speed -= 40f * HighG * dt; else if (Mathf.Abs(thr) > .05f) _speed += thr * e.Accel * dt; else if (!OnGround) _speed = Mathf.MoveTowards(_speed, e.Cruise, e.Accel * .3f * dt);
             if (!OnGround) _speed -= transform.forward.y * 9.8f * .9f * dt; _speed = Mathf.Clamp(_speed, min, max * (transform.forward.y < -.2f ? 1.12f : 1f));
 
             // Attitude: wing damage weakens control and pulls to the damaged side
@@ -137,14 +150,14 @@ namespace BlockfallSkies
             }
             else
             {
-                transform.Rotate(_smoothPitch * e.Pitch * health * agility * dt, _smoothYaw * e.Rudder * dt, (-_smoothRoll * e.Roll * health + (auto ? 0f : (right - left) * -20f)) * dt, Space.Self);
+                transform.Rotate(_smoothPitch * e.Pitch * health * Mathf.Lerp(agility, 2f, HighG) * dt, _smoothYaw * e.Rudder * dt, (-_smoothRoll * e.Roll * health + (auto ? 0f : (right - left) * -20f)) * dt, Space.Self);
                 Vector3 a = transform.eulerAngles; float bank = Mathf.DeltaAngle(0f, a.z), pit = Mathf.DeltaAngle(0f, a.x); bool level = transform.up.y > 0f;
                 if (IsHeavy) { if (Mathf.Abs(roll) < .05f) bank = Mathf.Lerp(bank, 0f, .7f * dt); transform.rotation = Quaternion.Euler(Mathf.Clamp(pit, -32f, 32f), a.y, Mathf.Clamp(bank, -58f, 58f)); }
                 else if (level && Mathf.Abs(roll) < .05f && Mathf.Abs(pit) < 40f && Mathf.Abs(bank) < 25f) transform.rotation = Quaternion.Euler(a.x, a.y, Mathf.Lerp(bank, 0f, 1.2f * dt));
                 transform.Rotate(Vector3.up, -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad) * e.BankYaw * dt * Mathf.Clamp01(1f - Mathf.Abs(transform.forward.y)), Space.World);
             }
             float tip = Mathf.DeltaAngle(0f, transform.eulerAngles.z); if (tip > 17f) _rockL = Time.time; if (tip < -17f) _rockR = Time.time; RockedWings = !auto && !OnGround && _rockL > 0f && _rockR > 0f && Mathf.Abs(_rockL - _rockR) < 3f && Time.time - Mathf.Max(_rockL, _rockR) < .2f;
-            LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
+            LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise + HighG; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
             KeepInAirspace(dt, auto); GroundContact(e, dt, auto); Velocity = (transform.position - before) / dt; if (Velocity.magnitude > 600f) Velocity = transform.forward * _speed;
             if (!auto && _collisionCooldown <= 0f) HitStructures(e);
             _plane.Animate(_throttle, LoadFactor, AltitudeAboveGround); Sfx.Engine(IsHeavy, .15f + .85f * Mathf.Max(_throttle * .8f, _speed / e.Max * .6f), _speed / Fighter.Max, IsHeavy || OnGround && _speed < 5f ? 0f : Mathf.InverseLerp(.6f, 1f, _throttle));
@@ -189,6 +202,12 @@ namespace BlockfallSkies
                 if (!Solids.Hit(q, 1.2f, out var at)) continue; _collisionCooldown = 1.4f; Fx.Explosion(at, 5f); Destruction.Blast(at, 7f, 14f); _plane.DamageAtWorldPoint(q, q == p ? 7f : 4.5f); if (_plane.IsDestroyed) return;
                 Vector3 away = Vector3.ProjectOnPlane(p - at, Vector3.up).normalized; Vector3 dir = (Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized + away * .8f + Vector3.up * .5f).normalized; transform.rotation = Quaternion.LookRotation(dir); transform.position += (away + Vector3.up) * 14f; DialogueSystem.Instance.Say(SpeakerId.Pip, "Hull strike! Pull up, watch the towers!", 2.4f); return;
             }
+        }
+
+        private bool HighGHeld()
+        {
+            var kb = Keyboard.current; var gp = Gamepad.current;
+            return _touchHighG || kb != null && (kb.cKey.isPressed || kb.shiftKey.isPressed && kb.ctrlKey.isPressed) || gp != null && gp.leftTrigger.ReadValue() > .5f && gp.rightTrigger.ReadValue() > .5f;
         }
 
         private void ReadFlightInput(out float pitch, out float roll, out float yaw, out float throttle,

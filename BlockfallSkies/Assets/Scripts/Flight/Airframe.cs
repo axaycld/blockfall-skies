@@ -99,10 +99,23 @@ namespace BlockfallSkies
             float r = _cargo ? 34f : 17f, n = Atmosphere.Instance.Night; _fill.enabled = n > .5f; _fill.range = r * 3f; _fill.intensity = r * r * 1.5f * n; _fill.transform.localPosition = new Vector3(-r * .35f, r * .55f, -r * .85f);
         }
 
+        private readonly List<(Transform t, float x, float phase)> _puffs = new();
+        /// <summary>Small white blocks streaming back over the wings while the jet pulls hard.</summary>
+        private void Vapour(float pull)
+        {
+            if (_puffs.Count == 0) { if (pull < .05f) return; var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx"); for (int i = 0; i < 44; i++) _puffs.Add((Models.AddMesh(transform, "Vapour", cube, Models.Mat("White"), Vector3.zero, Vector3.zero).transform, (i % 2 == 0 ? 1f : -1f) * Random.Range(1.7f, 5.4f), Random.value)); }
+            foreach (var (t, x, phase) in _puffs)
+            {
+                bool gone = x < 0f ? _lostL : _lostR; float k = Mathf.Repeat(phase + Time.time * 2.6f, 1f), size = gone ? 0f : .62f * pull * Mathf.Sin(k * Mathf.PI) * (.5f + phase); bool on = size > .04f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
+                t.localPosition = new Vector3(x, .55f + .5f * phase + .5f * k, -.4f - Mathf.Abs(x) * .35f - 6.5f * k); t.localScale = new Vector3(size, size * .7f, size * 1.7f);
+            }
+        }
+
         public void Animate(float throttle, float g, float agl)
         {
             if (_dead) return; float dt = Time.deltaTime; NightFill(); for (int i = 0; i < _props.Count; i++) _props[i].Rotate(0f, 0f, (i % 2 == 0 ? 1f : -1f) * 1900f * dt, Space.Self);
-            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour;
+            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour; float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
+            Vapour(_cargo ? 0f : pull);
             float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && agl > 4f && (_smoke -= dt) <= 0f)
             {
                 _smoke = .03f; Vector3 p = LeftWingRatio == hurt ? new(_cargo ? -7f : -3f, _cargo ? 2f : 0f, 0f) : RightWingRatio == hurt ? new(_cargo ? 7f : 3f, _cargo ? 2f : 0f, 0f) : new(0f, 0f, _cargo ? -8f : -6f); p = transform.TransformPoint(p);

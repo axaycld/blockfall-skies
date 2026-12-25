@@ -122,9 +122,9 @@ namespace BlockfallSkies
         private void ChaseView(GameLoopManager gm, Transform p, out Vector3 pos, out Quaternion rot, out float fov)
         {
             var pl = gm.Player; bool heavy = pl.IsHeavy; if (_fresh) _lag = p.rotation; _lag = Quaternion.Slerp(_lag, p.rotation, 1f - Mathf.Exp(-(heavy ? 3.2f : 5.5f) * Time.deltaTime));
-            float fast = Mathf.InverseLerp(.3f, 1f, pl.Speed / pl.MaxSpeed); fov = Mathf.Lerp(58f, 70f, fast); float back = heavy ? 50f : 24f + 3f * fast, up = heavy ? 9.5f : 5f; Quaternion q = _lag;
+            float fast = Mathf.InverseLerp(.3f, 1f, pl.Speed / pl.MaxSpeed); fov = Mathf.Lerp(58f, 70f, fast) + 9f * pl.HighG; float back = heavy ? 50f : 24f + 3f * fast + 5f * pl.HighG, up = heavy ? 9.5f : 5f; Quaternion q = _lag;
             if (pl.FollowTargetHeld && pl.CurrentTarget != null && !pl.IsFreeLooking) { Vector3 to = pl.CurrentTarget.transform.position - p.position; q = Quaternion.LookRotation(to, Vector3.Slerp(Vector3.up, p.up, .3f)); pos = p.position + q * new Vector3(0f, up, -back); rot = q; return; }
-            Vector2 look = pl.FreeLookAngles; Quaternion fl = Quaternion.Euler(look.y, look.x, 0f); pos = p.position + q * fl * new Vector3(0f, up, -back); rot = look.sqrMagnitude > 4f ? Quaternion.LookRotation(p.position + q * Vector3.up * (up * .4f) - pos, q * Vector3.up) : Quaternion.LookRotation(p.position + p.forward * 220f + q * Vector3.up * (heavy ? 8f : 4f) - pos, q * Vector3.up);
+            Vector2 look = pl.FreeLookAngles; Quaternion fl = Quaternion.Euler(look.y, look.x, 0f); pos = p.position + q * fl * new Vector3(0f, up, -back); rot = look.sqrMagnitude > 4f ? Quaternion.LookRotation(p.position + q * Vector3.up * (up * .4f) - pos, q * Vector3.up) : Quaternion.LookRotation(p.position + Vector3.Slerp(p.forward, q * Vector3.forward, .6f * pl.HighG) * 220f + q * Vector3.up * (heavy ? 8f : 4f) - pos, q * Vector3.up);
         }
     }
 }
