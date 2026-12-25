@@ -103,7 +103,7 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 ## Art Direction
 - **Voxel art at life-size scale.** Everything is built from blocks, but dimensions are real: fighters use blocks of about 0.2 m, buildings 0.5 m window pixels on a 1 m grid, hills 24 m x 8 m terraces, and a street grid of 130 x 100 m.
 - **Patchwork look:** Kite's fighter is plated in mismatched grey, white, red, olive and ochre panels with seams, rivets and orange afterburners. Freighters wear pixel camouflage.
-- **Voxel sky:** the sky dome, sun, moon and stars are flat blocks, and clouds are real block meshes that drift overhead. Fire, smoke, embers and splashes are blocky too. Rain and lightning stay thin and sharp.
+- **Voxel sky:** the sky dome, sun, moon and stars are flat blocks, and clouds are real block meshes that drift overhead. The sea is square columns that rise and fall in steps, with one flat reflection per block and blocky foam. Fire, smoke, embers and splashes are blocky too. Rain and lightning stay thin and sharp.
 - **Light:** low golden sun with cool blue shade by day, near-black navy nights lit by yellow windows, street lamps and cyan beams. When the grid falls, some blocks stay lit on generators.
 - **World shape:** one ragged island ringed by blocky mountain islands on the horizon. No straight map edges.
 - **Citadels:** cyan beams mean Valmora holds them, red means Korrin does.
