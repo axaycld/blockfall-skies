@@ -64,6 +64,12 @@ namespace BlockfallSkies
             Enqueue(speaker, text, duration, isSpoof);
         }
 
+        /// <summary>Incidental warning: spoken only when nobody else is talking, so it never cuts off the story.</summary>
+        public void Say(SpeakerId speaker, string text, float duration = 3f)
+        {
+            if (!_current.HasValue) Enqueue(speaker, text, duration);
+        }
+
         public void ClearAll()
         {
             _queue.Clear();
@@ -84,6 +90,7 @@ namespace BlockfallSkies
             {
                 _current = _queue.Dequeue();
                 _timer = _current.Value.Duration;
+                Sfx.Ui(Sfx.Clip.Radio, .35f);
             }
             else
             {
@@ -109,7 +116,7 @@ namespace BlockfallSkies
                 SpeakerId.Pip   => Palette.TargetAccent,
                 SpeakerId.Drenn => Palette.LatticeCore,
                 SpeakerId.Vale  => Palette.PatchKorrin,
-                SpeakerId.Tower => Palette.CloudTint,
+                SpeakerId.Tower => Palette.KeyLight,
                 SpeakerId.Child => Palette.TargetAccent,
                 _               => Palette.HudText
             };

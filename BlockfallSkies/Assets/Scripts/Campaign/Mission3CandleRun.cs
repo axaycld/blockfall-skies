@@ -3,543 +3,115 @@ using UnityEngine;
 
 namespace BlockfallSkies
 {
-    /// <summary>
-    /// Chapter 3: Candle Run (15-22 min target, Convoy Escort & First Rebuild Reveal).
-    /// 4 Fuel Trucks with real HP (>=2 must reach St. Orsa's) -> 6 Flares across 3 hairpins ->
-    /// 10 Attack Helicopters + 4 Rooftop AA -> St. Orsa Bridge (10 Drones + 3 Demolition Rebuilders) ->
-    /// Ridge Causeway (6 Rebuilders + 6 Interceptors) -> 3-Stage Heavy Gunship Mini-Boss ->
-    /// Hospital Lights Up + Gunship Rebuilds + Korrin Carrier Cliffhanger.
-    /// </summary>
-    public class Mission3CandleRun : MonoBehaviour
+    /// <summary>Mission 3: Candle Run. Escort four fuel trucks up the blacked-out coast road, over the gorge bridge, to St. Orsa's hospital.</summary>
+    public class Mission3CandleRun : MissionBase
     {
-        private MissionSequencer _seq;
-        private readonly List<GameObject> _trucks = new();
-        private readonly List<int> _truckHp = new();
-        private readonly List<GameObject> _props = new();
-        private readonly List<VoxelTarget> _waveTargets = new();
-        private readonly List<PatchworkWingman> _wingmen = new();
-        private GameObject _hospital;
-        private GameObject _hospitalWindows;
-        private GameObject _carrier;
-        private bool _active;
-        private int _flaresDropped;
-        private int _briefingStep;
-        private int _bossStage;
-        private float _convoyAttackTimer;
+        private class Tanker { public GameObject Go; public float Dist; public int Hp = 4; public bool Ok => Hp > 0; }
+        private readonly List<Tanker> _trucks = new(); private GameObject _ship, _carrier; private int _flares, _boss; private float _attack; private int[] _savedHp; private float[] _savedDist;
+        private int Saved { get { int n = 0; foreach (var t in _trucks) if (t.Ok) n++; return n; } }
+        private static Vector3 Up(float dist, float side, float up) { Vector3 p = World.RoadAt(dist, out var f) + Vector3.Cross(Vector3.up, f) * side; p.y = Mathf.Max(p.y, World.Surface(p)) + up; return p; }
+        private static Vector3 Ground(float dist, float side) => Up(dist, side, -.3f);
 
-        public IReadOnlyList<GameObject> Trucks => _trucks;
-        public IReadOnlyList<VoxelTarget> WaveTargets => _waveTargets;
+        protected override void OnCleanup() { foreach (var t in _trucks) if (t.Go != null) Destroy(t.Go); _trucks.Clear(); if (_ship != null) Destroy(_ship); if (_carrier != null) Destroy(_carrier); if (Gm != null && Pl != null) Pl.OnFlareDeployed -= Flare; }
 
-        public void Begin(MissionSequencer seq)
+        protected override void OnBegin()
         {
-            _seq = seq;
-            _active = true;
-            _flaresDropped = 0;
-            _briefingStep = 0;
-            _bossStage = 0;
-
-            CleanupProps();
-            BuildConvoyAndHospital();
-
-            var gm = GameLoopManager.Instance;
-            gm.SetCutscenePillarFocus(null);
-            gm.SetCutsceneDroneFocus(null);
-            gm.SetCutsceneVesselFocus(null);
-            gm.SetIntroOverviewCamera(false);
-
-            gm.Player.OnFlareDeployed -= HandleFlareDeployed;
-            gm.Player.OnFlareDeployed += HandleFlareDeployed;
-
-            gm.PlayerPlane.BuildPatchworkFighter();
-            gm.Player.SetCargoHandling(false);
-            gm.Player.ResetFlight(new Vector3(0f, 55f, -180f), Quaternion.identity, 44f);
-            gm.SetCustomCutsceneCamera(new Vector3(-35f, 24f, -120f), new Vector3(0f, 8f, -60f));
-
-            _seq.StartMission();
-            // Story Booklet 10-beat opening: HOOK -> STAKES (20 min clock)
-            _seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 3: CANDLE RUN (ST. ORSA'S HOSPITAL)");
-            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "St. Orsa's emergency battery hits zero in twenty minutes, so Kite flies ahead of four dark tankers and drops flares behind the turns.", 5.2f);
+            Atmosphere.Instance.Set(TimeOfDay.Night); Atmosphere.Instance.SetBlackout(1f, true); foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetAlert(1f); _flares = _boss = 0; Convoy(new[] { 4, 4, 4, 4 }, new[] { 130f, 95f, 60f, 25f }); Pl.OnFlareDeployed += Flare;
+            Pl.SetCargoHandling(false); Gm.PlayerPlane.BuildFighter(); Pl.ResetFlight(new Vector3(-2500f, 330f, -300f), Quaternion.Euler(0f, -28f, 0f)); Vector3 a = World.RoadAt(130f, out var f); Cam.Static(a + f * 34f + Vector3.up * 5f - Vector3.Cross(Vector3.up, f) * 14f, a, true);
+            Seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 3: CANDLE RUN (ST. ORSA'S HOSPITAL)"); Radio.ClearAndPlay(SpeakerId.Varga, "St. Orsa's emergency battery hits zero in twenty minutes. Kite, fly ahead of four dark tankers and light the road with flares.", 5.2f);
         }
 
-        public void RestoreCheckpoint(MissionCheckpoint cp)
+        private void Convoy(int[] hp, float[] dist)
         {
-            _active = true;
-            var gm = GameLoopManager.Instance;
-            gm.SetCustomCutsceneCamera(null, null);
-            gm.SetCutsceneVesselFocus(null);
-            gm.Player.SetCargoHandling(false);
-            gm.Player.ResetFlight(cp.PlayerPos, cp.PlayerRot, cp.PlayerSpeed);
-            gm.MissionTimer = cp.SavedTimer;
+            foreach (var t in _trucks) if (t.Go != null) Destroy(t.Go); _trucks.Clear(); for (int i = 0; i < 4; i++) { var g = Models.Spawn("Fuel_Truck"); g.name = $"FuelTruck_{i + 1}"; var l = new GameObject("Headlights").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new Vector3(0f, 1.6f, 5.4f); l.transform.localRotation = Quaternion.Euler(6f, 0f, 0f); l.type = LightType.Spot; l.spotAngle = 60f; l.range = 70f; l.intensity = 1500f; l.color = new Color(1f, .85f, .6f); var t = new Tanker { Go = g, Hp = hp[i], Dist = dist[i] }; g.SetActive(t.Ok); _trucks.Add(t); } Drive(0f, 0f);
+        }
 
-            if (cp.BeatIndex <= 2)
+        private void Flare() { if (Active && Seq.BeatIndex == 1 && _flares < 6) { _flares++; } }
+        private void Save(int beat) { _savedHp = new int[4]; _savedDist = new float[4]; for (int i = 0; i < 4; i++) { _savedHp[i] = _trucks[i].Hp; _savedDist[i] = _trucks[i].Dist; } Checkpoint(beat, Saved); }
+
+        protected override void OnRestore(MissionCheckpoint cp)
+        {
+            if (_ship != null) Destroy(_ship); if (_carrier != null) Destroy(_carrier); Atmosphere.Instance.SetBlackout(1f, true); int ok = 0; foreach (int h in _savedHp) if (h > 0) ok++; for (int i = 0; i < 4; i++) if (_savedHp[i] > 0) _savedHp[i] = Mathf.Max(3, _savedHp[i]); else if (ok < 3) { _savedHp[i] = 3; ok++; }
+            Convoy(_savedHp, _savedDist); Pl.SetCargoHandling(false); if (Wingmen.Count == 0) Wing(); _attack = 20f; Seq.SetBeat(cp.BeatIndex, MissionMode.Combat, ""); if (cp.BeatIndex == 2) Helicopters(); else if (cp.BeatIndex == 3) Bridge(); else if (cp.BeatIndex == 4) Causeway(); else Boss(1);
+        }
+
+        private void Wing() => AddWingmen(("Anvil", new Vector3(-48f, 6f, -40f)));
+
+        /// <summary>Moves the convoy, holding each phase short of ground that has not been cleared.</summary>
+        private void Drive(float speed, float limit)
+        {
+            for (int i = 0; i < _trucks.Count; i++) { var t = _trucks[i]; if (!t.Ok) continue; if (t.Dist < limit - i * 32f) t.Dist += speed * Time.deltaTime; Vector3 p = World.RoadAt(t.Dist, out var f); t.Go.transform.SetPositionAndRotation(p + Vector3.up * .4f + Vector3.Cross(Vector3.up, f) * 2.6f, Quaternion.LookRotation(f)); }
+        }
+
+        protected override void Tick()
+        {
+            float t = Seq.BeatElapsed, len = World.RoadLength, bridge = World.BridgeStart; int b = Seq.BeatIndex, left = Alive();
+            if (b is >= 1 and <= 6) Drive(b == 1 ? (_flares >= 2 ? 9f : 0f) : 17f, b == 1 ? 520f : b == 2 ? bridge - 60f : b == 3 ? bridge - 25f : b == 4 ? len - 420f : b == 5 ? len - 160f : len - 20f);
+            if (b is >= 2 and <= 5 && left > 0 && (_attack -= Time.deltaTime) <= 0f) { _attack = 21f; HitTruck(); if (!Active) return; }
+            switch (b)
             {
-                SpawnHelicopters();
-                _seq.SetBeat(2, MissionMode.Combat, "Destroy 10 Attack Helicopters & 4 Rooftop AA!");
-            }
-            else if (cp.BeatIndex == 3)
-            {
-                SpawnCausewayWave();
-                _seq.SetBeat(4, MissionMode.Combat, "Protect Convoy: 6 Lattice Escorts & 6 Night Interceptors!");
-            }
-            else
-            {
-                _bossStage = 1;
-                SpawnGunshipStage1();
-                _seq.SetBeat(5, MissionMode.Combat, "MINI-BOSS Stage 1/3: Destroy 4 Gunship Turret Pods!");
+                case 0:
+                    if (Step == 0 && t >= 5.3f) { Step = 1; Cam.Static(World.Hospital + new Vector3(-150f, 46f, -210f), World.Hospital + new Vector3(0f, 14f, 20f), true); Radio.ClearAndPlay(SpeakerId.Child, "Nurse Mara, the heaters stopped clicking. Are the trucks coming up the hill?", 4.2f); }
+                    else if (Step == 1 && t >= 9.8f) { Step = 2; Vector3 p = World.RoadAt(60f, out var f); Cam.Static(p - f * 60f + Vector3.up * 14f, p + f * 40f, true); Radio.ClearAndPlay(SpeakerId.Driver, "You want us to follow flares up a cliff road like birthday candles, with our own headlights taped down?", 4.5f); }
+                    else if (t >= 14.5f) { Cam.Chase(); Wing(); for (int i = 0; i < 3; i++) Add(CraftKind.AaTurret, $"COASTAL AAA {i + 1}", Ground(450f + i * 330f, i % 2 == 0 ? 75f : -80f), 35f); TargetsReady(); Seq.SetBeat(1, MissionMode.Combat, ""); } break;
+                case 1:
+                    Seq.SetObjective($"Light the road: flares ({Pl.Hint("Flare")}) {_flares}/6   |   AAA sites left {left}"); if (_flares < 6 || left > 0) break; Save(2); Helicopters(); _attack = 24f; Seq.SetBeat(2, MissionMode.Combat, "");
+                    Radio.ClearAndPlay(SpeakerId.Driver, "Wait, the flare glow just lit up ten choppers hiding in the ridge shadows and blinded their optics!", 4.6f); Radio.Enqueue(SpeakerId.Drenn, "Recon Two, verify cargo on that road. Command was told those tankers carry jet fuel.", 4.2f); break;
+                case 2:
+                    Seq.SetObjective($"Destroy helicopters and AA {14 - left}/14   |   TRUCKS {Saved}/4"); if (left > 0) break; Gm.PlayerPlane.Repair(5f); Save(3); Bridge(); _attack = 24f; Seq.SetBeat(3, MissionMode.Combat, ""); Radio.ClearAndPlay(SpeakerId.Varga, "Ten drones and three Lattice rebuilders diving on St. Orsa Bridge! Hold that span!", 4.4f); break;
+                case 3:
+                    Seq.SetObjective($"Defend the gorge bridge {13 - left}/13   |   TRUCKS {Saved}/4"); if (left > 0) break; Gm.PlayerPlane.Repair(5f); Save(4); Causeway(); _attack = 24f; Seq.SetBeat(4, MissionMode.Combat, ""); Radio.ClearAndPlay(SpeakerId.Anvil, "Final ridge road! Six rebuilders and six fast interceptors coming down!", 4.2f); break;
+                case 4:
+                    Seq.SetObjective($"Clear the ridge road {12 - left}/12   |   TRUCKS {Saved}/4"); if (left > 0) break; Gm.PlayerPlane.Repair(5f); Save(5); Boss(1); _attack = 30f; Seq.SetBeat(5, MissionMode.Combat, ""); Radio.ClearAndPlay(SpeakerId.Anvil, "Heavy Korrin siege gunship blocking the hospital! Strip its four turrets!", 4.4f); break;
+                case 5: BossFight(left); break;
+                case 6:
+                    if (Step == 0 && t >= 7.6f) { Step = 1; Carrier(); } if (_carrier != null) _carrier.transform.position += Vector3.up * (16f * Time.deltaTime);
+                    if (t >= 19f) Complete($"CHAPTER 3 COMPLETE: CANDLE RUN\nTrucks saved: {Saved}/4\nA colossal Korrin carrier awaits in Chapter 4."); break;
             }
         }
 
-        public void Cleanup()
+        private void HitTruck()
         {
-            _active = false;
-            if (GameLoopManager.Instance != null)
-            {
-                if (GameLoopManager.Instance.Player != null)
-                    GameLoopManager.Instance.Player.OnFlareDeployed -= HandleFlareDeployed;
-                GameLoopManager.Instance.SetCustomCutsceneCamera(null, null);
-                GameLoopManager.Instance.SetCutsceneVesselFocus(null);
-            }
-            CleanupProps();
+            var ok = _trucks.FindAll(x => x.Ok); if (ok.Count == 0) return; var t = ok[Random.Range(0, ok.Count)]; t.Hp--; Vector3 p = t.Go.transform.position; int n = _trucks.IndexOf(t) + 1;
+            if (t.Ok) { Fx.Explosion(p + new Vector3(Random.Range(-9f, 9f), 0f, Random.Range(-9f, 9f)), 7f); Radio.Say(SpeakerId.Driver, $"Truck {n} is taking fire! Get them off us!", 2.6f); return; }
+            Fx.Explosion(p, 20f); Fx.Burning(p, 7f, 40f); t.Go.SetActive(false); Radio.ClearAndPlay(SpeakerId.Driver, $"Lost fuel truck {n}! {Saved} of 4 left!", 3.2f); if (Saved < 2) Fail("CONVOY LOST\nFewer than two fuel trucks survived.");
         }
 
-        private void HandleFlareDeployed()
+        private void Helicopters()
         {
-            if (_active && _seq != null && _seq.BeatIndex == 1)
-                _flaresDropped++;
+            ClearTargets(); for (int i = 0; i < 10; i++) { var h = Add(CraftKind.Helicopter, $"ATTACK HELI {i + 1}", Up(350f + i * 120f, i % 2 == 0 ? -190f : 190f, 90f + i % 3 * 28f), 36f); h.Roam = 170f; } for (int a = 0; a < 4; a++) Add(CraftKind.AaTurret, $"RIDGE AA {a + 1}", Ground(500f + a * 250f, a % 2 == 0 ? -110f : 110f), 30f); TargetsReady();
         }
 
-        private void CleanupProps()
+        private void Bridge()
         {
-            foreach (var t in _trucks) if (t != null) Destroy(t);
-            _trucks.Clear();
-            _truckHp.Clear();
-            foreach (var p in _props) if (p != null) Destroy(p);
-            _props.Clear();
-            foreach (var w in _waveTargets) if (w != null) Destroy(w.gameObject);
-            _waveTargets.Clear();
-            foreach (var wm in _wingmen) if (wm != null) Destroy(wm.gameObject);
-            _wingmen.Clear();
-            if (_hospital != null) Destroy(_hospital);
-            if (_carrier != null) Destroy(_carrier);
+            ClearTargets(); for (int i = 0; i < 10; i++) { var d = Add(CraftKind.Drone, $"BRIDGE DRONE {i + 1}", World.Gorge + new Vector3((i - 4.5f) * 190f, 330f + i % 2 * 60f, 350f + i % 3 * 120f), 30f); d.Home = World.Gorge + Vector3.up * 300f; } for (int r = 0; r < 3; r++) { var e = Add(CraftKind.Rebuilder, $"DEMOLISHER {r + 1}", World.Gorge + new Vector3((r - 1) * 420f, 420f, 700f), 50f); e.Home = World.Gorge + Vector3.up * 340f; } TargetsReady();
         }
 
-        private void BuildConvoyAndHospital()
+        private void Causeway()
         {
-            for (int i = 0; i < 4; i++)
-            {
-                var tr = VoxelModels.CreateFuelTruck($"FuelTruck_{i + 1}", new Vector3(0f, 3.2f, -150f + i * 18f));
-                _trucks.Add(tr);
-                _truckHp.Add(4);
-            }
-
-            _props.Add(VoxelModels.CreateBridge(new Vector3(0f, 2.5f, 220f)));
-            _hospital = VoxelModels.CreateHospital(new Vector3(0f, 0f, 480f), out _hospitalWindows);
+            ClearTargets(); for (int i = 0; i < 6; i++) { var e = Add(CraftKind.Rebuilder, $"ESCORT {i + 1}", World.Hospital + new Vector3((i - 2.5f) * 330f, 480f, 500f), 48f); e.Home = World.Hospital + new Vector3(0f, 380f, -600f); } for (int n = 0; n < 6; n++) { var d = Add(CraftKind.Drone, $"INTERCEPTOR {n + 1}", World.Hospital + new Vector3((n - 2.5f) * 260f, 620f, 900f), 38f); d.Home = World.Hospital + new Vector3(0f, 420f, -700f); } TargetsReady();
         }
 
-        private int SurvivingTrucksCount()
+        // -- Siege gunship: turrets, then engines, then the exposed core ----------------------------
+        private void Boss(int stage)
         {
-            int c = 0;
-            foreach (var t in _trucks) if (t != null && t.activeSelf) c++;
-            return c;
+            ClearTargets(); _boss = stage; if (stage == 1) { if (_ship != null) Destroy(_ship); _ship = new GameObject("SiegeGunship"); _ship.transform.SetPositionAndRotation(World.Hospital + new Vector3(260f, 330f, -260f), Quaternion.Euler(0f, 60f, 0f)); Models.Spawn("Siege_Cruiser", _ship.transform, Livery.Korrin).transform.localScale *= .62f; }
+            if (stage == 1) foreach (var (x, z, i) in new[] { (-10f, 60f, 1), (10f, 60f, 2), (-10f, -53f, 3), (10f, -53f, 4) }) Add(CraftKind.ShipPart, $"TURRET {i}", new Vector3(x, 12f, z), 60f, false, _ship.transform); else if (stage == 2) foreach (float s in new[] { -1f, 1f }) Add(CraftKind.ShipPart, s < 0 ? "PORT ENGINE" : "STARBOARD ENGINE", new Vector3(s * 24f, -8f, -25f), 100f, false, _ship.transform); else Add(CraftKind.ShipPart, "GUNSHIP CORE", new Vector3(0f, 21f, -34f), 170f, false, _ship.transform); TargetsReady();
         }
 
-        private void Update()
+        private void BossFight(int left)
         {
-            if (!_active || _seq == null || !_seq.IsRunning) return;
-
-            var gm = GameLoopManager.Instance;
-            var playerTf = gm.Player.transform;
-
-            // Advance surviving trucks along extended 630m coastal route (stalls in Beat 1 until lit by flares)
-            bool canRoll = _seq.BeatIndex >= 2 || (_seq.BeatIndex == 1 && _flaresDropped >= 2);
-            if (canRoll && _seq.BeatIndex <= 5)
-            {
-                foreach (var t in _trucks)
-                {
-                    if (t != null && t.activeSelf && t.transform.position.z < 450f)
-                        t.transform.position += Vector3.forward * (3.6f * Time.deltaTime);
-                }
-            }
-
-            // Periodic enemy attacks against convoy if enemies remain alive
-            if (_seq.BeatIndex >= 2 && _seq.BeatIndex <= 4 && CountPrimaryAlive() > 0)
-            {
-                _convoyAttackTimer -= Time.deltaTime;
-                if (_convoyAttackTimer <= 0f)
-                {
-                    _convoyAttackTimer = 18f;
-                    DamageRandomTruck();
-                }
-            }
-
-            switch (_seq.BeatIndex)
-            {
-                case 0: // Setup Cutscene
-                    if (_briefingStep == 0 && _seq.BeatElapsed >= 5.3f)
-                    {
-                        _briefingStep = 1;
-                        gm.SetCustomCutsceneCamera(new Vector3(28f, 34f, 410f), _hospital.transform.position);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Child, "Nurse Mara, the heaters stopped clicking. Are the trucks coming up the hill?", 4.2f);
-                    }
-                    else if (_briefingStep == 1 && _seq.BeatElapsed >= 9.8f)
-                    {
-                        _briefingStep = 2;
-                        gm.SetCustomCutsceneCamera(new Vector3(-28f, 20f, -110f), new Vector3(0f, 6f, -125f));
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "You are lighting the ditch behind us like a birthday cake while our headlights are dead?", 4.5f);
-                    }
-                    else if (_seq.BeatElapsed >= 14.5f)
-                    {
-                        gm.SetCustomCutsceneCamera(null, null);
-                        _wingmen.Add(PatchworkWingman.Spawn("Anvil", playerTf.position + new Vector3(-16f, 4f, -12f), new Vector3(-16f, 4f, -12f), Palette.PatchMismatched));
-                        SpawnAaSites();
-                        _seq.SetBeat(1, MissionMode.Combat, $"Drop 6 flares ({gm.Player.Hint("Flare")}) & clear 3 AAA sites! (0/6)");
-                    }
-                    break;
-
-                case 1: // Light the road with 6 flares + clear 3 AAA
-                    _seq.SetObjective($"Drop flares ({gm.Player.Hint("Flare")}) ({Mathf.Min(_flaresDropped, 6)}/6) | AAA left: {CountPrimaryAlive()}");
-                    if (_flaresDropped >= 6 && CountPrimaryAlive() == 0)
-                    {
-                        _seq.SaveCheckpoint(2, playerTf.position, playerTf.rotation, gm.Player.Speed, SurvivingTrucksCount(), gm.MissionTimer);
-                        gm.TriggerCheckpointToast();
-                        SpawnHelicopters();
-                        _seq.SetBeat(2, MissionMode.Combat, "Destroy 10 Attack Helicopters & 4 Rooftop AA!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "Wait, the flare glow behind us just lit up ten choppers hiding in the ridge shadows and blinded their optics!", 4.6f);
-                        DialogueSystem.Instance.Enqueue(SpeakerId.Drenn, "Recon Two, verify cargo on that road. Command was told those tankers carry jet fuel.", 4.2f);
-                    }
-                    break;
-
-                case 2: // 10 Attack Helicopters + 4 AA
-                    int helis = CountPrimaryAlive();
-                    _seq.SetObjective($"Destroy Helicopters & AA ({14 - helis}/14) | Trucks: {SurvivingTrucksCount()}/4");
-                    if (helis == 0)
-                    {
-                        SpawnBridgeWave();
-                        _seq.SetBeat(3, MissionMode.Combat, "Clear 10 Bridge Drones & 3 Demolition Rebuilders!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Ten drones and three Lattice rebuilders diving on St. Orsa Bridge! Hold that span!", 4.4f);
-                    }
-                    break;
-
-                case 3: // 10 Bridge Drones + 3 Demolition Rebuilders
-                    int bridgeEnemies = CountPrimaryAlive();
-                    _seq.SetObjective($"Bridge Defense ({13 - bridgeEnemies}/13) | Trucks: {SurvivingTrucksCount()}/4");
-                    if (bridgeEnemies == 0)
-                    {
-                        _seq.SaveCheckpoint(3, playerTf.position, playerTf.rotation, gm.Player.Speed, SurvivingTrucksCount(), gm.MissionTimer);
-                        gm.TriggerCheckpointToast();
-                        SpawnCausewayWave();
-                        _seq.SetBeat(4, MissionMode.Combat, "Intercept 6 Lattice Escorts & 6 Night Interceptors!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Final ridge causeway! Six rebuilders and six fast interceptors coming down!", 4.2f);
-                    }
-                    break;
-
-                case 4: // 6 Lattice Escorts + 6 Night Interceptors
-                    int ridgeEnemies = CountPrimaryAlive();
-                    _seq.SetObjective($"Causeway Gauntlet ({12 - ridgeEnemies}/12) | Trucks: {SurvivingTrucksCount()}/4");
-                    if (ridgeEnemies == 0)
-                    {
-                        _seq.SaveCheckpoint(4, playerTf.position, playerTf.rotation, gm.Player.Speed, SurvivingTrucksCount(), gm.MissionTimer);
-                        gm.TriggerCheckpointToast();
-                        _bossStage = 1;
-                        SpawnGunshipStage1();
-                        _seq.SetBeat(5, MissionMode.Combat, "MINI-BOSS Stage 1/3: Destroy 4 Gunship Turret Pods!");
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Anvil, "Heavy Korrin Siege Gunship blocking the hospital plaza! Strip its four turret pods!", 4.4f);
-                    }
-                    break;
-
-                case 5: // 3-Stage Heavy Gunship Mini-Boss
-                    int stageAlive = CountPrimaryAlive();
-                    if (_bossStage == 1)
-                    {
-                        _seq.SetObjective($"MINI-BOSS Stage 1/3: Turret Pods ({4 - stageAlive}/4) | Trucks: {SurvivingTrucksCount()}/4");
-                        if (stageAlive == 0)
-                        {
-                            _bossStage = 2;
-                            SpawnGunshipStage2();
-                            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Turrets down! Its hull plates are glowing crimson! Knock out its twin armored engines!", 4.2f);
-                        }
-                    }
-                    else if (_bossStage == 2)
-                    {
-                        _seq.SetObjective($"MINI-BOSS Stage 2/3: Twin Engines ({2 - stageAlive}/2) | Trucks: {SurvivingTrucksCount()}/4");
-                        if (stageAlive == 0)
-                        {
-                            _bossStage = 3;
-                            SpawnGunshipStage3();
-                            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Engines blown, core exposed! Destroy the Gunship Core before it rebuilds!", 4.4f);
-                        }
-                    }
-                    else if (_bossStage == 3)
-                    {
-                        _seq.SetObjective($"MINI-BOSS Stage 3/3: Destroy Exposed Gunship Core! | Trucks: {SurvivingTrucksCount()}/4");
-                        if (stageAlive == 0)
-                        {
-                            LightUpHospitalAndSpawnCarrier();
-                            _seq.SetBeat(6, MissionMode.Cutscene, "ST. ORSA'S SAVED. WAIT... WHAT IS THAT?!");
-                            DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, "Trucks are inside the courtyard! Hospital power is back online!", 3.8f);
-                            DialogueSystem.Instance.Enqueue(SpeakerId.Child, "The lights came back! Look out the window, someone lit the sky!", 3.6f);
-                            DialogueSystem.Instance.Enqueue(SpeakerId.Pip, "Wait... Varga, that gunship's broken blocks are pulling back together mid-air! And something colossal is rising out of the clouds!", 5.2f);
-                            DialogueSystem.Instance.Enqueue(SpeakerId.Pip, "I do not have a name for that one.", 3.6f);
-                        }
-                    }
-                    break;
-
-                case 6: // Ending Cliffhanger Cutscene
-                    if (_seq.BeatElapsed >= 16.5f)
-                    {
-                        gm.SetCutsceneVesselFocus(null);
-                        _active = false;
-                        _seq.StopMission();
-                        gm.CompleteCampaignMission(
-                            $"CHAPTER 3 COMPLETE: CANDLE RUN\n" +
-                            $"Trucks Saved: {SurvivingTrucksCount()}/4.\n" +
-                            $"A colossal Korrin Carrier awaits in Chapter 4!");
-                    }
-                    break;
-            }
+            float w = Time.time * .09f; _ship.transform.position = World.Hospital + new Vector3(Mathf.Cos(w) * 300f, 320f + Mathf.Sin(w * 3f) * 12f, Mathf.Sin(w) * 300f - 60f); _ship.transform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(w), 0f, Mathf.Cos(w))); int total = _boss == 1 ? 4 : _boss == 2 ? 2 : 1; string what = _boss == 1 ? "turrets" : _boss == 2 ? "lift engines" : "exposed core"; Seq.SetObjective($"Siege gunship {_boss}/3: destroy the {what} {total - left}/{total}   |   TRUCKS {Saved}/4"); if (left > 0) return;
+            if (_boss < 3) { Boss(_boss + 1); Radio.ClearAndPlay(SpeakerId.Pip, _boss == 2 ? "Turrets down! It is hanging on its lift engines. Knock them out!" : "Engines blown, core exposed! Destroy the gunship core before it rebuilds!", 4.2f); return; }
+            for (int i = 0; i < 7; i++) Fx.Explosion(_ship.transform.TransformPoint(0f, Random.Range(-10f, 14f), (i - 3) * 26f), Random.Range(20f, 36f), default, i % 3 == 0); Destroy(_ship); Gm.Shake(.8f); Missile.ClearAll(); Step = 0; for (int i = 0; i < 4; i++) _trucks[i].Dist = Mathf.Max(_trucks[i].Dist, World.RoadLength - 170f - i * 32f);
+            Atmosphere.Instance.SetBlackout(.27f); Cam.Static(World.Hospital + new Vector3(-190f, 40f, -200f), World.Hospital + new Vector3(0f, 18f, 20f), true); Seq.SetBeat(6, MissionMode.Cutscene, "ST. ORSA'S SAVED"); Radio.ClearAndPlay(SpeakerId.Driver, "Trucks are inside the courtyard! Hospital power is back online!", 3.8f); Radio.Enqueue(SpeakerId.Child, "The lights came back! Look out the window, someone lit the sky!", 3.6f); Radio.Enqueue(SpeakerId.Pip, "Wait... Varga, that gunship's broken plates are pulling back together mid-air! And something colossal is rising behind the ridge!", 5.2f); Radio.Enqueue(SpeakerId.Pip, "I do not have a name for that one.", 3.6f);
         }
 
-        private void DamageRandomTruck()
+        private void Carrier()
         {
-            for (int i = 0; i < _trucks.Count; i++)
-            {
-                if (_trucks[i] != null && _trucks[i].activeSelf)
-                {
-                    _truckHp[i]--;
-                    if (_truckHp[i] <= 0)
-                    {
-                        _trucks[i].SetActive(false);
-                        DialogueSystem.Instance.ClearAndPlay(SpeakerId.Driver, $"Lost Fuel Truck {i + 1}! ({SurvivingTrucksCount()}/4 left)", 3.2f);
-                        if (SurvivingTrucksCount() < 2)
-                        {
-                            _active = false;
-                            _seq.StopMission();
-                            GameLoopManager.Instance.FailCampaignMission("CONVOY LOST\nFewer than two fuel trucks survived.");
-                        }
-                    }
-                    break;
-                }
-            }
+            _carrier = Models.Spawn("Korrin_Carrier", null, Livery.Korrin); _carrier.transform.SetPositionAndRotation(World.Hospital + new Vector3(500f, 330f, 1150f), Quaternion.Euler(0f, 215f, 0f)); var l = new GameObject("CoreLight").AddComponent<Light>(); l.transform.SetParent(_carrier.transform, false); l.type = LightType.Point; l.color = new Color(.35f, .8f, 1f); l.range = 500f; l.intensity = 60000f; Cam.Static(World.Hospital + new Vector3(-240f, 30f, -330f), World.Hospital + new Vector3(330f, 330f, 1000f)); Fx.Glow(_carrier.transform.position, 700f, 1.2f, new Color(.35f, .75f, 1f, .6f));
         }
 
-        private void LightUpHospitalAndSpawnCarrier()
-        {
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Lit");
-            var winMat = new Material(flat);
-            winMat.SetColor("_BaseColor", Palette.TargetAccent);
-            winMat.SetColor("_EmissionColor", Palette.TargetAccent * 2.4f);
-            if (_hospitalWindows != null)
-            {
-                foreach (var mr in _hospitalWindows.GetComponentsInChildren<MeshRenderer>())
-                    mr.sharedMaterial = winMat;
-            }
-
-            _carrier = new GameObject("KorrinCarrierBoss");
-            _carrier.transform.position = new Vector3(0f, 155f, 620f);
-            _carrier.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-
-            // Blender 5.3 sculpted split-hull Korrin Sky Carrier .fbx + glowing blue core chasm + orbiting debris (Ref Image 3!)
-            Mesh carrierMesh = VoxelAssetLibrary.LoadFbxMesh("Korrin_Carrier", () => null);
-            if (carrierMesh != null)
-            {
-                var hullGo = MicroVoxelHeroModels.AttachMesh(_carrier.transform, "CarrierHull", carrierMesh, VoxelAssetLibrary.MetalPbrMat);
-                hullGo.transform.localScale = Vector3.one * 1.45f;
-            }
-            else
-            {
-                var hullMat = new Material(flat); hullMat.SetColor("_BaseColor", Palette.PatchKorrin);
-                var coreMat = new Material(flat); coreMat.SetColor("_BaseColor", Palette.LatticeCore); coreMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.8f);
-                for (int z = -4; z <= 4; z++)
-                for (int x = -2; x <= 2; x++)
-                {
-                    var blk = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    blk.transform.SetParent(_carrier.transform, false);
-                    blk.transform.localPosition = new Vector3(x * 16f, 0f, z * 16f);
-                    blk.transform.localScale = Vector3.one * 16f;
-                    Destroy(blk.GetComponent<Collider>());
-                    blk.GetComponent<MeshRenderer>().sharedMaterial = (x == 0 && z == 0) ? coreMat : hullMat;
-                }
-            }
-
-            // Blinding cyan core light + crackling arcs bridging the split carrier hull (Ref Image 3!)
-            var coreLightGo = new GameObject("CarrierCoreLight");
-            coreLightGo.transform.SetParent(_carrier.transform, false);
-            var cl = coreLightGo.AddComponent<Light>();
-            cl.type = LightType.Point;
-            cl.color = Palette.EngineGlow;
-            cl.range = 260f;
-            cl.intensity = 140f;
-
-            var fx = _carrier.AddComponent<LatticeBeamFX>();
-            fx.beamHeight = 52f;
-            fx.beamRadius = 18f;
-
-            GameLoopManager.Instance.SetCutsceneVesselFocus(_carrier.transform);
-        }
-
-        private int CountPrimaryAlive()
-        {
-            int c = 0;
-            foreach (var t in _waveTargets) if (t != null && t.IsAlive && !t.isSideTarget) c++;
-            return c;
-        }
-
-        private void ClearTargets()
-        {
-            foreach (var t in _waveTargets) if (t != null) Destroy(t.gameObject);
-            _waveTargets.Clear();
-            GameLoopManager.Instance.Targets.Clear();
-        }
-
-        private void SpawnAaSites()
-        {
-            ClearTargets();
-            for (int i = 0; i < 3; i++)
-            {
-                var go = new GameObject($"CoastalAAA_{i + 1}");
-                go.transform.position = new Vector3((i - 1) * 55f, 14f, -30f + i * 35f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.isBalloon = true;
-                vt.maxShellHp = 35f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
-
-        private void SpawnHelicopters()
-        {
-            ClearTargets();
-            for (int i = 0; i < 10; i++)
-            {
-                var go = new GameObject($"AttackHeli_{i + 1}");
-                go.transform.position = new Vector3((i % 2 == 0 ? -65f : 65f), 28f + (i % 3) * 8f, -20f + i * 32f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.visualKind = TargetVisualKind.AttackHelicopter;
-                vt.maxShellHp = 38f;
-                vt.patrolRadius = 40f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            for (int a = 0; a < 4; a++)
-            {
-                var go = new GameObject($"RooftopAA_{a + 1}");
-                go.transform.position = new Vector3((a % 2 == 0 ? -90f : 90f), 32f, 40f + a * 45f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.visualKind = TargetVisualKind.AaTurret;
-                vt.isBalloon = true;
-                vt.maxShellHp = 30f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
-
-        private void SpawnBridgeWave()
-        {
-            ClearTargets();
-            for (int i = 0; i < 10; i++)
-            {
-                var go = new GameObject($"BridgeDrone_{i + 1}");
-                go.transform.position = new Vector3((i - 4.5f) * 32f, 52f + (i % 2) * 16f, 220f + (i % 3) * 28f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.maxShellHp = 34f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            for (int r = 0; r < 3; r++)
-            {
-                var go = new GameObject($"BridgeRebuilder_{r + 1}");
-                go.transform.position = new Vector3((r - 1) * 75f, 75f, 260f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = true;
-                vt.maxShellHp = 50f;
-                vt.coreHp = 30f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
-
-        private void SpawnCausewayWave()
-        {
-            ClearTargets();
-            for (int i = 0; i < 6; i++)
-            {
-                var go = new GameObject($"LatticeEscort_{i + 1}");
-                go.transform.position = new Vector3((i - 2.5f) * 65f, 75f, 340f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = true;
-                vt.maxShellHp = 50f;
-                vt.coreHp = 30f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            for (int n = 0; n < 6; n++)
-            {
-                var go = new GameObject($"NightInterceptor_{n + 1}");
-                go.transform.position = new Vector3((n - 2.5f) * 55f, 90f, 390f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.patrolSpeed = 24f;
-                vt.maxShellHp = 42f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
-
-        private void SpawnGunshipStage1()
-        {
-            ClearTargets();
-            for (int i = 0; i < 4; i++)
-            {
-                var go = new GameObject($"GunshipPod_{i + 1}");
-                go.transform.position = new Vector3((i - 1.5f) * 40f, 65f, 430f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.maxShellHp = 45f;
-                vt.patrolRadius = 45f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
-
-        private void SpawnGunshipStage2()
-        {
-            ClearTargets();
-            for (int i = 0; i < 2; i++)
-            {
-                var go = new GameObject($"GunshipEngine_{i + 1}");
-                go.transform.position = new Vector3((i == 0 ? -35f : 35f), 72f, 440f);
-                var vt = go.AddComponent<VoxelTarget>();
-                vt.isLatticeLinked = false;
-                vt.maxShellHp = 70f;
-                vt.patrolRadius = 40f;
-                _waveTargets.Add(vt);
-                GameLoopManager.Instance.Targets.Add(vt);
-            }
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
-
-        private void SpawnGunshipStage3()
-        {
-            ClearTargets();
-            var core = new GameObject("GunshipCore_MiniBoss");
-            core.transform.position = new Vector3(0f, 75f, 445f);
-            var vt = core.AddComponent<VoxelTarget>();
-            vt.isLatticeLinked = true;
-            vt.maxShellHp = 55f;
-            vt.coreHp = 65f;
-            vt.rebuildDuration = 7.5f;
-            _waveTargets.Add(vt);
-            GameLoopManager.Instance.Targets.Add(vt);
-            GameLoopManager.Instance.Player.CycleTarget(GameLoopManager.Instance.Targets);
-        }
+        public override void CollectMarkers(List<Marker> m) { for (int i = 0; i < _trucks.Count; i++) if (_trucks[i].Ok) m.Add(new Marker(_trucks[i].Go.transform.position + Vector3.up * 4f, Palette.EngineGlow, i == 0 ? "CONVOY" : "")); if (Seq.BeatIndex >= 1) m.Add(new Marker(World.Hospital + Vector3.up * 40f, new Color(.6f, 1f, .7f), "ST. ORSA'S")); }
     }
 }

@@ -7,58 +7,42 @@ namespace BlockfallSkies
 {
     public enum InputDeviceType { KeyboardMouse, Gamepad, Touch }
 
-    /// <summary>
-    /// Arcade-sim flight controller supporting Keyboard, Gamepad, and Touch input.
-    /// Wing voxel loss on VoxelPlane introduces asymmetric roll drift and reduced turn authority.
-    /// </summary>
-    [RequireComponent(typeof(VoxelPlane))]
+    /// <summary>Arcade flight model in real units (metres, m/s) for the freighter and the fighter, on keyboard, gamepad and touch.</summary>
+    [RequireComponent(typeof(Airframe))]
     public class FlightController : MonoBehaviour
     {
-        [Header("Flight Tuning")]
-        public float minSpeed = 26f;
-        public float cruiseSpeed = 48f;
-        public float maxSpeed = 78f;
-        public float pitchSpeed = 52f;
-        public float rollSpeed = 95f;
-        public float yawFromRoll = 26f;
-        public float rudderYawSpeed = 28f;
+        public const float GunRange = 1500f, MissileRange = 4200f, MissileCooldown = 1.8f, FlareCooldown = 6f;
+        private struct Envelope { public float Min, Cruise, Max, Accel, Pitch, Roll, BankYaw, Rudder, Rotate, Gear, Span; }
+        private static readonly Envelope Cargo = new() { Min = 68f, Cruise = 112f, Max = 158f, Accel = 15f, Pitch = 26f, Roll = 50f, BankYaw = 17f, Rudder = 11f, Rotate = 58f, Gear = 3.1f, Span = 17f };
+        private static readonly Envelope Fighter = new() { Min = 85f, Cruise = 175f, Max = 295f, Accel = 48f, Pitch = 50f, Roll = 135f, BankYaw = 22f, Rudder = 20f, Rotate = 65f, Gear = 1.95f, Span = 5.4f };
+        private Envelope E => IsHeavy ? Cargo : Fighter;
 
-        [Header("Weapons")]
-        public float gunCooldown = 0.11f;
-        public float missileCooldown = 2.2f;
-        public float flareCooldown = 6f;
+        private Airframe _plane;
+        private float _speed, _gunTimer, _missileTimer, _flareTimer, _smoothPitch, _smoothRoll, _smoothYaw, _collisionCooldown, _throttle, _edgeWarn;
+        private Vector2 _touchStick; private float _touchThrottleDelta; private bool _touchFire, _touchMissile, _touchFlare, _touchTarget, _cutsceneTakeoff;
 
-        private VoxelPlane _plane;
-        private float _speed;
-        private float _gunTimer;
-        private float _missileTimer;
-        private float _flareTimer;
-
-        // Touch & smoothing state
-        private Vector2 _touchStick;
-        private float _touchThrottleDelta;
-        private bool _touchFire;
-        private float _smoothPitch;
-        private float _smoothRoll;
-        private float _smoothYaw;
-
-        public VoxelTarget CurrentTarget { get; private set; }
+        public bool IsHeavy { get; private set; }
+        public bool OnGround { get; private set; }
+        public EnemyCraft CurrentTarget { get; private set; }
         public float Speed => _speed;
+        public float MaxSpeed => E.Max;
+        public float Throttle => _throttle;
         public float Altitude => transform.position.y;
-        public bool IsLockedOnByEnemy { get; set; }
+        public float AltitudeAboveGround => transform.position.y - World.Surface(transform.position);
+        public Vector3 Velocity { get; private set; }
+        public float LoadFactor { get; private set; }
         public float FlareCooldownRemaining => Mathf.Max(0f, _flareTimer);
         public float MissileCooldownRemaining => Mathf.Max(0f, _missileTimer);
         public bool FollowTargetHeld { get; private set; }
         public Vector2 FreeLookAngles { get; private set; }
         public bool IsFreeLooking { get; private set; }
-        public event Action OnFlareDeployed;
         public bool ControlAllowed { get; private set; } = true;
         public bool WeaponsAllowed { get; private set; } = true;
-        public InputDeviceType ActiveInput { get; private set; } =
-            (Application.isMobilePlatform && !Application.isEditor) ? InputDeviceType.Touch : InputDeviceType.KeyboardMouse;
-        private float _collisionCooldown;
-        private bool _isHeavyCargo;
-        private bool _cutsceneTakeoff;
+        public event Action OnFlareDeployed;
+        public InputDeviceType ActiveInput { get; private set; } = Application.isMobilePlatform ? InputDeviceType.Touch : InputDeviceType.KeyboardMouse;
+
+        /// <summary>True when a missile fired now would guide on the current target.</summary>
+        public bool HasMissileLock => CurrentTarget != null && CurrentTarget.IsAlive && Vector3.Distance(transform.position, CurrentTarget.transform.position) < MissileRange && Vector3.Angle(transform.forward, CurrentTarget.transform.position - transform.position) < 32f;
 
         public string Hint(string key)
         {
@@ -77,7 +61,7 @@ namespace BlockfallSkies
                 (_, "Boost")                         => "Hold SHIFT to Boost / CTRL to Brake",
 
                 (InputDeviceType.Gamepad, "Combat")  => "A Guns • B Missile • Y Target • LB/RB Yaw",
-                (InputDeviceType.Touch, "Combat")    => "Tap GUNS / MISSILE / FLARE Buttons",
+                (InputDeviceType.Touch, "Combat")    => "Hold GUNS • Tap MISSILE / FLARE / TARGET",
                 (_, "Combat")                        => "SPACE Guns • F Missile • TAB Target • Q/E Yaw",
 
                 (InputDeviceType.Gamepad, "Flare")   => "X",
@@ -89,236 +73,110 @@ namespace BlockfallSkies
         }
 
         public void SetCutsceneTakeoff(bool active) => _cutsceneTakeoff = active;
-
-        public void SetCargoHandling(bool isCargo)
-        {
-            _isHeavyCargo = isCargo;
-            if (isCargo) _speed = 38f;
-        }
-
-        public void SetMissionPermissions(bool allowControl, bool allowWeapons)
-        {
-            ControlAllowed = allowControl;
-            WeaponsAllowed = allowWeapons;
-        }
-
-        private void Awake()
-        {
-            _plane = GetComponent<VoxelPlane>();
-            _speed = cruiseSpeed;
-        }
-
-        public void ResetFlight(Vector3 pos, Quaternion rot, float initialSpeed = -1f)
-        {
-            transform.SetPositionAndRotation(pos, rot);
-            _speed = initialSpeed >= 0f ? initialSpeed : (_isHeavyCargo ? 36f : cruiseSpeed);
-            _gunTimer = _missileTimer = _flareTimer = 0f;
-            IsLockedOnByEnemy = false;
-        }
-
+        public void SetCargoHandling(bool cargo) => IsHeavy = cargo;
+        public void SetMissionPermissions(bool control, bool weapons) { ControlAllowed = control; WeaponsAllowed = weapons; if (!control) _touchFire = false; }
         public void SetTouchStick(Vector2 stick) => _touchStick = stick;
         public void SetTouchThrottle(float delta) => _touchThrottleDelta = delta;
         public void SetTouchFire(bool firing) => _touchFire = firing;
-        public void TriggerMissile() => TryFireMissile();
-        public void TriggerFlare() => TryDeployFlare();
+        public void TriggerMissile() => _touchMissile = true;
+        public void TriggerFlare() => _touchFlare = true;
+        public void TriggerTarget() => _touchTarget = true;
+        public void ClearTarget() => CurrentTarget = null;
 
-        public void CycleTarget(List<VoxelTarget> targets)
+        private void Awake() { _plane = GetComponent<Airframe>(); _speed = Fighter.Cruise; }
+
+        public void ResetFlight(Vector3 pos, Quaternion rot, float speed = -1f)
         {
-            var alive = targets.FindAll(t => t != null && t.IsAlive);
-            if (alive.Count == 0) { CurrentTarget = null; return; }
-            int idx = CurrentTarget != null ? alive.IndexOf(CurrentTarget) : -1;
-            CurrentTarget = alive[(idx + 1) % alive.Count];
+            transform.SetPositionAndRotation(pos, rot); _speed = speed >= 0f ? speed : E.Cruise; OnGround = World.OnRunway(pos) && pos.y < World.Surface(pos) + E.Gear + 1f; _throttle = OnGround ? 0f : .5f; Velocity = transform.forward * _speed;
+            _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; _cutsceneTakeoff = false; _collisionCooldown = 1.5f; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
+        }
+
+        /// <summary>Selects the next contact, preferring the one nearest the nose when nothing is selected.</summary>
+        public void CycleTarget(List<EnemyCraft> targets)
+        {
+            var alive = targets.FindAll(t => t != null && t.IsAlive); if (alive.Count == 0) { CurrentTarget = null; return; }
+            float Score(EnemyCraft t) { Vector3 d = t.transform.position - transform.position; return d.magnitude * (1f + Vector3.Angle(transform.forward, d) / 45f) * (t.IsSide ? 1.5f : 1f); }
+            alive.Sort((a, b) => Score(a).CompareTo(Score(b))); CurrentTarget = CurrentTarget != null && alive.Count > 1 && alive[0] == CurrentTarget ? alive[1] : alive[0];
         }
 
         private void Update()
         {
-            if (_plane.IsDestroyed) return;
+            float dt = Time.deltaTime; if (dt <= 0f) return;
+            var gm = GameLoopManager.Instance; if (_plane.IsDestroyed || gm.State == LoopState.Briefing) { Sfx.Engine(IsHeavy, 0f, 0f); return; }
+            _gunTimer -= dt; _missileTimer -= dt; _flareTimer -= dt; _collisionCooldown -= dt; _edgeWarn -= dt;
+            ReadFlightInput(out float pitch, out float roll, out float yaw, out float thr, out bool guns, out bool missile, out bool next, out bool flare, out bool follow);
+            missile |= _touchMissile; flare |= _touchFlare; next |= _touchTarget; _touchMissile = _touchFlare = _touchTarget = false; UpdateFreeLook();
+            bool auto = !ControlAllowed || gm.State != LoopState.Playing;
+            if (auto) { guns = missile = next = flare = follow = false; Autopilot(out pitch, out roll, out yaw, out thr, dt); }
+            if (!WeaponsAllowed) guns = missile = false;
+            FollowTargetHeld = follow; var e = E;
 
-            _gunTimer -= Time.deltaTime;
-            _missileTimer -= Time.deltaTime;
-            _flareTimer -= Time.deltaTime;
-            if (_collisionCooldown > 0f) _collisionCooldown -= Time.deltaTime;
+            // Speed: throttle, gravity along the flight path, and a slow return to cruise
+            _throttle = Mathf.MoveTowards(_throttle, thr > 0f ? 1f : thr < 0f ? 0f : .5f, 2.5f * dt);
+            float max = Mathf.Lerp(e.Cruise, e.Max, _plane.EngineRatio), min = OnGround ? 0f : e.Min;
+            if (Mathf.Abs(thr) > .05f) _speed += thr * e.Accel * dt; else if (!OnGround) _speed = Mathf.MoveTowards(_speed, e.Cruise, e.Accel * .3f * dt);
+            if (!OnGround) _speed -= transform.forward.y * 9.8f * .9f * dt; _speed = Mathf.Clamp(_speed, min, max * (transform.forward.y < -.2f ? 1.12f : 1f));
 
-            ReadFlightInput(out float pitchIn, out float rollIn, out float yawIn, out float throttleIn,
-                out bool fireGuns, out bool fireMissile, out bool switchTarget, out bool flare, out bool followHeld);
-
-            UpdateFreeLook();
-
-            if (!ControlAllowed)
+            // Attitude: wing damage weakens control and pulls to the damaged side
+            float left = _plane.LeftWingRatio, right = _plane.RightWingRatio, health = Mathf.Clamp((left + right) * .5f, .45f, 1f), agility = Mathf.Lerp(1.05f, .72f, Mathf.InverseLerp(e.Cruise, e.Max, _speed)), k = 1f - Mathf.Exp(-(IsHeavy ? 4f : 9f) * dt);
+            _smoothPitch = Mathf.Lerp(_smoothPitch, pitch, k); _smoothRoll = Mathf.Lerp(_smoothRoll, roll, k); _smoothYaw = Mathf.Lerp(_smoothYaw, yaw, k);
+            if (OnGround)
             {
-                if (_cutsceneTakeoff)
-                {
-                    pitchIn = _speed > 26f ? 0.55f : 0f;
-                    rollIn = 0f;
-                    yawIn = 0f;
-                    throttleIn = 1f;
-                }
-                else
-                {
-                    pitchIn = rollIn = yawIn = throttleIn = 0f;
-                    // Safe slow autopilot hold during cutscenes: keep wings level, safe altitude, and gently curve back toward Valmora Bay!
-                    Vector3 eul = transform.eulerAngles;
-                    float targetPitchAng = (transform.position.y > 10f && transform.position.y < 78f) ? -10f : 0f;
-                    float pitchCorr = Mathf.DeltaAngle(eul.x, targetPitchAng) * 2.5f * Time.deltaTime;
-
-                    Vector3 bayCenter = new Vector3(0f, transform.position.y, 480f);
-                    Vector3 toCenter = bayCenter - transform.position;
-                    float desiredRoll = 0f;
-                    if (toCenter.magnitude > 650f)
-                    {
-                        float signedAng = Vector3.SignedAngle(
-                            new Vector3(transform.forward.x, 0f, transform.forward.z),
-                            new Vector3(toCenter.x, 0f, toCenter.z),
-                            Vector3.up);
-                        desiredRoll = Mathf.Clamp(-signedAng * 0.65f, -22f, 22f);
-                    }
-                    float rollCorr = Mathf.DeltaAngle(eul.z, desiredRoll) * 2.5f * Time.deltaTime;
-                    transform.Rotate(Vector3.right, pitchCorr, Space.Self);
-                    transform.Rotate(Vector3.forward, rollCorr, Space.Self);
-                    if (transform.position.y > 10f)
-                        _speed = Mathf.Lerp(_speed, 22f, 2.5f * Time.deltaTime);
-                }
-                fireGuns = fireMissile = switchTarget = flare = followHeld = false;
+                float hdg = transform.eulerAngles.y + (_smoothYaw + _smoothRoll * .5f) * 16f * Mathf.Clamp01(_speed / 15f) * dt, nose = _speed > e.Rotate && _smoothPitch < -.1f ? 9f * -_smoothPitch : 0f;
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(-nose, hdg, 0f), 2.2f * dt);
             }
-            if (!WeaponsAllowed)
+            else
             {
-                fireGuns = false;
-                fireMissile = false;
+                transform.Rotate(_smoothPitch * e.Pitch * health * agility * dt, _smoothYaw * e.Rudder * dt, (-_smoothRoll * e.Roll * health + (auto ? 0f : (right - left) * -20f)) * dt, Space.Self);
+                Vector3 a = transform.eulerAngles; float bank = Mathf.DeltaAngle(0f, a.z), pit = Mathf.DeltaAngle(0f, a.x); bool level = transform.up.y > 0f;
+                if (IsHeavy) { if (Mathf.Abs(roll) < .05f) bank = Mathf.Lerp(bank, 0f, .7f * dt); transform.rotation = Quaternion.Euler(Mathf.Clamp(pit, -32f, 32f), a.y, Mathf.Clamp(bank, -58f, 58f)); }
+                else if (level && Mathf.Abs(roll) < .05f && Mathf.Abs(pit) < 40f && Mathf.Abs(bank) < 25f) transform.rotation = Quaternion.Euler(a.x, a.y, Mathf.Lerp(bank, 0f, 1.2f * dt));
+                transform.Rotate(Vector3.up, -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad) * e.BankYaw * dt * Mathf.Clamp01(1f - Mathf.Abs(transform.forward.y)), Space.World);
             }
+            LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
+            KeepInAirspace(dt, auto); GroundContact(e, dt, auto); Velocity = (transform.position - before) / dt; if (Velocity.magnitude > 600f) Velocity = transform.forward * _speed;
+            if (!auto && _collisionCooldown <= 0f) HitStructures(e);
+            _plane.Animate(_throttle, LoadFactor, AltitudeAboveGround); Sfx.Engine(IsHeavy, .15f + .85f * Mathf.Max(_throttle * .8f, _speed / e.Max * .6f), _speed / Fighter.Max);
 
-            FollowTargetHeld = followHeld;
+            if (guns) FireGuns(); if (missile) FireMissile(); if (flare) DeployFlares(); if (next) { CycleTarget(gm.Targets); Sfx.Ui(Sfx.Clip.Click); }
+            if (CurrentTarget != null && !CurrentTarget.IsAlive) CycleTarget(gm.Targets);
+        }
 
-            // Wing damage directly affects roll authority and induces asymmetric roll drift
-            float left = _plane.LeftWingRatio;
-            float right = _plane.RightWingRatio;
-            float wingHealth = Mathf.Clamp((left + right) * 0.5f, 0.35f, 1f);
-            float asymmetryDrift = (right - left) * 28f;
+        /// <summary>Flies the aircraft during cutscenes: level, clear of terrain and towers, and inside the bay.</summary>
+        private void Autopilot(out float pitch, out float roll, out float yaw, out float thr, float dt)
+        {
+            yaw = roll = 0f; thr = 0f; pitch = 0f;
+            if (_cutsceneTakeoff) { thr = 1f; pitch = _speed > E.Rotate && Mathf.DeltaAngle(0f, transform.eulerAngles.x) > -11f ? -.6f : 0f; if (OnGround) return; }
+            else if (OnGround) { _speed = Mathf.MoveTowards(_speed, 0f, 12f * dt); return; }
+            Vector3 p = transform.position; float need = 170f; for (int i = 1; i <= 3; i++) { Vector3 q = p + transform.forward * (i * 260f); need = Mathf.Max(need, World.Surface(q) + 130f, Solids.Top(q, 70f) + 60f); }
+            Vector3 c = World.Centre - p; c.y = 0f; float wantBank = 0f; if (c.magnitude > 3800f) wantBank = Mathf.Clamp(-Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.forward, Vector3.up), c, Vector3.up), -25f, 25f);
+            Vector3 a = transform.eulerAngles; float wantPitch = _cutsceneTakeoff ? -11f : Mathf.Clamp((p.y - need) * .12f, -20f, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(wantPitch, a.y, wantBank), 1.3f * dt); pitch = 0f;
+        }
 
-            float baseMax = _isHeavyCargo ? 68f : maxSpeed;
-            float baseCruise = _isHeavyCargo ? 46f : cruiseSpeed;
-            float onRunwayNow = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f && transform.position.y < 10f) ? 1f : 0f;
-            float baseMin = _isHeavyCargo ? (onRunwayNow > 0.5f ? 0f : 26f) : minSpeed;
-            float basePitch = _isHeavyCargo ? 26f : pitchSpeed;
-            float baseRoll = _isHeavyCargo ? 48f : rollSpeed;
-            float baseYaw = _isHeavyCargo ? 18f : yawFromRoll;
-            float baseRudder = _isHeavyCargo ? 14f : rudderYawSpeed;
+        private void KeepInAirspace(float dt, bool auto)
+        {
+            Vector3 p = transform.position, c = p - World.Centre; c.y = 0f; if (p.y > 4500f) { p.y = 4500f; transform.position = p; } if (c.magnitude < World.AirspaceRadius) return;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Vector3.Slerp(Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized, -c.normalized, .6f)), 1.1f * dt);
+            if (!auto && _edgeWarn <= 0f) { _edgeWarn = 12f; DialogueSystem.Instance.Say(SpeakerId.Pip, "Edge of airspace! Turning back toward Valmora Bay.", 2.6f); }
+        }
 
-            float effectiveMax = Mathf.Lerp(baseCruise, baseMax, _plane.EngineRatio);
-            _speed = Mathf.Clamp(_speed + throttleIn * (_isHeavyCargo ? 18f : 36f) * Time.deltaTime, baseMin, effectiveMax);
+        private void GroundContact(Envelope e, float dt, bool auto)
+        {
+            Vector3 p = transform.position; float floor = World.Surface(p) + e.Gear; bool runway = World.OnRunway(p);
+            if (p.y > floor + .05f && !(OnGround && _speed < e.Rotate)) { OnGround = false; return; }
+            if (runway && (OnGround || (transform.up.y > .8f && transform.forward.y > -.25f))) { if (transform.forward.y > .05f && _speed > e.Rotate) { OnGround = false; p.y = Mathf.Max(p.y, floor + .06f); } else { OnGround = true; p.y = floor; } transform.position = p; return; }
+            OnGround = false; if (p.y > floor + 2f) return; p.y = floor + 3f; transform.position = p; Vector3 a = transform.eulerAngles; float dive = Mathf.DeltaAngle(0f, a.x); transform.rotation = Quaternion.Euler(Mathf.Min(dive, -10f), a.y, Mathf.DeltaAngle(0f, a.z) * .5f);
+            if (auto || _collisionCooldown > 0f) return; _collisionCooldown = 1.2f; bool sea = World.Height(p.x, p.z) < 0f; if (sea) Fx.Splash(p, 14f); else Fx.Smoke(p, Vector3.up * 8f, 14f, 2f, new Color(.4f, .36f, .3f, .7f));
+            _plane.DamageAtWorldPoint(p, dive > 22f ? 12f : 4f); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, sea ? "You just skipped off the water! Pull up!" : "Terrain! Pull up, pull up!", 2.2f);
+        }
 
-            // Crisp fighter response without twitchiness
-            _smoothPitch = Mathf.Lerp(_smoothPitch, pitchIn, 12f * Time.deltaTime);
-            _smoothRoll = Mathf.Lerp(_smoothRoll, rollIn, 12f * Time.deltaTime);
-            _smoothYaw = Mathf.Lerp(_smoothYaw, yawIn, 12f * Time.deltaTime);
-
-            // Pitch, Roll, Rudder Yaw (Ace Combat Q/E or LB/RB), and banked Yaw
-            float pitchDelta = _smoothPitch * basePitch * wingHealth * Time.deltaTime;
-            float rollDelta = (-_smoothRoll * baseRoll * wingHealth + asymmetryDrift) * Time.deltaTime;
-            float rudderDelta = _smoothYaw * baseRudder * Time.deltaTime;
-
-            transform.Rotate(Vector3.right, pitchDelta, Space.Self);
-            transform.Rotate(Vector3.forward, rollDelta, Space.Self);
-            transform.Rotate(Vector3.up, rudderDelta, Space.Self);
-
-            if (_isHeavyCargo)
+        private void HitStructures(Envelope e)
+        {
+            Vector3 p = transform.position; foreach (var q in new[] { p, p + transform.forward * 7f, p - transform.right * e.Span, p + transform.right * e.Span })
             {
-                // Weighty but responsive cargo envelope (+/-60 roll, +/-35 pitch)
-                Vector3 eul = transform.eulerAngles;
-                float pAng = Mathf.DeltaAngle(0f, eul.x);
-                float rAng = Mathf.DeltaAngle(0f, eul.z);
-                if (Mathf.Abs(rollIn) < 0.05f) rAng = Mathf.Lerp(rAng, 0f, 0.6f * Time.deltaTime);
-                pAng = Mathf.Clamp(pAng, -35f, 35f);
-                rAng = Mathf.Clamp(rAng, -60f, 60f);
-                transform.rotation = Quaternion.Euler(pAng, eul.y, rAng);
-            }
-
-            float bankAmount = -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad);
-            transform.Rotate(Vector3.up, bankAmount * baseYaw * Time.deltaTime, Space.World);
-
-            // Move forward & clamp floor (runway deck at 4.2m for scaled C-130 wheels, else 16m sea floor)
-            transform.position += transform.forward * (_speed * Time.deltaTime);
-            float floorY = (_isHeavyCargo && Mathf.Abs(transform.position.x) < 22f && transform.position.z < -30f && transform.position.z > -480f) ? 4.2f : 16f;
-            if (transform.position.y < floorY)
-            {
-                Vector3 p = transform.position;
-                p.y = floorY;
-                transform.position = p;
-                Vector3 e = transform.eulerAngles;
-                float pAng = Mathf.DeltaAngle(0f, e.x);
-                if (pAng > 0f) transform.rotation = Quaternion.Euler(0f, e.y, e.z);
-            }
-
-            // Soft AO map boundary: gently turn aircraft back inside Valmora Bay if player drifts past 1.85km
-            Vector3 aoCenter = new Vector3(0f, transform.position.y, 480f);
-            Vector3 fromCenter = transform.position - aoCenter;
-            fromCenter.y = 0f;
-            if (fromCenter.magnitude > 1850f)
-            {
-                Vector3 backDir = (-fromCenter).normalized;
-                Quaternion backRot = Quaternion.LookRotation(backDir, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, backRot, 1.8f * Time.deltaTime);
-                if (ControlAllowed && _collisionCooldown <= 0f)
-                {
-                    _collisionCooldown = 2.0f;
-                    DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Edge of airspace! Turning back toward Valmora Bay.", 2.6f);
-                }
-            }
-
-            // Strict physical aircraft collision check (ONLY actual hull/wing contact — zero phantom near-miss hits!)
-            if (ControlAllowed && _speed > 18f && _collisionCooldown <= 0f)
-            {
-                float span = _isHeavyCargo ? 8.2f : 4.4f;
-                float hitRad = _isHeavyCargo ? 1.15f : 0.85f;
-                Vector3[] checkPts =
-                {
-                    transform.position,
-                    transform.position + transform.forward * (_isHeavyCargo ? 5.6f : 3.4f),
-                    transform.position - transform.right * span,
-                    transform.position + transform.right * span
-                };
-
-                Collider hitCol = null;
-                Vector3 hitPoint = transform.position;
-                foreach (var pt in checkPts)
-                {
-                    Collider[] hits = Physics.OverlapSphere(pt, hitRad);
-                    foreach (var h in hits)
-                    {
-                        if (h.GetComponent<VoxelTarget>() != null) continue;
-                        if (h.GetComponent<CruiserBomb>() != null) continue;
-                        if (h.name.Contains("Terrain") || h.name.Contains("Island")) continue;
-                        if (h.transform.position.y < 4.5f && transform.position.y < 10f) continue;
-
-                        Vector3 cp = h.ClosestPoint(pt);
-                        if (Vector3.Distance(cp, pt) <= hitRad)
-                        {
-                            hitCol = h;
-                            hitPoint = cp;
-                            break;
-                        }
-                    }
-                    if (hitCol != null) break;
-                }
-
-                if (hitCol != null)
-                {
-                    _collisionCooldown = 1.4f;
-                    _plane.DamageAtWorldPoint(hitPoint, 3);
-                    Vector3 pushOut = (transform.position - hitPoint).normalized;
-                    if (pushOut.sqrMagnitude < 0.01f) pushOut = Vector3.up;
-                    Vector3 safeDir = (pushOut + Vector3.up * 0.85f).normalized;
-                    transform.position += safeDir * 12f;
-                    transform.rotation = Quaternion.LookRotation(Vector3.Slerp(transform.forward, safeDir, 0.45f), Vector3.up);
-                    DialogueSystem.Instance.ClearAndPlay(SpeakerId.Pip, "Hull scrape! Pull up, watch the structures!", 2.5f);
-                }
-            }
-
-            if (fireGuns) TryFireGuns();
-            if (fireMissile) TryFireMissile();
-            if (flare) TryDeployFlare();
-            if (switchTarget && GameLoopManager.Instance != null)
-            {
-                CycleTarget(GameLoopManager.Instance.Targets);
+                if (!Solids.Hit(q, 1.2f, out var at)) continue; _collisionCooldown = 1.4f; Fx.Explosion(at, 5f); _plane.DamageAtWorldPoint(q, q == p ? 7f : 4.5f); if (_plane.IsDestroyed) return;
+                Vector3 away = Vector3.ProjectOnPlane(p - at, Vector3.up).normalized; Vector3 dir = (Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized + away * .8f + Vector3.up * .5f).normalized; transform.rotation = Quaternion.LookRotation(dir); transform.position += (away + Vector3.up) * 14f; DialogueSystem.Instance.Say(SpeakerId.Pip, "Hull strike! Pull up, watch the towers!", 2.4f); return;
             }
         }
 
@@ -379,7 +237,7 @@ namespace BlockfallSkies
                 if (gp.buttonNorth.isPressed) followHeld = true;
             }
 
-            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed && (Application.isMobilePlatform || Gamepad.current == null))
                 ActiveInput = InputDeviceType.Touch;
 
             pitch = Mathf.Clamp(pitch, -1f, 1f);
@@ -434,186 +292,24 @@ namespace BlockfallSkies
             FreeLookAngles = looking ? angles : Vector2.Lerp(FreeLookAngles, Vector2.zero, 8f * Time.deltaTime);
         }
 
-        private void TryFireGuns()
+        private void FireGuns()
         {
-            if (_gunTimer > 0f) return;
-            _gunTimer = gunCooldown;
-
-            Vector3 muzzle = transform.position + transform.forward * 3.5f;
-            if (Physics.SphereCast(muzzle, 2.0f, transform.forward, out RaycastHit hit, 280f))
-            {
-                var target = hit.collider.GetComponent<VoxelTarget>();
-                if (target != null) target.TakeDamage(10f);
-            }
-
-            // Tracer visual
-            var tracer = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tracer.transform.position = muzzle + transform.forward * 6f;
-            tracer.transform.rotation = transform.rotation;
-            tracer.transform.localScale = new Vector3(0.18f, 0.18f, 8f);
-            Destroy(tracer.GetComponent<Collider>());
-            var mr = tracer.GetComponent<MeshRenderer>();
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            mr.sharedMaterial = new Material(unlit) { color = Palette.TargetAccent };
-            var rb = tracer.AddComponent<Rigidbody>();
-            rb.useGravity = false;
-            rb.linearVelocity = transform.forward * 240f;
-            Destroy(tracer, 0.7f);
+            if (_gunTimer > 0f) return; _gunTimer = .055f; Vector3 m = transform.TransformPoint(.62f, .35f, 6.8f), dir = transform.forward;
+            if (CurrentTarget != null && CurrentTarget.IsAlive) { Vector3 lead = (Guns.Lead(m, Velocity, CurrentTarget.transform.position, CurrentTarget.Velocity) - m).normalized; float a = Vector3.Angle(dir, lead); if (a < 3.2f) dir = Vector3.Slerp(dir, lead, .8f); }
+            Guns.Fire(m, (dir + UnityEngine.Random.insideUnitSphere * .0035f).normalized * Guns.Muzzle + Velocity, 4.6f, false); Fx.Glow(m, 3f, .04f, new Color(1f, .8f, .5f)); Sfx.Ui(Sfx.Clip.Gun, .3f, UnityEngine.Random.Range(.92f, 1.08f)); GameLoopManager.Instance.Shake(.04f);
         }
 
-        private void TryFireMissile()
+        private void FireMissile()
         {
-            if (_missileTimer > 0f) return;
-            if (CurrentTarget == null || !CurrentTarget.IsAlive) return;
-
-            _missileTimer = missileCooldown;
-            var missile = new GameObject("PlayerMissile");
-            missile.transform.position = transform.position + transform.forward * 3.5f - transform.up * 0.8f;
-            missile.transform.rotation = transform.rotation;
-
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            var bodyMat = new Material(flat); bodyMat.SetColor("_BaseColor", Palette.HudText);
-            var tipMat = new Material(flat); tipMat.SetColor("_BaseColor", Palette.LatticeCore); tipMat.SetColor("_EmissionColor", Palette.LatticeCore * 2.2f);
-            var engMat = new Material(flat); engMat.SetColor("_BaseColor", Palette.TargetAccent); engMat.SetColor("_EmissionColor", Palette.TargetAccent * 3.0f);
-
-            var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            body.transform.SetParent(missile.transform, false);
-            body.transform.localScale = new Vector3(0.55f, 0.55f, 2.8f);
-            Destroy(body.GetComponent<Collider>());
-            body.GetComponent<MeshRenderer>().sharedMaterial = bodyMat;
-
-            var warhead = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            warhead.transform.SetParent(missile.transform, false);
-            warhead.transform.localPosition = new Vector3(0f, 0f, 1.6f);
-            warhead.transform.localScale = new Vector3(0.5f, 0.5f, 0.8f);
-            Destroy(warhead.GetComponent<Collider>());
-            warhead.GetComponent<MeshRenderer>().sharedMaterial = tipMat;
-
-            var thruster = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            thruster.transform.SetParent(missile.transform, false);
-            thruster.transform.localPosition = new Vector3(0f, 0f, -1.6f);
-            thruster.transform.localScale = new Vector3(0.45f, 0.45f, 0.6f);
-            Destroy(thruster.GetComponent<Collider>());
-            thruster.GetComponent<MeshRenderer>().sharedMaterial = engMat;
-
-            // Bright visible exhaust trail
-            var tr = missile.AddComponent<TrailRenderer>();
-            tr.time = 0.7f;
-            tr.startWidth = 0.55f;
-            tr.endWidth = 0.05f;
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            tr.sharedMaterial = new Material(unlit) { color = Palette.TargetAccent };
-            tr.startColor = new Color(Palette.TargetAccent.r, Palette.TargetAccent.g, Palette.TargetAccent.b, 0.9f);
-            tr.endColor = new Color(Palette.PatchMismatched.r, Palette.PatchMismatched.g, Palette.PatchMismatched.b, 0f);
-
-            var homing = missile.AddComponent<HomingMissile>();
-            homing.Target = CurrentTarget;
+            if (_missileTimer > 0f || CurrentTarget == null || !CurrentTarget.IsAlive) return; if (!HasMissileLock) { Sfx.Ui(Sfx.Clip.Click, .5f, .6f); return; }
+            _missileTimer = MissileCooldown; Missile.Fire(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed, CurrentTarget);
         }
 
-        private void TryDeployFlare()
+        private void DeployFlares()
         {
-            if (_flareTimer > 0f) return;
-            _flareTimer = flareCooldown;
-            IsLockedOnByEnemy = false;
+            if (_flareTimer > 0f) return; _flareTimer = FlareCooldown; Sfx.Ui(Sfx.Clip.Flare, .7f); int n = IsHeavy ? 11 : 6;
+            for (int s = -1; s <= 1; s += 2) for (int i = 0; i < n; i++) { float f = i / (n - 1f); Vector3 d = transform.right * (s * Mathf.Lerp(.4f, 1.3f, f)) + transform.up * Mathf.Lerp(.1f, -.6f, f) - transform.forward * .3f; Fx.Flares(transform.position + transform.right * s * 2f - transform.forward * 5f, d.normalized * Mathf.Lerp(28f, 52f, f) + Velocity * .75f); }
             OnFlareDeployed?.Invoke();
-
-            Shader flat = Shader.Find("BlockfallSkies/VoxelFlatAO") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            Shader trailShader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            var coreMat = new Material(flat);
-            coreMat.SetColor("_BaseColor", Palette.Hex("#FFF9DC"));
-            coreMat.SetColor("_EmissionColor", Palette.Hex("#FFD982") * 3.8f);
-            var smokeMat = new Material(trailShader);
-
-            if (_isHeavyCargo)
-            {
-                // Iconic C-130 "Angel Wing" Countermeasure Flare Pattern (matching reference photos!):
-                // Sweeping symmetrical left & right glowing arcs + dense vertical belly cascade with thick white smoke!
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    for (int i = 0; i < 12; i++)
-                    {
-                        float frac = i / 11f;
-                        Vector3 ejectDir = (
-                            transform.right * (side * Mathf.Lerp(0.45f, 1.35f, frac)) +
-                            transform.up * Mathf.Lerp(0.18f, -0.55f, frac) -
-                            transform.forward * Mathf.Lerp(0.35f, 0.95f, frac)
-                        ).normalized;
-                        Vector3 spawnPos = transform.position + transform.right * (side * 1.4f) - transform.forward * 2.2f - transform.up * 0.4f;
-                        SpawnSmokeFlare(spawnPos, ejectDir * Mathf.Lerp(26f, 44f, frac) + transform.forward * (_speed * 0.42f), coreMat, smokeMat, 0.42f, 2.8f, 0.85f);
-                    }
-                }
-                // Central vertical belly cascade forming the Angel's glowing tail column!
-                for (int b = 0; b < 10; b++)
-                {
-                    float spreadX = UnityEngine.Random.Range(-0.18f, 0.18f);
-                    Vector3 ejectDir = (transform.right * spreadX - transform.up * 1.0f - transform.forward * UnityEngine.Random.Range(0.25f, 0.55f)).normalized;
-                    Vector3 spawnPos = transform.position - transform.forward * 2.4f - transform.up * 1.1f;
-                    SpawnSmokeFlare(spawnPos, ejectDir * UnityEngine.Random.Range(22f, 34f) + transform.forward * (_speed * 0.45f), coreMat, smokeMat, 0.46f, 2.6f, 0.95f);
-                }
-            }
-            else
-            {
-                // Crisp defensive 10-flare fan for Patchwork Fighter
-                for (int side = -1; side <= 1; side += 2)
-                {
-                    for (int i = 0; i < 5; i++)
-                    {
-                        float frac = i / 4f;
-                        Vector3 ejectDir = (transform.right * (side * Mathf.Lerp(0.5f, 1.1f, frac)) - transform.up * 0.45f - transform.forward * 0.6f).normalized;
-                        SpawnSmokeFlare(transform.position - transform.forward * 2f, ejectDir * 24f + transform.forward * (_speed * 0.35f), coreMat, smokeMat, 0.36f, 2.1f, 0.65f);
-                    }
-                }
-            }
-        }
-
-        private void SpawnSmokeFlare(Vector3 pos, Vector3 velocity, Material coreMat, Material smokeMat, float size, float trailTime, float trailWidth)
-        {
-            var fl = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            fl.name = "AngelWingFlare";
-            fl.transform.position = pos;
-            fl.transform.localScale = Vector3.one * size;
-            Destroy(fl.GetComponent<Collider>());
-            fl.GetComponent<MeshRenderer>().sharedMaterial = coreMat;
-
-            var tr = fl.AddComponent<TrailRenderer>();
-            tr.time = trailTime;
-            tr.startWidth = trailWidth;
-            tr.endWidth = trailWidth * 1.85f;
-            tr.sharedMaterial = smokeMat;
-            tr.startColor = new Color(1.0f, 0.94f, 0.78f, 0.85f);
-            tr.endColor = new Color(0.75f, 0.80f, 0.88f, 0.0f);
-
-            var rb = fl.AddComponent<Rigidbody>();
-            rb.useGravity = true;
-            rb.linearDamping = 1.15f;
-            rb.linearVelocity = velocity;
-            Destroy(fl, trailTime + 1.2f);
-        }
-    }
-
-    public class HomingMissile : MonoBehaviour
-    {
-        public VoxelTarget Target;
-        public float Speed = 135f;
-        private float _life = 4.5f;
-
-        private void Update()
-        {
-            _life -= Time.deltaTime;
-            if (_life <= 0f) { Destroy(gameObject); return; }
-
-            if (Target != null && Target.IsAlive)
-            {
-                Vector3 toTarget = (Target.transform.position - transform.position).normalized;
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(toTarget), 190f * Time.deltaTime);
-                if ((Target.transform.position - transform.position).sqrMagnitude < 36f)
-                {
-                    Target.TakeDamage(45f);
-                    Destroy(gameObject);
-                    return;
-                }
-            }
-            transform.position += transform.forward * (Speed * Time.deltaTime);
         }
     }
 }

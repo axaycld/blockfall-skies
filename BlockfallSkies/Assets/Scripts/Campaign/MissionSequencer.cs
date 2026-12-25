@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace BlockfallSkies
@@ -35,8 +34,6 @@ namespace BlockfallSkies
         public MissionCheckpoint Checkpoint { get; private set; }
         public int Retries { get; set; }
 
-        public event Action<int, MissionMode> OnBeatChanged;
-
         public void StartMission()
         {
             BeatIndex = 0;
@@ -47,10 +44,15 @@ namespace BlockfallSkies
             SetBeat(0, MissionMode.Cutscene, "");
         }
 
+        /// <summary>Ends the timeline. Also leaves cutscene mode, which would otherwise keep the player invulnerable.</summary>
         public void StopMission()
         {
             IsRunning = false;
+            CurrentMode = MissionMode.Play;
         }
+
+        /// <summary>Restarts the timeline after a failure so a restored checkpoint can progress.</summary>
+        public void Resume() => IsRunning = true;
 
         public void SaveCheckpoint(int beatIndex, Vector3 pos, Quaternion rot, float speed, int objHp, float timer)
         {
@@ -66,8 +68,6 @@ namespace BlockfallSkies
             };
         }
 
-        public void ClearCheckpoint() => Checkpoint = default;
-
         public void SetBeat(int index, MissionMode mode, string objective)
         {
             BeatIndex = index;
@@ -79,11 +79,9 @@ namespace BlockfallSkies
             if (player != null)
             {
                 player.SetMissionPermissions(
-                    allowControl: mode != MissionMode.Cutscene,
-                    allowWeapons: mode == MissionMode.Combat);
+                    control: mode != MissionMode.Cutscene,
+                    weapons: mode == MissionMode.Combat);
             }
-
-            OnBeatChanged?.Invoke(index, mode);
         }
 
         public void SetObjective(string objective)

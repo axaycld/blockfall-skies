@@ -57,28 +57,29 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 
 ### Mission 1: Night Freight (Cargo plane, no weapons)
 - **Beat 0 (Cutscene):** Sweeping night view of Valmora's glowing towers and the floating Lattice citadels beaming cyan power below. Tower clears Freight Two-Six for approach to District Four.
-- **Beat 1 (Play, FTUE):** Parked on the auxiliary strip. Player throttles up and takes off, then flies through **3 light rings** with live control prompts (`Pitch/Roll`, `Yaw`, `Boost/Brake`).
+- **Beat 1 (Play, FTUE):** Parked on the auxiliary strip. Player throttles up and takes off, then flies through a **10-gate freight corridor** with live control prompts (`Pitch/Roll`, `Yaw`, `Boost/Brake`).
 - **Beat 2 (In-Flight Mystery):** Tower frantically calls *Valkyrie Wing* for scramble orders, and gets dead silence. Someone moved the alert fighters south two hours ago.
 - **Beat 3 (Cutscene):** Camera frames Kite's cargo plane and the nearest Lattice citadel as it slowly bleeds from cyan to crimson red. Tower cuts out: *"All aircraft, we've lost the grid. District Four is dark. Stand by!"* City windows shut off district by district.
-- **Beat 4 (Cutscene & Play):** A massive **Korrin Siege Cruiser** emerges overhead, tracking Kite and raining incendiary bombs over the city. Player weaves through the falling fire.
-- **Beat 5 (Cutscene & Play):** A **4-drone Korrin swarm** locks onto Kite. Varga cuts in on an unencrypted emergency channel: *"Unknown freighter, drop to the rooftops! Do it now!"* Player survives 30 seconds below `38m` between the darkened towers, dodging drone fire.
+- **Beat 4 (Cutscene & Play):** A massive **Korrin Siege Cruiser** emerges overhead, tracking Kite and raining incendiary bombs over the city. Player stays below the `180 m` radar ceiling and weaves through the falling fire.
+- **Beat 5 (Cutscene & Play):** A Korrin drone swarm locks onto Kite in three stages (**8 drones** in all) as a storm rolls in with rain and lightning. Varga cuts in on an unencrypted emergency channel: *"Unknown freighter, drop to the rooftops! Do it now!"* Player survives until help arrives, weaving over the darkened rooftops and dropping flares.
 - **Beat 6 (Rescue Cutscene & Debrief):** Two Patchwork Squadron fighters swoop in, firing cyan bursts to shatter the swarm. One crippled drone clips Kite's right wing and lodges there, humming a faint `04-17` pulse. Varga briefs the loss: Valmora's grid is down, 41 alert pilots are gone, and Kite is flying a fighter tomorrow.
 
 ### Mission 2: Highway Runway (First patchwork fighter)
 - **Beat 0 (Multi-Shot Setup Cutscene):** Daybreak on Highway Nine. Wide shot of the petrol-station base, Anvil's fuel truck, and two parked patchwork jets. Mechanics have bolted salvaged fighter wings onto Kite's cargo cockpit, leaving the humming Korrin core sealed in the right wing. Anvil confronts Varga about letting a "box hauler" fly, and reveals his brother Teo was lost on a Lattice platform.
 - **Beat 1 (Takeoff Cutscene):** Kite's patchwork fighter accelerates down Highway Nine and lifts off into the dawn sky before handing control to the player.
-- **Beat 2 (Combat, Gun & Missile Test):** Destroy **6 target balloons** while Pip and Anvil banter on comms.
-- **Beat 3 (Combat, Wave 1):** **8 Korrin scout drones** probe the highway. Pip names the lead contact *Gerald*. Anvil snaps at Pip to stop naming them, then pauses when Kite pulls a high-G canyon turn that no freight pilot should know.
-- **Beat 4 (Combat, Wave 2):** **6 attackers** (2 gunships, 4 drones) dive on Anvil's fuel truck at the north end of the strip. During the dogfight, a stray unencrypted Korrin burst leaks across the channel: *"Keep the Valmoran tech alive. Nobody else can fix the northern heaters."* Anvil freezes on comms.
-- **Beat 5 (Combat, Wave 3):** **5 heavy Korrin bombers** fly straight for the highway runway. If the strip takes **3 hits**, the mission fails.
+- **Beat 2 (Combat, Gun & Missile Test):** Destroy **8 target balloons** while Pip and Anvil banter on comms.
+- **Beat 3 (Combat, Wave 1):** **12 Korrin scout drones** and 2 radar jammers probe the highway. Pip names the lead contact *Gerald*. Anvil snaps at Pip to stop naming them, then pauses when Kite pulls a high-G canyon turn that no freight pilot should know.
+- **Beat 4 (Combat, Wave 2):** **10 attackers** dive on Anvil's fuel truck at the north end of the strip. During the dogfight, a stray unencrypted Korrin burst leaks across the channel: *"Keep the Valmoran tech alive. Nobody else can fix the northern heaters."* Anvil freezes on comms.
+- **Beat 5 (Combat, Wave 3):** **8 heavy Korrin bombers and 6 escorts** fly straight for the highway runway. If the strip takes **5 hits**, the mission fails.
+- **Beat 5b (Combat, Wave 4):** **Rebuilders and command craft** (9 in all) re-form in mid-air. Break their armour, then shatter the exposed core.
 - **Beat 6 (Ending Cutscene):** Anvil admits Kite saved his fuel truck (*"Don't get used to thanks."*). Varga orders an immediate midnight sortie: St. Orsa's hospital generator is nearly empty.
 
 ### Mission 3: Candle Run (Escort & The First Surprise)
 - **Beat 0 (Setup Cutscene):** St. Orsa's Hospital sits dark on the northern ridge. Four fuel trucks wait on an unlit mountain road.
 - **Beat 1 (Play):** Fly low and drop **flares** (`R` / `X`) to light the road turns for the convoy drivers.
-- **Beat 2 (Combat):** **4 attack helicopters** ambush from between buildings along the road.
-- **Beat 3 (Combat):** **5 Korrin drones** target the mountain bridge ahead of the trucks.
-- **Beat 4 (Combat, Mini-Boss):** A **Heavy Korrin Gunship** blocks the hospital approach. Player destroys its engines.
+- **Beat 2 (Combat):** **14 attack helicopters and AA guns** ambush the convoy along the road.
+- **Beat 3 (Combat):** **10 Korrin drones and 3 rebuilders** target the St. Orsa gorge bridge ahead of the trucks, then **6 rebuilders and 6 interceptors** hit the ridge road.
+- **Beat 4 (Combat, Mini-Boss):** A **Heavy Korrin Gunship** blocks the hospital approach. Player strips its four turrets, then its engines, then the exposed core.
 - **Beat 5 (Cliffhanger Cutscene):** Hospital windows flare bright gold as the trucks arrive. Then, behind the hospital, **the shattered gunship's blocks twitch and pull back together** as a colossal **Korrin Carrier** rises out of the clouds, glowing with Lattice energy. Pip goes quiet: *"I don't have a name for that one."*
 
 ---
@@ -95,3 +96,12 @@ You are **Kite**, a civilian freight pilot who flew through the opening strike t
 - **Mission 8: The Defector:** Drenn defects on open comms because the Lattice has exceeded its repair limit and is now cannibalizing Korrin planes. Rescue Dr. Vale's evac shuttle from grabbing block-arms. Drenn hands Anvil Teo's technician badge: *"He fixed our heaters at the northern garrison. He was alive on Sunday."*
 - **Mission 9: Every Wing:** Varga reads all 41 lost pilots' names aloud before launch. Break 3 shield pylons, fight voxel copies of past bosses, and choose to save Anvil or the Korrin defector tanker (saving both is possible with a fast clear; if Anvil is forced to eject, he is grounded for Mission 10).
 - **Mission 10: Hollow Sun (Finale):** Fly into the central Lattice core tunnel as walls assemble ahead. Vale guides the squadron through 4 thermal locks using the `04-17` codes. Core heat scrambles missiles, forcing a direct gun run on the beating core, followed by an unarmed full-throttle escape as the platform collapses. Pip spots one battered, mismatched plane clearing the smoke: *"New contact. Very ugly, lots of odd blocks. I'm calling it Kite."*
+
+---
+
+## Art Direction
+- **Voxel art at life-size scale.** Everything is built from blocks, but dimensions are real: fighters use blocks of about 0.2 m, buildings 0.5 m window pixels on a 1 m grid, hills 24 m x 8 m terraces, and a street grid of 130 x 100 m.
+- **Patchwork look:** Kite's fighter is plated in mismatched grey, white, red, olive and ochre panels with seams, rivets and orange afterburners. Freighters wear pixel camouflage.
+- **Cinematic air:** sky, clouds, smoke, rain and lightning stay soft and natural so the blocks stand out. Explosions throw block debris.
+- **Citadels:** cyan beams mean Valmora holds them, red means Korrin does.
+- Models are generated by `Tools/build_models.py` in headless Blender.

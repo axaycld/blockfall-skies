@@ -1,0 +1,34 @@
+using UnityEngine;
+
+namespace BlockfallSkies
+{
+    /// <summary>Friendly fighter: holds formation, and breaks off to attack nearby contacts in combat.</summary>
+    public class Wingman : MonoBehaviour
+    {
+        private Vector3 _slot; private float _fire, _task; private EnemyCraft _prey; private Transform _body; private float _speed = 175f, _roll;
+        public Vector3 Velocity => transform.forward * _speed;
+
+        public static Wingman Spawn(string callsign, Vector3 slot)
+        {
+            var p = GameLoopManager.Instance.Player.transform; var go = new GameObject("Wingman_" + callsign); go.transform.SetPositionAndRotation(p.TransformPoint(slot), p.rotation); var w = go.AddComponent<Wingman>(); w._slot = slot; w._body = Dress(go.transform).transform; w._task = Random.Range(4f, 9f); return w;
+        }
+
+        public static GameObject Dress(Transform parent)
+        {
+            var b = Models.Spawn("Squadron_Fighter", parent, Livery.Valmora); foreach (float x in new[] { -.74f, .74f }) Models.AddFlame(b.transform, new Vector3(x, 0f, -8.4f), .42f, 5f, new Color(.45f, .65f, 1f));
+            Models.AddTrail(parent, new Vector3(0f, 0f, -8f), 1.2f, .5f, 2f, new Color(1f, 1f, 1f, .25f), new Color(1f, 1f, 1f, 0f)); return b;
+        }
+
+        private void Update()
+        {
+            var gm = GameLoopManager.Instance; float dt = Time.deltaTime; if (gm.State != LoopState.Playing || dt <= 0f) return; var pl = gm.Player; _task -= dt; bool combat = gm.CombatActive;
+            if (_prey != null && (!_prey.IsAlive || _task <= 0f || !combat)) { _prey = null; _task = Random.Range(5f, 9f); }
+            if (_prey == null && combat && _task <= 0f) { float best = 2600f; foreach (var t in gm.Targets) if (t != null && t.IsAlive && t != pl.CurrentTarget && t.Kind != CraftKind.Balloon) { float d = Vector3.Distance(t.transform.position, transform.position); if (d < best) { best = d; _prey = t; } } _task = _prey != null ? Random.Range(9f, 14f) : 3f; }
+            Vector3 goal = _prey != null ? Guns.Lead(transform.position, Velocity, _prey.transform.position, _prey.Velocity) : pl.transform.TransformPoint(_slot) + pl.Velocity * .8f; Vector3 to = goal - transform.position; float dist = to.magnitude;
+            Vector3 want = _prey == null && dist < 260f ? Vector3.Slerp(pl.transform.forward, to.normalized, dist / 520f) : to.normalized; if (transform.position.y < World.Surface(transform.position + transform.forward * 250f) + 90f) want += Vector3.up * .8f;
+            float yaw = Vector3.SignedAngle(transform.forward, want, Vector3.up); transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(want), 62f * dt); _roll = Mathf.Lerp(_roll, _prey == null && dist < 200f ? Mathf.DeltaAngle(0f, pl.transform.eulerAngles.z) : Mathf.Clamp(-yaw * 2f, -75f, 75f), 3f * dt); _body.localRotation = Quaternion.Euler(0f, 0f, _roll);
+            float along = Vector3.Dot(pl.transform.TransformPoint(_slot) - transform.position, pl.transform.forward); _speed = Mathf.Lerp(_speed, _prey != null ? (dist < 500f ? 150f : 250f) : Mathf.Clamp(pl.Speed + along * .6f, 60f, 380f), 2f * dt); transform.position += transform.forward * (_speed * dt);
+            _fire -= dt; if (_prey != null && dist < 1000f && Vector3.Angle(transform.forward, to) < 4f && _fire <= 0f) { _fire = Random.value < .12f ? 1.6f : .09f; Guns.Fire(transform.position + transform.forward * 9f, (transform.forward + Random.insideUnitSphere * .012f).normalized * Guns.Muzzle + Velocity, 1.2f, false); }
+        }
+    }
+}

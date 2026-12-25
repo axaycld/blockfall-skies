@@ -1,0 +1,167 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace BlockfallSkies
+{
+    public enum Livery { Civil, Freighter, Valmora, Korrin, Patchwork }
+
+    /// <summary>Loads the Blender-built models and binds their named material slots to shared materials.</summary>
+    public static class Models
+    {
+        private static readonly Dictionary<string, Material> Mats = new();
+        private static readonly Dictionary<string, Mesh> Meshes = new();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() { Mats.Clear(); Meshes.Clear(); }
+
+        private static Color C(string hex) => Palette.Hex(hex).linear.gamma;
+
+        public static Material Mat(string slot, Livery livery = Livery.Civil)
+        {
+            string key = slot + livery;
+            if (Mats.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(Shader.Find("BlockfallSkies/Surface")) { name = key };
+            void Set(string hex, float metal, float smooth, float panel, float wear)
+            {
+                m.SetColor("_BaseColor", C(hex)); m.SetFloat("_Metallic", metal); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Panel", panel); m.SetFloat("_Wear", wear);
+            }
+            void Camo(string hex, float freq) { var c = C(hex); c.a = freq; m.SetColor("_Color2", c); m.SetFloat("_Camo", 1f); }
+            void Glow(Color c, float k) { Set("#101010", 0f, .5f, 0f, 0f); m.SetColor("_BaseColor", c * .3f); m.SetColor("_Emission", c.linear * k); }
+            if (livery == Livery.Patchwork && slot is "Paint" or "Paint2" or "RedPaint") { Set("#8B949C", .1f, .42f, 1f, .35f); m.SetFloat("_Patch", 1f); return Mats[key] = m; }
+            switch (slot)
+            {
+                case "Paint":
+                    if (livery == Livery.Freighter) { Set("#5F6650", .05f, .25f, 1f, .35f); Camo("#363D2B", .30f); }
+                    else if (livery == Livery.Valmora) { Set("#8B949C", .25f, .45f, 1.1f, .35f); Camo("#69737E", .28f); }
+                    else if (livery == Livery.Korrin) { Set("#3A3E44", .3f, .42f, 1.4f, .4f); Camo("#2A2D33", .2f); }
+                    else Set("#6B737B", .15f, .35f, 6f, .45f);
+                    break;
+                case "Paint2":
+                    if (livery == Livery.Korrin) Set("#6E1F1B", .2f, .42f, 1.4f, .4f);
+                    else if (livery == Livery.Freighter) Set("#77684A", .1f, .35f, 1.2f, .4f);
+                    else if (livery == Livery.Valmora) Set("#A8632F", .15f, .38f, .9f, .5f);
+                    else Set("#5A5F63", .2f, .35f, 5f, .5f);
+                    break;
+                case "Metal": Set("#8E9194", .85f, .55f, livery == Livery.Civil ? 3f : .8f, .4f); break;
+                case "Dark": Set("#17191C", .2f, .35f, 0f, .2f); break;
+                case "Rubber": Set("#0C0C0D", 0f, .2f, 0f, .3f); break;
+                case "Glass": Set("#0A1016", .5f, .94f, 0f, 0f); break;
+                case "White": Set("#C9CAC6", .05f, .45f, livery == Livery.Civil ? 4f : 0f, .35f); break;
+                case "RedPaint": Set("#8C1F18", .05f, .42f, livery == Livery.Civil ? 4f : 1f, .4f); break;
+                case "Yellow": Set("#C48A1C", .05f, .4f, 0f, .4f); break;
+                case "Blue": Set("#1F4670", .05f, .4f, 4f, .4f); break;
+                case "Concrete": Set("#77756F", 0f, .15f, 4f, .5f); break;
+                case "Grass": Set("#2F6A25", 0f, .1f, 0f, .2f); break;
+                case "Leaf": Set("#47672A", 0f, .12f, 0f, 0f); m.SetFloat("_Leafy", 1f); break;
+                case "Bark": Set("#3D3126", 0f, .1f, 0f, .5f); break;
+                case "Road": Set("#303235", 0f, .12f, 0f, .4f); break;
+                case "EmRed": Glow(new Color(1f, .10f, .05f), 3.2f); break;
+                case "EmGreen": Glow(new Color(.1f, 1f, .35f), 6f); break;
+                case "EmCyan": Glow(new Color(.25f, .75f, 1f), 7f); break;
+                case "EmWhite": Glow(new Color(1f, .97f, .9f), 6f); break;
+                case "EmRing": Glow(new Color(.3f, .85f, 1f), 3.5f); break;
+                default: Glow(new Color(1f, .74f, .30f), 2.6f); break;
+            }
+            return Mats[key] = m;
+        }
+
+        public static GameObject Spawn(string model, Transform parent = null, Livery livery = Livery.Civil)
+        {
+            var prefab = Resources.Load<GameObject>("Models/" + model);
+            if (prefab == null) { Debug.LogError($"Model '{model}' is missing. Run Tools/build_models.py."); return new GameObject(model); }
+            var go = Object.Instantiate(prefab, parent, false);
+            go.name = model;
+            foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                var src = r.sharedMaterials;
+                for (int i = 0; i < src.Length; i++) src[i] = Mat(src[i] != null ? src[i].name.Split('.', ' ')[0] : "Paint", livery);
+                r.sharedMaterials = src;
+            }
+            return go;
+        }
+
+        public static GameObject Place(string model, Vector3 pos, float yaw = 0f, bool solid = true, float scale = 1f)
+        {
+            var go = Spawn(model);
+            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.localScale *= scale;
+            if (solid) Solids.Add(BoundsOf(go));
+            return go;
+        }
+
+        public static Bounds BoundsOf(GameObject go)
+        {
+            var rs = go.GetComponentsInChildren<Renderer>();
+            var b = rs.Length > 0 ? rs[0].bounds : new Bounds(go.transform.position, Vector3.one);
+            foreach (var r in rs) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        public static Material FxMat(int shape, bool additive, Color colour, bool lit = false)
+        {
+            string key = $"fx{shape}{additive}{colour}{lit}";
+            if (Mats.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(Shader.Find("BlockfallSkies/Fx"));
+            m.SetFloat("_Shape", shape); m.SetFloat("_Lit", lit ? 1f : 0f); m.SetColor("_Color", colour);
+            m.SetFloat("_Dst", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            return Mats[key] = m;
+        }
+
+        /// <summary>Open cone along -z (exhaust) or cylinder along +y (energy column), with uv.y running along it.</summary>
+        public static Mesh Tube(bool alongY, float r0, float r1)
+        {
+            string key = $"tube{alongY}{r0}{r1}";
+            if (Meshes.TryGetValue(key, out var mesh) && mesh != null) return mesh;
+            const int n = 28;
+            var v = new List<Vector3>(); var nn = new List<Vector3>(); var uv = new List<Vector2>(); var c = new List<Color>(); var t = new List<int>();
+            for (int i = 0; i <= n; i++)
+            for (int k = 0; k < 2; k++)
+            {
+                float a = i * Mathf.PI * 2f / n, r = k == 0 ? r0 : r1; var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                v.Add(alongY ? d * r + Vector3.up * k : new Vector3(d.x * r, d.z * r, -k)); nn.Add(alongY ? d : new Vector3(d.x, d.z, 0f)); uv.Add(new Vector2((float)i / n, k)); c.Add(Color.white);
+                if (i < n && k == 0) { int o = i * 2; t.AddRange(new[] { o, o + 1, o + 2, o + 2, o + 1, o + 3 }); }
+            }
+            mesh = new Mesh { name = key }; mesh.SetVertices(v); mesh.SetNormals(nn); mesh.SetUVs(0, uv); mesh.SetColors(c); mesh.SetTriangles(t, 0); mesh.RecalculateBounds();
+            return Meshes[key] = mesh;
+        }
+
+        public static Mesh Ring(float R, float r)
+        {
+            string key = $"ring{R}{r}";
+            if (Meshes.TryGetValue(key, out var mesh) && mesh != null) return mesh;
+            const int n = 72, m = 10;
+            var v = new List<Vector3>(); var nn = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>();
+            for (int i = 0; i <= n; i++)
+            for (int j = 0; j <= m; j++)
+            {
+                float a = i * Mathf.PI * 2f / n, b = j * Mathf.PI * 2f / m; var rad = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f); var nm = rad * Mathf.Cos(b) + Vector3.forward * Mathf.Sin(b);
+                v.Add(rad * R + nm * r); nn.Add(nm); c.Add(Color.white);
+                if (i < n && j < m) { int o = i * (m + 1) + j; t.AddRange(new[] { o, o + m + 1, o + 1, o + 1, o + m + 1, o + m + 2 }); }
+            }
+            mesh = new Mesh { name = key }; mesh.SetVertices(v); mesh.SetNormals(nn); mesh.SetColors(c); mesh.SetTriangles(t, 0); mesh.RecalculateBounds();
+            return Meshes[key] = mesh;
+        }
+
+        public static MeshRenderer AddMesh(Transform parent, string name, Mesh mesh, Material mat, Vector3 pos, Vector3 scale, bool shadows = false)
+        {
+            var go = new GameObject(name); go.transform.SetParent(parent, false); go.transform.localPosition = pos; go.transform.localScale = scale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
+            r.shadowCastingMode = shadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            return r;
+        }
+
+        /// <summary>Afterburner flame. Scale its z to change length.</summary>
+        public static Transform AddFlame(Transform parent, Vector3 pos, float radius, float length, Color colour) =>
+            AddMesh(parent, "Flame", Tube(false, 1f, .15f), FxMat(4, true, colour * 3f), pos, new Vector3(radius, radius, length)).transform;
+
+        public static TrailRenderer AddTrail(Transform parent, Vector3 pos, float time, float w0, float w1, Color c0, Color c1, bool additive = false)
+        {
+            var go = new GameObject("Trail"); go.transform.SetParent(parent, false); go.transform.localPosition = pos;
+            var tr = go.AddComponent<TrailRenderer>();
+            tr.time = time; tr.startWidth = w0; tr.endWidth = w1; tr.minVertexDistance = 2f; tr.startColor = c0; tr.endColor = c1;
+            tr.sharedMaterial = FxMat(2, additive, Color.white, !additive); tr.shadowCastingMode = ShadowCastingMode.Off;
+            return tr;
+        }
+    }
+}

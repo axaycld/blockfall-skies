@@ -1,0 +1,71 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BlockfallSkies
+{
+    /// <summary>The player's aircraft: model, propellers or afterburners, and sectional damage that shows and affects handling.</summary>
+    public class Airframe : MonoBehaviour
+    {
+        private const float Total = 20f;
+        private float _body, _left, _right, _engine, _bodyMax, _wingMax, _engineMax, _smoke; private GameObject _model; private readonly List<Transform> _props = new(), _flames = new(); private readonly List<Material> _mats = new(); private TrailRenderer _tl, _tr; private GameObject _gear; private Light _fill; private bool _cargo, _dead;
+        public float LeftWingRatio => _left / _wingMax; public float RightWingRatio => _right / _wingMax; public float EngineRatio => _engine / _engineMax; public float IntegrityRatio => Mathf.Clamp01((_body + _left + _right + _engine) / (_bodyMax + 2f * _wingMax + _engineMax));
+        public bool IsDestroyed => _dead; public float LastHitTime { get; private set; } = -99f; public Vector3 LastHitDir { get; private set; }
+
+        private void Awake() => Build(false);
+        public void BuildFighter() => Build(false);
+        public void BuildFreighter() => Build(true);
+
+        private void Build(bool cargo)
+        {
+            if (_model != null) Destroy(_model); _props.Clear(); _flames.Clear(); foreach (var m in _mats) Destroy(m); _mats.Clear(); if (_tl != null) { Destroy(_tl.gameObject); Destroy(_tr.gameObject); } if (_gear != null) Destroy(_gear); _gear = null; _cargo = cargo; _dead = false;
+            _model = Models.Spawn(cargo ? "Freighter" : "Patchwork_Fighter", transform, cargo ? Livery.Freighter : Livery.Patchwork);
+            foreach (var r in _model.GetComponentsInChildren<MeshRenderer>()) { var ms = r.materials; _mats.AddRange(ms); }        // own copies, so scorching only marks this aircraft
+            if (cargo) foreach (float x in new[] { -10.2f, -5f, 5f, 10.2f }) { var p = Models.Spawn("Freighter_Prop", transform, Livery.Freighter).transform; p.SetParent(_model.transform, true); p.localPosition = new Vector3(x, 2.1f + (Mathf.Abs(x) - 5f) * .02f, 7.75f); _props.Add(p); }
+            else { foreach (float x in new[] { -.74f, .74f }) _flames.Add(Models.AddFlame(_model.transform, new Vector3(x, 0f, -8.4f), .5f, 4f, new Color(1f, .42f, .1f))); BuildGear(); }
+            float tip = cargo ? 20.2f : 6.1f, ty = cargo ? 2.85f : 0f, tz = cargo ? 1.5f : -2.6f; _tl = Models.AddTrail(transform, new(-tip, ty, tz), .8f, .12f, .5f, new Color(1f, 1f, 1f, .5f), new Color(1f, 1f, 1f, 0f)); _tr = Models.AddTrail(transform, new(tip, ty, tz), .8f, .12f, .5f, new Color(1f, 1f, 1f, .5f), new Color(1f, 1f, 1f, 0f));
+            float bonus = 1f + (GameLoopManager.Instance != null ? GameLoopManager.Instance.HullBonus : 0f), k = (cargo ? 1.25f : 1f) * bonus * Total; _bodyMax = _body = k * .4f; _wingMax = _left = _right = k * .23f; _engineMax = _engine = k * .14f; LastHitTime = -99f;
+        }
+
+        private void BuildGear()
+        {
+            _gear = new GameObject("LandingGear"); _gear.transform.SetParent(transform, false); var c = GameObject.CreatePrimitive(PrimitiveType.Cube); var cyl = c.GetComponent<MeshFilter>().sharedMesh; Destroy(c); var mesh = Instantiate(cyl); var w = new Color[mesh.vertexCount]; System.Array.Fill(w, Color.white); mesh.colors = w;
+            foreach (var p in new[] { new Vector3(0f, 0f, 4.6f), new Vector3(-1.5f, 0f, -1.6f), new Vector3(1.5f, 0f, -1.6f) }) { Models.AddMesh(_gear.transform, "Strut", mesh, Models.Mat("Metal"), p + Vector3.down * 1.05f, new Vector3(.25f, 1.1f, .25f), true); Models.AddMesh(_gear.transform, "Wheel", mesh, Models.Mat("Rubber"), p + Vector3.down * 1.62f, new Vector3(.25f, .66f, .66f), true); }
+        }
+
+        /// <summary>amount is in hull points; an undamaged aircraft has about 20.</summary>
+        public void DamageAtWorldPoint(Vector3 at, float amount)
+        {
+            var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return;
+            Vector3 l = transform.InverseTransformPoint(at); float w = _cargo ? 5f : 2f; ref float part = ref _body; if (l.x < -w) part = ref _left; else if (l.x > w) part = ref _right; else if (_cargo ? l.z > 2f && l.y > 1f : l.z < -4f) part = ref _engine;
+            float spill = Mathf.Max(0f, amount - part); part = Mathf.Max(0f, part - amount); _body = Mathf.Max(0f, _body - spill); LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
+            foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); Fx.Sparks(at, 10, 22f, gm.Player.Velocity * .7f); Sfx.Ui(Sfx.Clip.Hit, Mathf.Clamp(.25f + amount * .25f, .3f, .9f), Random.Range(.85f, 1.1f)); gm.Shake(Mathf.Clamp01(.2f + amount * .25f)); if (_body <= 0f || IntegrityRatio < .08f) Explode();
+        }
+
+        private void Explode() { _dead = true; Fx.Explosion(transform.position, 16f, transform.forward * 60f); _model.SetActive(false); if (_gear != null) _gear.SetActive(false); _tl.emitting = _tr.emitting = false; }
+
+        /// <summary>Restores up to `points` of damage, worst section first. Returns points actually repaired.</summary>
+        public float Repair(float points)
+        {
+            float left = points; void Fix(ref float v, float max) { float d = Mathf.Min(left, max - v); v += d; left -= d; } Fix(ref _body, _bodyMax); Fix(ref _engine, _engineMax); Fix(ref _left, _wingMax); Fix(ref _right, _wingMax);
+            foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); return points - left;
+        }
+
+        /// <summary>Soft moonlit fill so the player's aircraft reads against a night sky.</summary>
+        private void NightFill()
+        {
+            if (_fill == null) { _fill = new GameObject("NightFill").AddComponent<Light>(); _fill.transform.SetParent(transform, false); _fill.type = LightType.Point; _fill.color = new Color(.68f, .82f, 1f); _fill.shadows = LightShadows.None; }
+            float r = _cargo ? 34f : 17f, n = Atmosphere.Instance.Night; _fill.enabled = n > .5f; _fill.range = r * 3f; _fill.intensity = r * r * 1.5f * n; _fill.transform.localPosition = new Vector3(-r * .35f, r * .55f, -r * .85f);
+        }
+
+        public void Animate(float throttle, float g, float agl)
+        {
+            if (_dead) return; float dt = Time.deltaTime; NightFill(); for (int i = 0; i < _props.Count; i++) _props[i].Rotate(0f, 0f, (i % 2 == 0 ? 1f : -1f) * 1900f * dt, Space.Self);
+            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour;
+            float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && (_smoke -= dt) <= 0f)
+            {
+                _smoke = .03f; Vector3 p = LeftWingRatio == hurt ? new(_cargo ? -7f : -3f, _cargo ? 2f : 0f, 0f) : RightWingRatio == hurt ? new(_cargo ? 7f : 3f, _cargo ? 2f : 0f, 0f) : new(0f, 0f, _cargo ? -8f : -6f); p = transform.TransformPoint(p);
+                Fx.Smoke(p, transform.forward * 20f, _cargo ? 3.4f : 2.2f, 1.9f, new Color(.13f, .13f, .13f, .5f)); if (hurt < .25f) Fx.Fire(p, transform.forward * 60f, 1.8f, .25f);
+            }
+        }
+    }
+}
