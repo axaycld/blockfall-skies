@@ -89,29 +89,23 @@ namespace BlockfallSkies
         }
 
         // -- Radio voices ----------------------------------------------------------------------------
-        private readonly List<(float at, float bend, int vowel)> _syl = new(); private string _said; private float _t; private int _at; private float _tone = 1f; private bool _talking;
+        private readonly List<(float at, float bend, int vowel)> _syl = new(); private string _said; private float _t; private int _at; private float _tone = 1f;
 
         /// <summary>Each character has a pitch of their own. The Lattice and the voices it copied never rise or fall.</summary>
-        private static (float pitch, float lilt) Tone(SpeakerId s) => s switch { SpeakerId.Noor => (2f, 1.3f), SpeakerId.Child => (2.15f, 1.1f), SpeakerId.Pip => (1.5f, 1.5f), SpeakerId.Varga => (.92f, .5f), SpeakerId.Drenn => (1.3f, .7f), SpeakerId.Anvil => (.74f, .9f), SpeakerId.Teo => (.86f, 1.1f), SpeakerId.Vale => (.82f, .8f), SpeakerId.Driver => (.9f, .9f), SpeakerId.Tower => (1f, .4f), SpeakerId.Valkyrie => (.95f, 0f), SpeakerId.Lattice => (.52f, 0f), _ => (1f, .7f) };
+        private static (float pitch, float lilt) Tone(SpeakerId s) => s switch { SpeakerId.Noor => (1.5f, 1f), SpeakerId.Child => (1.58f, 1f), SpeakerId.Pip => (1.26f, 1f), SpeakerId.Varga => (.89f, .5f), SpeakerId.Drenn => (1.12f, .6f), SpeakerId.Anvil => (.67f, .7f), SpeakerId.Teo => (.8f, .8f), SpeakerId.Vale => (.75f, .6f), SpeakerId.Driver => (.84f, .7f), SpeakerId.Tower => (1f, .4f), SpeakerId.Valkyrie => (.94f, 0f), SpeakerId.Lattice => (.5f, 0f), _ => (1f, .7f) };
 
         private void Babble(DialogueSystem ds)
         {
             bool live = ds != null && ds.HasActiveLine; string text = live ? ds.CurrentLine.Text : null;
-            if (text != _said) { _said = text; _syl.Clear(); _at = 0; _t = 0f; if (live) { Script(text, ds.CurrentLine.Speaker, ds.CurrentLine.Duration); if (Pick(Clip.Radio) is { } open) _voice.PlayOneShot(open, .3f * RadioVolume); _talking = true; } }
-            _t += Time.deltaTime; if (!live) return; if (_at < _syl.Count) { if (_t < _syl[_at].at) return; var (_, bend, vowel) = _syl[_at++]; if (_clips.TryGetValue(Clip.Voice, out var v)) { _voice.pitch = _tone * bend; _voice.PlayOneShot(v[vowel % v.Length], .5f * RadioVolume); } }
-            else if (_talking) { _talking = false; if (Pick(Clip.Radio) is { } shut) { _voice.pitch = 1f; _voice.PlayOneShot(shut, .16f * RadioVolume); } }
+            if (text != _said) { _said = text; _syl.Clear(); _at = 0; _t = 0f; if (live) { Script(text, ds.CurrentLine.Speaker, ds.CurrentLine.Duration); if (Pick(Clip.Radio) is { } open) { _voice.pitch = 1f; _voice.PlayOneShot(open, .12f * RadioVolume); } } }
+            _t += Time.deltaTime; if (!live) return; if (_at < _syl.Count) { if (_t < _syl[_at].at) return; var (_, bend, vowel) = _syl[_at++]; if (_clips.TryGetValue(Clip.Voice, out var v)) { _voice.pitch = _tone * bend; _voice.PlayOneShot(v[vowel % v.Length], .2f * RadioVolume); } }
         }
 
-        /// <summary>One blip a syllable, resting at commas and full stops, falling at the end of a sentence and rising for a question.</summary>
+        /// <summary>A few soft notes as a line opens, one a word, then quiet so the words can be read. A question ends on a rise.</summary>
         private void Script(string text, SpeakerId who, float duration)
         {
-            var (pitch, lilt) = Tone(who); _tone = pitch; float t = .16f; bool vowel = false; var rng = new System.Random(text.GetHashCode()); int start = 0;
-            foreach (char ch in text)
-            {
-                int v = "aeiou".IndexOf(char.ToLowerInvariant(ch)); if (v >= 0) { if (!vowel) { _syl.Add((t, 1f + lilt * .09f * ((float)rng.NextDouble() * 2f - 1f) + (char.IsUpper(ch) ? .06f * lilt : 0f), v)); t += .125f; } vowel = true; continue; } vowel = false;
-                if (ch == ' ') t += .02f; else if (ch == ',') t += .14f; else if (ch is '.' or '?' or '!') { t += .16f; int n = _syl.Count; for (int k = 0; k < 2 && n - 1 - k >= start; k++) { var s = _syl[n - 1 - k]; _syl[n - 1 - k] = (s.at, s.bend + lilt * (ch == '.' ? -.09f : ch == '?' ? .16f : .07f) * (k == 0 ? 1f : .5f), s.vowel); } start = n; }
-            }
-            float room = Mathf.Max(.5f, duration - .5f); if (t > room) for (int i = 0; i < _syl.Count; i++) { var s = _syl[i]; _syl[i] = (s.at * room / t, s.bend, s.vowel); }
+            var (pitch, lilt) = Tone(who); _tone = pitch; var rng = new System.Random(text.GetHashCode()); var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries); int n = Mathf.Min(words.Length, 5); float t = .18f;
+            for (int i = 0; i < n; i++) { bool end = i == n - 1; float bend = 1f + lilt * (end ? text.EndsWith("?") ? .12f : -.1f : .07f * ((float)rng.NextDouble() * 2f - 1f)); _syl.Add((t, bend, words[i].Length)); t += .15f + .012f * Mathf.Min(words[i].Length, 8); }
         }
 
         // -- Synthesis -------------------------------------------------------------------------------
@@ -164,9 +158,8 @@ namespace BlockfallSkies
             One(Clip.Lock, 1, .1f, .4f, s => t => T(1450f, t) * Mathf.Min(1f, Mathf.Min(t * 400f, (.1f - t) * 60f))); One(Clip.Radio, 3, .13f, .4f, s => t => (s.Bp(s.N(), 1900f, .6f) + .2f * T(700f, t)) * Exp(-t * 20f));
             One(Clip.Kill, 1, .5f, .4f, s => t => (T(t < .1f ? 660f : 990f, t) + .3f * T(t < .1f ? 1320f : 1980f, t)) * Exp(-t * 6f)); One(Clip.Click, 1, .05f, .4f, s => t => T(900f, t) * Exp(-t * 90f));
 
-            // Five vowels as a buzz through two mouth resonances, squeezed into a radio's narrow band
-            var mouth = new[] { (750f, 1250f), (520f, 1850f), (330f, 2250f), (520f, 920f), (360f, 820f) };
-            _work.Add((Clip.Voice, false, Task.Run(() => { var o = new float[5][]; for (int vowel = 0; vowel < 5; vowel++) { var s = new Syn(9000 + vowel); var (f1, f2) = mouth[vowel]; var d = new float[(int)(.17f * Rate)]; for (int i = 0; i < d.Length; i++) { float t = i / (float)Rate, ph = Mathf.Repeat(t * 172f, 1f), src = (1f - 2f * ph) * .6f + s.N() * .1f, e = Mathf.Min(1f, t * 70f) * Mathf.Min(1f, (.17f - t) * 16f); d[i] = (float)Math.Tanh((s.Bp(src, f1, .22f) + .7f * s.Bp2(src, f2, .2f)) * 1.6f) * e; } o[vowel] = Level(d, .6f); } return o; })));
+            // Radio notes: rounded, almost pure tones with a soft start and a short fade, nothing buzzy
+            One(Clip.Voice, 3, .2f, .6f, s => { float f = s.R(292f, 300f); return t => (T(f, t) + .16f * T(2f * f, t) * Exp(-t * 14f)) * Mathf.SmoothStep(0f, 1f, t / .018f) * Exp(-t * 15f); });
         }
 
         private static float[] Level(float[] d, float peak) { float p = .0001f; foreach (float x in d) p = Mathf.Max(p, Mathf.Abs(x)); for (int i = 0; i < d.Length; i++) d[i] *= peak / p; return d; }
