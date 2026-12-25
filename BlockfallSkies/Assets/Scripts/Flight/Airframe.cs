@@ -7,8 +7,8 @@ namespace BlockfallSkies
     public class Airframe : MonoBehaviour
     {
         private const float Total = 20f;
-        private float _body, _left, _right, _engine, _bodyMax, _wingMax, _engineMax, _smoke; private GameObject _model; private readonly List<Transform> _props = new(), _flames = new(); private readonly List<Material> _mats = new(); private TrailRenderer _tl, _tr; private GameObject _gear; private Light _fill; private bool _cargo, _dead, _lostL, _lostR; private VoxelBody _vox;
-        public float LeftWingRatio => _left / _wingMax; public float RightWingRatio => _right / _wingMax; public float EngineRatio => _engine / _engineMax; public float IntegrityRatio => Mathf.Clamp01((_body + _left + _right + _engine) / (_bodyMax + 2f * _wingMax + _engineMax));
+        private float _body, _left, _right, _engine, _bodyMax, _wingMax, _engineMax, _smoke; private GameObject _model; private readonly List<Transform> _props = new(), _flames = new(); private readonly List<Material> _mats = new(); private BlockTrail _tl, _tr; private GameObject _gear; private Light _fill; private bool _cargo, _dead, _lostL, _lostR; private VoxelBody _vox;
+        public float LeftWingRatio => _left / _wingMax; public float RightWingRatio => _right / _wingMax; public float BodyRatio => Mathf.Clamp01(_body / _bodyMax); public float EngineRatio => _engine / _engineMax; public float IntegrityRatio => Mathf.Clamp01((_body + _left + _right + _engine) / (_bodyMax + 2f * _wingMax + _engineMax));
         /// <summary>Story scenes where the aircraft may be battered but not lost.</summary>
         public bool Guarded { get; set; }
         public bool IsDestroyed => _dead; public float LastHitTime { get; private set; } = -99f; public Vector3 LastHitDir { get; private set; }
@@ -27,8 +27,8 @@ namespace BlockfallSkies
             _vox = new VoxelBody(_model, _model.name);
             foreach (var r in _model.GetComponentsInChildren<MeshRenderer>()) { var ms = r.materials; _mats.AddRange(ms); }        // own copies, so scorching only marks this aircraft
             if (cargo) foreach (float x in new[] { -10.2f, -5f, 5f, 10.2f }) { var p = Models.Spawn("Freighter_Prop", transform, Livery.Freighter).transform; p.SetParent(_model.transform, true); p.localPosition = new Vector3(x, 2.1f + (Mathf.Abs(x) - 5f) * .02f, 7.75f); _props.Add(p); }
-            else { foreach (float x in new[] { -.74f, .74f }) _flames.Add(Models.AddFlame(_model.transform, new Vector3(x, 0f, -8.4f), .5f, 4f, new Color(1f, .42f, .1f))); BuildGear(); }
-            float tip = cargo ? 20.2f : 6.1f, ty = cargo ? 2.85f : 0f, tz = cargo ? 1.5f : -2.6f; _tl = Models.AddTrail(transform, new(-tip, ty, tz), .8f, .12f, .5f, new Color(1f, 1f, 1f, .5f), new Color(1f, 1f, 1f, 0f)); _tr = Models.AddTrail(transform, new(tip, ty, tz), .8f, .12f, .5f, new Color(1f, 1f, 1f, .5f), new Color(1f, 1f, 1f, 0f));
+            else { foreach (float x in new[] { -.74f, .74f }) _flames.Add(Models.AddFlame(_model.transform, new Vector3(x, 0f, -8.4f), .5f, 4f, new Color(1f, .42f, .1f))); }
+            float tip = cargo ? 20.2f : 6.1f, ty = cargo ? 2.85f : 0f, tz = cargo ? 1.5f : -2.6f; _tl = Models.AddTrail(transform, new(-tip, ty, tz), .8f, .12f, .5f, new Color(1f, 1f, 1f, .5f), new Color(1f, 1f, 1f, 0f)); _tr = Models.AddTrail(transform, new(tip, ty, tz), .8f, .12f, .5f, new Color(1f, 1f, 1f, .5f), new Color(1f, 1f, 1f, 0f)); foreach (var wing in new[] { _tl, _tr }) wing.transform.SetParent(_model.transform, true); _gear = LandingGear.Fit(transform, _model.transform, cargo, cargo ? Livery.Freighter : Livery.Patchwork, true).gameObject;
             float bonus = 1f + (GameLoopManager.Instance != null ? GameLoopManager.Instance.HullBonus : 0f), k = (cargo ? 1.25f : 1f) * bonus * (cargo ? 1f : Loadout.Hull) * Total; _bodyMax = _body = k * .4f; _wingMax = _left = _right = k * .23f; _engineMax = _engine = k * .14f; LastHitTime = -99f; if (!cargo) foreach (var p in Loadout.Fitted) Fit(p, false);
         }
 
@@ -48,12 +48,6 @@ namespace BlockfallSkies
                 case Part.Core: Box("Metal", 0f, 1.35f, -1.9f, 1.5f, .3f, 1.7f); Box("EmCyan", 0f, 1.95f, -1.9f, .9f, .9f, .9f); foreach (float x in new[] { -.6f, .6f }) foreach (float z in new[] { -2.5f, -1.3f }) Box("Paint2", x, 1.95f, z, .22f, 1.2f, .22f); break;
                 case Part.Fins: foreach (float s in new[] { -1f, 1f }) { Box("Paint2", s * 2f, .25f, 3.5f, 1.8f, .2f, 1.1f); Box("White", s * 3f, .25f, 3.3f, .4f, .22f, .7f); Box("Paint2", s * 5.6f, .8f, -3f, .25f, 1.5f, 1.4f); Box("White", s * 5.6f, 1.65f, -3.2f, .27f, .35f, .9f); } break;
             }
-        }
-
-        private void BuildGear()
-        {
-            _gear = new GameObject("LandingGear"); _gear.transform.SetParent(transform, false); var c = GameObject.CreatePrimitive(PrimitiveType.Cube); var cyl = c.GetComponent<MeshFilter>().sharedMesh; Destroy(c); var mesh = Instantiate(cyl); var w = new Color[mesh.vertexCount]; System.Array.Fill(w, Color.white); mesh.colors = w;
-            foreach (var p in new[] { new Vector3(0f, 0f, 4.6f), new Vector3(-1.5f, 0f, -1.6f), new Vector3(1.5f, 0f, -1.6f) }) { Models.AddMesh(_gear.transform, "Strut", mesh, Models.Mat("Metal"), p + Vector3.down * 1.05f, new Vector3(.25f, 1.1f, .25f), true); Models.AddMesh(_gear.transform, "Wheel", mesh, Models.Mat("Rubber"), p + Vector3.down * 1.62f, new Vector3(.25f, .66f, .66f), true); }
         }
 
         private Vector3 _restPos; private Quaternion _restRot; private GameObject _rested;
@@ -131,7 +125,7 @@ namespace BlockfallSkies
         public void Animate(float throttle, float g, float agl)
         {
             if (_dead) return; float dt = Time.deltaTime; NightFill(); for (int i = 0; i < _props.Count; i++) _props[i].Rotate(0f, 0f, (i % 2 == 0 ? 1f : -1f) * 1900f * dt, Space.Self);
-            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour || !_cargo && throttle > .93f && agl > 30f; Buffet(throttle, agl); float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
+            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * (1f + .5f * dt * (Mathf.PerlinNoise(Time.time * 6f, 3f) - .5f) * 12f); f.localScale = s; } bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour || !_cargo && throttle > .93f && agl > 30f; Buffet(throttle, agl); float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
             Vapour(_cargo ? 0f : pull);
             float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && agl > 4f && (_smoke -= dt) <= 0f)
             {

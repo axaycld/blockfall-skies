@@ -64,16 +64,16 @@ namespace BlockfallSkies
 
         private void BuildSettings(Transform t)
         {
-            var p = Ui.Panel(t, "Card", Vector2.zero, new(980, 820), null, null, true).transform; Ui.Pixel(p, "SETTINGS", new(0, 340), 7f, Ui.Gold); float y = 240f;
+            var p = Ui.Panel(t, "Card", Vector2.zero, new(980, 900), null, null, true).transform; Ui.Pixel(p, "SETTINGS", new(0, 385), 7f, Ui.Gold); float y = 290f;
             void Slide(string s, Func<float> get, Action<float> set)
             {
                 var row = Ui.Place<Image>(p, s, new(0, y), new(860, 56)); row.color = new Color(1f, 1f, 1f, .03f); row.raycastTarget = true; var k = row.gameObject.AddComponent<PixelSlider>(); k.transition = Selectable.Transition.None; k.Label = Ui.Pixel(row.transform, s, new(-410, 0), 3f, Ui.White, 0f); k.Bar = Ui.Place<HudLines>(row.transform, "Bar", new(240, 0), new(320, 40)); k.Get = get; k.Set = v => { set(v); Sfx.SaveVolumes(); }; _refresh += k.Paint; _first[4] ??= row.gameObject; y -= 68f;
             }
             Slide("MUSIC", () => Sfx.MusicVolume, v => Sfx.MusicVolume = v); Slide("EFFECTS", () => Sfx.EffectsVolume, v => Sfx.EffectsVolume = v); Slide("RADIO", () => Sfx.RadioVolume, v => Sfx.RadioVolume = v); y -= 14f;
-            void Flip(string s, Func<bool> get, Action<bool> set) { PixelButton b = null; b = Ui.Btn(p, "", new(0, y), new(860, 58), () => { set(!get()); Refresh(); }); _refresh += () => b.Label.text = $"{s}:  {(get() ? "ON" : "OFF")}"; y -= 70f; }
-            PixelButton level = null; level = Ui.Btn(p, "", new(0, y), new(860, 58), () => { Options.Difficulty++; Refresh(); }); _refresh += () => level.Label.text = $"DIFFICULTY:  {Options.DifficultyName}"; y -= 70f;
-            Flip("INVERT PITCH", () => Options.InvertPitch, v => Options.InvertPitch = v); Flip("CAMERA SHAKE", () => Options.Shake, v => Options.Shake = v); if (!Application.isMobilePlatform) Flip("FULL SCREEN", () => _full, v => { _full = v; Screen.fullScreenMode = v ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed; });
-            var r = Ui.Btn(p, "", new(0, y - 14f), new(860, 58), () => { if (!_erase) { _erase = true; Refresh(); return; } _erase = false; Gm.ResetCampaignFromBeginning(); Gm.ShowTitle(); }); _reset = r.gameObject; _resetLabel = r.Label; Ui.Btn(p, "BACK", new(0, -350), new(320, 62), Back, true);
+            void Flip(string s, Func<bool> get, Action<bool> set) { PixelButton b = null; b = Ui.Btn(p, "", new(0, y), new(860, 58), () => { set(!get()); Refresh(); }); _refresh += () => b.Label.text = $"{s}:  {(get() ? "ON" : "OFF")}"; y -= 66f; }
+            PixelButton level = null; level = Ui.Btn(p, "", new(0, y), new(860, 58), () => { Options.Difficulty++; Refresh(); }); _refresh += () => level.Label.text = $"DIFFICULTY:  {Options.DifficultyName}"; y -= 66f;
+            Flip("INVERT PITCH", () => Options.InvertPitch, v => Options.InvertPitch = v); Flip("CAMERA SHAKE", () => Options.Shake, v => Options.Shake = v); Flip("REDUCE FLASHING", () => Options.Calm, v => Options.Calm = v); if (!Application.isMobilePlatform) Flip("FULL SCREEN", () => _full, v => { _full = v; Screen.fullScreenMode = v ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed; });
+            var r = Ui.Btn(p, "", new(0, y - 14f), new(860, 58), () => { if (!_erase) { _erase = true; Refresh(); return; } _erase = false; Gm.ResetCampaignFromBeginning(); Gm.ShowTitle(); }); _reset = r.gameObject; _resetLabel = r.Label; Ui.Btn(p, "BACK", new(0, -392), new(320, 62), Back, true);
         }
         private bool _full;
 
@@ -88,8 +88,8 @@ namespace BlockfallSkies
                     Ui.Pixel(p, rows[i].what, new(x + 290, y), 3f, rows[i].what.StartsWith("HIGH-G") ? Ui.Gold : Ui.Soft, 0f);
                 }
             }
-            Column(-730, "KEYBOARD", ("W S", "PITCH DOWN / UP"), ("A D", "ROLL"), ("Q E", "RUDDER"), ("SHIFT CTRL", "FASTER / SLOWER"), ("C", "HIGH-G: HOLD AND PULL"), ("SPACE", "GUNS"), ("F", "MISSILE"), ("R", "FLARES"), ("TAB", "TARGET, HOLD TO WATCH"), ("ESC", "PAUSE"));
-            Column(50, "GAMEPAD", ("L-STICK", "PITCH AND ROLL"), ("LB RB", "RUDDER"), ("RT LT", "FASTER / SLOWER"), ("LT + RT", "HIGH-G: HOLD AND PULL"), ("A", "GUNS"), ("B", "MISSILE"), ("X", "FLARES"), ("Y", "TARGET, HOLD TO WATCH"), ("R-STICK", "LOOK AROUND"), ("START", "PAUSE"));
+            Column(-730, "KEYBOARD", ("W S", "PITCH DOWN / UP"), ("A D", "ROLL"), ("Q E", "RUDDER"), ("SHIFT CTRL", "FASTER / SLOWER"), ("C", "HIGH-G: HOLD AND PULL"), ("SPACE", "GUNS"), ("F", "MISSILE"), ("R", "FLARES"), ("TAB", "NEXT TARGET, HOLD: WATCH"), ("ESC", "PAUSE"));
+            Column(50, "GAMEPAD", ("L-STICK", "PITCH AND ROLL"), ("LB RB", "RUDDER"), ("RT LT", "FASTER / SLOWER"), ("LT + RT", "HIGH-G: HOLD AND PULL"), ("A", "GUNS"), ("B", "MISSILE"), ("X", "FLARES"), ("Y", "NEXT TARGET, HOLD: WATCH"), ("R-STICK", "LOOK AROUND"), ("START", "PAUSE"));
             _first[5] = Ui.Btn(p, "BACK", new(0, -385), new(320, 62), Back, true).gameObject;
         }
 

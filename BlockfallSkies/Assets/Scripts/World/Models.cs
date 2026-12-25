@@ -156,13 +156,25 @@ namespace BlockfallSkies
         public static Transform AddFlame(Transform parent, Vector3 pos, float radius, float length, Color colour) =>
             AddMesh(parent, "Flame", BlockFlame(), FxMat(4, false, colour * 2.6f), pos, new Vector3(radius, radius, length)).transform;
 
-        public static TrailRenderer AddTrail(Transform parent, Vector3 pos, float time, float w0, float w1, Color c0, Color c1, bool additive = false)
+        /// <summary>Vapour left behind a point on an aircraft, as small blocks that stay exactly where it flew. Position is in the parent's space, whatever its scale.</summary>
+        public static BlockTrail AddTrail(Transform parent, Vector3 pos, float time, float w0, float w1, Color c0, Color c1, bool additive = false)
         {
-            var go = new GameObject("Trail"); go.transform.SetParent(parent, false); go.transform.localPosition = pos;
-            var tr = go.AddComponent<TrailRenderer>();
-            tr.time = time; tr.startWidth = w0; tr.endWidth = w1; tr.minVertexDistance = 2f; tr.startColor = c0; tr.endColor = c1;
-            tr.sharedMaterial = FxMat(2, additive, Color.white, !additive); tr.shadowCastingMode = ShadowCastingMode.Off;
-            return tr;
+            var go = new GameObject("Trail"); go.transform.SetParent(parent, false); go.transform.localPosition = pos; var t = go.AddComponent<BlockTrail>(); t.Life = time; t.Size = w1; t.Tint = c0; return t;
+        }
+    }
+
+    /// <summary>Drops blocks of vapour evenly along the path of its transform, so the line bends with the turn and never twists toward the camera.</summary>
+    [DefaultExecutionOrder(200)]
+    public class BlockTrail : MonoBehaviour
+    {
+        public float Life = .8f, Size = .5f, widthMultiplier = 1f; public Color Tint = Color.white; public bool emitting = true; private Vector3 _last; private float _left; private bool _has;
+        private void OnEnable() => _has = false;
+        private void LateUpdate()
+        {
+            Vector3 p = transform.position; float dt = Time.deltaTime; if (dt <= 0f) return; float move = (p - _last).magnitude; if (!_has || !emitting || move > 90f) { _last = p; _has = true; _left = 0f; return; } if (move < .001f) return;
+            float far = CameraRig.Instance != null ? Vector3.Distance(CameraRig.Instance.Cam.transform.position, p) : 0f, size = Size * widthMultiplier, step = Mathf.Max(size * .55f, far * .004f); if (far > 3500f) { _last = p; return; } Vector3 dir = (p - _last) / move; float at = step - _left;
+            for (; at <= move; at += step) Fx.Vapour(_last + dir * at + Random.insideUnitSphere * size * .12f, size * Random.Range(.8f, 1.15f), Life, dt * (1f - at / move), Tint);
+            _left = move - (at - step); _last = p;
         }
     }
 }

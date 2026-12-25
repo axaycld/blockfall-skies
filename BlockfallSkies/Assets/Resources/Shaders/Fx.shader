@@ -27,7 +27,10 @@ Shader "BlockfallSkies/Fx"
             CBUFFER_END
             struct A { float4 p : POSITION; float4 c : COLOR; float4 uv : TEXCOORD0; float3 n : NORMAL; };
             struct O { float4 cs : SV_POSITION; float4 c : COLOR; float4 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; };
-            O V(A v) { O o; o.ws = TransformObjectToWorld(v.p.xyz); o.cs = TransformWorldToHClip(o.ws); o.c = v.c; o.uv = v.uv; o.n = TransformObjectToWorldNormal(v.n); return o; }
+            O V(A v) { O o;
+                // Every exhaust flame licks and pulses by itself, whoever flies the aircraft: longer and shorter, with swells running back
+                if (_Shape > 3.5 && _Shape < 4.5) { float t = _Time.y; v.p.z *= .92 + .10 * sin(t * 17) + .07 * sin(t * 29.3 + 1.7); v.p.xy *= 1 + .13 * sin(t * 24 - v.uv.y * 9); }
+                o.ws = TransformObjectToWorld(v.p.xyz); o.cs = TransformWorldToHClip(o.ws); o.c = v.c; o.uv = v.uv; o.n = TransformObjectToWorldNormal(v.n); return o; }
             half4 F(O i) : SV_Target
             {
                 float4 c = i.c * _Color; float2 q = i.uv * 2 - 1; float r = length(q), a;
@@ -59,7 +62,7 @@ Shader "BlockfallSkies/Fx"
                     if (_Shape < 3.5) { float n = Fbm2(float2(i.uv.x * 9, i.uv.y * 14 - _Time.y * 1.6), 3); a = pow(e, 2.6) * (.45 + .9 * n) * smoothstep(0, .05, i.uv.y) * smoothstep(1, .95, i.uv.y);
                         float2 sc = float2(i.uv.x * 14, i.uv.y * 70 + _Time.y * (1.5 + .2)); float2 si = floor(sc), sf = abs(frac(sc) - .5); float sp = step(.90, Hash21(si + 3)) * step(max(sf.x, sf.y), .10 + .16 * Hash21(si + 9)); a += sp * e * 1.2; c.rgb *= 1 + 2.5 * sp; }
                     else if (_Shape > 4.5) a = pow(e, 2) * pow(saturate(i.uv.y), 1.6) * .9;
-                    else { float k = floor(i.uv.y * 6), fl = Hash21(float2(k * 7.3 + 1, floor(_Time.y * 18))); c.rgb = lerp(c.rgb, max(c.r, max(c.g, c.b)) * float3(1, .82, .5), saturate(.6 - k * .3)) * (.65 + .5 * fl) * (1 - k * .1); a = .62 - k * .07; soft = 1; }
+                    else { float k = floor(i.uv.y * 6), fl = Hash21(float2(k * 7.3 + 1, floor(_Time.y * 7))); c.rgb = lerp(c.rgb, max(c.r, max(c.g, c.b)) * float3(1, .82, .5), saturate(.6 - k * .3)) * (.8 + .18 * fl) * (1 - k * .1); a = .62 - k * .07; soft = 1; }
                 }
                 if (_Lit > .5) c.rgb *= _AtHorizon * .9 + _AtZenith * .5 + _AtSunCol * .55 * saturate(_AtSunDir.y * 4 + .25) + .015 + (_Shape < .5 ? float3(.20, .24, .33) * _AtParams.w : 0);
                 float fogKeep = exp(-pow(distance(i.ws, _WorldSpaceCameraPos) * _AtParams.z * .8, 1.35));

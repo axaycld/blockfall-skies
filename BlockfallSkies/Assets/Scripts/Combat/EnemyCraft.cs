@@ -49,8 +49,8 @@ namespace BlockfallSkies
             if (Kind == CraftKind.Helicopter) { _rotor = Models.Spawn("Korrin_Rotor", _body, Livery.Korrin).transform; _rotor.localPosition = new Vector3(0f, 2.4f, 0f); }
             if (Rebuilds) foreach (Transform t in _body) if (t.name.StartsWith("Plate")) _plates.Add(new Plate { T = t, P = t.localPosition });
             if (nozzles != null) foreach (var n in nozzles) Models.AddFlame(_body, n, flame, 5f, new Color(1f, .4f, .2f));
-            if (Kind is CraftKind.Drone or CraftKind.Rebuilder or CraftKind.Command or CraftKind.Mimic or CraftKind.Contact) Models.AddTrail(transform, new Vector3(0f, 0f, -5f), .9f, .7f, 2.4f, new Color(1f, 1f, 1f, .22f), new Color(1f, 1f, 1f, 0f));
-            if (Kind == CraftKind.Ace) foreach (float s in new[] { -1f, 1f }) Models.AddTrail(transform, new Vector3(s * 6.2f, 0f, -2.6f), 1.8f, .5f, 1.6f, new Color(.6f, .95f, 1f, .7f), new Color(.6f, .95f, 1f, 0f), true);
+            if (Kind is CraftKind.Drone or CraftKind.Rebuilder or CraftKind.Command or CraftKind.Mimic or CraftKind.Contact) { float back = Kind is CraftKind.Mimic or CraftKind.Contact ? -9f : Kind == CraftKind.Drone ? -4f : -Radius * .8f; Models.AddTrail(transform, new Vector3(0f, 0f, back), .9f, .7f, 1.5f, new Color(1f, 1f, 1f, .3f), new Color(1f, 1f, 1f, 0f)).transform.SetParent(_body, true); }
+            if (Kind == CraftKind.Ace) foreach (float s in new[] { -1f, 1f }) Models.AddTrail(transform, new Vector3(s * 6.2f, 0f, -2.6f), 1.8f, .5f, .9f, new Color(.6f, .95f, 1f, .7f), new Color(.6f, .95f, 1f, 0f), true).transform.SetParent(_body, true);
             _way = Home; _phase = Random.Range(0f, 6f); if (_speed > 0f) transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
         }
 
@@ -74,7 +74,7 @@ namespace BlockfallSkies
             Vector3 before = transform.position;
             switch (Kind)
             {
-                case CraftKind.Node: _body.Rotate(0f, 22f * dt, 0f, Space.Self); _glass.sharedMaterial = Models.Mat(Armoured ? "EmRed" : Mathf.Repeat(Time.time, .6f) < .3f ? "EmWhite" : "EmCyan"); break;
+                case CraftKind.Node: _body.Rotate(0f, 22f * dt, 0f, Space.Self); _glass.sharedMaterial = Models.Mat(Armoured ? "EmRed" : !Options.Calm && Mathf.Repeat(Time.time, 1.2f) < .5f ? "EmWhite" : "EmCyan"); break;
                 case CraftKind.Lifeboat: case CraftKind.Contact:
                     if (Destination.HasValue) { Vector3 d = Destination.Value - transform.position; if (d.sqrMagnitude > 400f) transform.rotation = Quaternion.LookRotation(d); transform.position += transform.forward * (_speed * Cruise * dt); }
                     if (Weaves && dist < 1500f) _body.localRotation = Quaternion.Euler(0f, 0f, 38f * Mathf.Sin(Time.time * 3.2f + Home.x)) * _bodyBase; break;

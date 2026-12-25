@@ -7,7 +7,7 @@ namespace BlockfallSkies
     public class Fx : MonoBehaviour
     {
         public static Fx I { get; private set; }
-        public static bool Rain; private ParticleSystem _smoke, _fire, _spark, _tracer, _glow, _debris, _rain, _ember, _ring, _ripple, _air, _mist;
+        public static bool Rain; private ParticleSystem _smoke, _fire, _spark, _tracer, _glow, _debris, _rain, _ember, _ring, _ripple, _air, _mist, _vapour;
         private readonly List<Light> _lights = new(); private readonly List<float> _lightPower = new(); private int _nextLight;
         private class Flare { public Vector3 P, V; public float T, Life; public Vector3 Last; }
         private class Burn { public Transform On; public Vector3 P; public float T, Size, Next; }
@@ -31,6 +31,7 @@ namespace BlockfallSkies
             }
             _rain = Make("Rain", Models.FxMat(2, false, new Color(.62f, .72f, .85f, .30f)), 1500, 1f, 1f, true, .035f);
             _mist = Make("Spray", Models.FxMat(0, false, Color.white, true), 1800, .5f, 1.9f); var mm = _mist.main; mm.gravityModifier = 2.6f;
+            _vapour = Make("Vapour", Models.FxMat(0, false, Color.white, true), 7000, .75f, 1.15f);
             _air = Make("Air", Models.FxMat(2, false, new Color(.93f, .97f, 1f, .6f)), 500, 1f, 1f, true, .3f);
             for (int i = 0; i < 5; i++) { var l = new GameObject("FlashLight").AddComponent<Light>(); l.transform.SetParent(transform); l.type = LightType.Point; l.enabled = false; _lights.Add(l); _lightPower.Add(0f); }
         }
@@ -44,7 +45,7 @@ namespace BlockfallSkies
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(n == "Embers" ? new Color(1f, .22f, .05f) : Color.white, 1f) }, n == "Tracers" ? new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .9f), new GradientAlphaKey(0f, 1f) } : n is "Smoke" or "Fire" ? new[] { new GradientAlphaKey(n == "Smoke" ? .3f : 1f, 0f), new GradientAlphaKey(1f, .08f), new GradientAlphaKey(.8f, .6f), new GradientAlphaKey(0f, 1f) } : new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .08f), new GradientAlphaKey(0f, 1f) });
             col.color = g; var sz = ps.sizeOverLifetime; sz.enabled = !(n == "Tracers"); sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, s0, 0f, (s1 - s0) * 2f), new Keyframe(1f, s1)));
             if (n == "Smoke" || n == "Sparks") { var lv = ps.limitVelocityOverLifetime; lv.enabled = true; lv.drag = n == "Smoke" ? 1.4f : .6f; lv.limit = 9999f; lv.dampen = 0f; }
-            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.maxParticleSize = 5f; if (n is "Smoke" or "Fire" or "Ring" or "Ripple" or "Spray") r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent, ParticleSystemVertexStream.StableRandomX }); if (n == "Smoke") r.sortMode = ParticleSystemSortMode.Distance;
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.maxParticleSize = 5f; if (n is "Smoke" or "Fire" or "Ring" or "Ripple" or "Spray" or "Vapour") r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent, ParticleSystemVertexStream.StableRandomX }); if (n == "Smoke") r.sortMode = ParticleSystemSortMode.Distance;
             if (stretch) { r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = velScale; r.lengthScale = 1f; }
             return ps;
         }
@@ -66,6 +67,9 @@ namespace BlockfallSkies
             var ps = I.Make(name, new Material(Shader.Find("BlockfallSkies/Surface")), max, 1f, 1f); ps.GetComponent<ParticleSystemRenderer>().sharedMaterial.SetFloat("_VCol", 1f); var r = ps.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = I._debris.GetComponent<ParticleSystemRenderer>().mesh; r.alignment = ParticleSystemRenderSpace.World; var c = ps.colorOverLifetime; c.enabled = false; var z = ps.sizeOverLifetime; z.enabled = false; return ps;
         }
 
+        /// <summary>One block of a vapour trail, already a little old if the aircraft passed there earlier in the frame.</summary>
+        public static void Vapour(Vector3 p, float size, float life, float age, Color c) { if (I != null && life > age) I._vapour.Emit(new ParticleSystem.EmitParams { position = p, startSize = size, startLifetime = life - age, startColor = c }, 1); }
+
         /// <summary>A streak of air, drawn out along its velocity.</summary>
         public static void Air(Vector3 p, Vector3 v, float width, float life, float alpha) { if (I != null) I._air.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = width, startLifetime = life, startColor = new Color(1f, 1f, 1f, alpha) }, 1); }
 
@@ -80,14 +84,15 @@ namespace BlockfallSkies
         public static void Explosion(Vector3 p, float size, Vector3 drift = default, bool sound = true)
         {
             if (I == null) return; bool big = size >= 7f;
-            Glow(p, size * 4f, .09f, Color.white); Glow(p, size * 8f, .3f, new Color(1f, .62f, .28f)); if (big) Emit(I._ring, p, drift * .3f, size * 6.5f, .42f, new Color(1f, .78f, .5f, .55f));
+            bool flash = Time.time - I._lastFlash > .4f; if (flash && size >= 4f) I._lastFlash = Time.time; float soft = Options.Calm ? .25f : flash ? .6f : .3f;      // a chain of blasts may light the screen at most about twice a second
+            if (!Options.Calm && flash) Glow(p, size * 3.2f, .14f, new Color(1f, .9f, .74f, .7f)); Glow(p, size * 7f, .4f, new Color(1f, .62f, .28f) * soft); if (big) Emit(I._ring, p, drift * .3f, size * 6.5f, .42f, new Color(1f, .78f, .5f, .55f));
             Burst(p, size, drift, big ? 13 : 8); for (int i = 0; i < (big ? 3 : 1); i++) I._late.Add(new Late { P = p + Random.insideUnitSphere * size * .8f, V = drift * .4f, T = Random.Range(.07f, .34f), Size = size * Random.Range(.4f, .65f) });
             // Smoke follows the fire: it billows out after the flash, leans one way and climbs
             Vector3 lean = new(Random.Range(-1f, 1f), .5f, Random.Range(-1f, 1f)); for (int i = 0; i < (big ? 18 : 9); i++) I._late.Add(new Late { Smoke = true, P = p + Vector3.Scale(Random.insideUnitSphere, new Vector3(1.1f, .8f, 1.1f)) * size * .8f, V = drift * .3f + (Random.onUnitSphere * .9f + lean * Random.value * 1.1f + Vector3.up * .5f) * size, T = Random.Range(.12f, .7f), Size = size * Random.Range(.55f, 1.25f) });
             Sparks(p, 24, size * 8f, drift * .3f); Embers(p, big ? 44 : 14, Mathf.Clamp(size * .085f, .2f, 1.6f), drift * .5f + Vector3.up * size * .5f, size * 4.5f, new Color(1f, .72f, .3f));
             for (int i = 0; i < 16; i++) Emit(I._debris, p + Random.insideUnitSphere * size * .4f, drift * .5f + Random.onUnitSphere * size * Random.Range(1.5f, 4f) + Vector3.up * size, Mathf.Clamp(size * Random.Range(.05f, .17f), .3f, 3.5f), Random.Range(1.6f, 3.2f), new Color(.3f, .3f, .32f));
             if (big) for (int i = 0; i < 5 && I._chunks.Count < 70; i++) I._chunks.Add(new Chunk { P = p, Last = p, V = drift * .6f + Random.onUnitSphere * size * Random.Range(2.4f, 4.4f) + Vector3.up * size * 1.6f, Life = Random.Range(1.3f, 2.6f), Size = Mathf.Clamp(size * .16f, .9f, 3f) });
-            I.Flash(p, size * 26f, size * size * 160f + 2000f); if (sound) Sfx.At(Sfx.Clip.Explosion, p, Mathf.Clamp01(.35f + size * .03f), size > 14f ? .7f : Random.Range(.9f, 1.15f));
+            I.Flash(p, size * 26f, (size * size * 160f + 2000f) * soft); if (sound) Sfx.At(Sfx.Clip.Explosion, p, Mathf.Clamp01(.35f + size * .03f), size > 14f ? .7f : Random.Range(.9f, 1.15f));
         }
 
         private static void Burst(Vector3 p, float size, Vector3 drift, int n)
@@ -134,6 +139,7 @@ namespace BlockfallSkies
             return hit;
         }
 
+        private float _lastFlash = -9f;
         private void Flash(Vector3 p, float range, float power, Color? c = null) { int i = _nextLight++ % _lights.Count; _lights[i].transform.position = p; _lights[i].range = range; _lights[i].color = c ?? new Color(1f, .66f, .35f); _lights[i].enabled = true; _lightPower[i] = power; }
 
         private void Update()

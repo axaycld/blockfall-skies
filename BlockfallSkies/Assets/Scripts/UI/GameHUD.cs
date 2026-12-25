@@ -45,8 +45,8 @@ namespace BlockfallSkies
             _card = Text(_root, new(0, 300), new(1500, 260), 40, TextAlignmentOptions.Center);
             _barTop = Bar(1f); _barBot = Bar(0f);
 
-            var radio = Ui.Panel(_root, "Radio", new(0, 46), new(1100, 124), new Color(.02f, .05f, .07f, .88f), new Color(.24f, .62f, .50f), false, new(.5f, 0)); _radio = radio.gameObject;
-            _face = Ui.Place<PixelArt>(radio.transform, "Face", new(12, 0), new(100, 100), new(0, .5f)); _speaker = Ui.Pixel(radio.transform, "", new(130, -14), 3f, Color.white, 0f, new(0, 1)); _line = Text(radio.transform, new(130, -44), new(946, 72), 25, TextAlignmentOptions.TopLeft, new(0, 1)); _line.color = Color.white;
+            var radio = Ui.Panel(_root, "Radio", new(0, 40), new(1180, 150), new Color(.02f, .05f, .07f, .88f), new Color(.24f, .62f, .50f), false, new(.5f, 0)); _radio = radio.gameObject;
+            _face = Ui.Place<PixelArt>(radio.transform, "Face", new(14, 0), new(120, 120), new(0, .5f)); _speaker = Ui.Pixel(radio.transform, "", new(152, -16), 3f, Color.white, 0f, new(0, 1)); _line = Text(radio.transform, new(152, -48), new(1000, 96), 27, TextAlignmentOptions.TopLeft, new(0, 1)); _line.color = Color.white;
             var wave = new GameObject("Waveform", typeof(RectTransform)); wave.transform.SetParent(radio.transform, false); _wave = wave.AddComponent<HudLines>(); _wave.raycastTarget = false; Stretch(_wave.rectTransform);
 
             BuildTouch(); BuildPause(); BuildEnd(); BuildOffer(); _menu = gameObject.AddComponent<GameMenu>(); _menu.Build(_root); EventSystem.current.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>().deselectOnBackgroundClick = false;
@@ -106,8 +106,8 @@ namespace BlockfallSkies
         /// <summary>Three salvaged parts to choose from, below the jet so it stays in view.</summary>
         private void BuildOffer()
         {
-            _offer = Group("Offer"); Ui.Panel(_offer.transform, "HeadBack", new(0, -146), new(1390, 54)); _offerHead = Ui.Pixel(_offer.transform, "", new(0, -146), 3f, Gold);
-            for (int i = 0; i < 3; i++) { int n = i; var b = Ui.Btn(_offer.transform, "", new((i - 1) * 470f, -266), new(450, 176), () => Gm.Run.Pick(n)); _cardName[i] = b.Label; b.Label.Offset = new Vector2(0f, 54f); var back = Ui.Panel(b.transform, "Back", new(0, -26), new(426, 100), new Color(.03f, .045f, .07f, .95f), new Color(.03f, .045f, .07f, .95f)); _cards[i] = Text(back.transform, Vector2.zero, new(410, 96), 20, TextAlignmentOptions.Center); _cards[i].color = Color.white; }
+            _offer = Group("Offer"); Ui.Panel(_offer.transform, "HeadBack", new(0, -126), new(1390, 54)); _offerHead = Ui.Pixel(_offer.transform, "", new(0, -126), 3f, Gold);
+            for (int i = 0; i < 3; i++) { int n = i; var b = Ui.Btn(_offer.transform, "", new((i - 1) * 470f, -246), new(450, 176), () => Gm.Run.Pick(n)); _cardName[i] = b.Label; b.Label.Offset = new Vector2(0f, 54f); var back = Ui.Panel(b.transform, "Back", new(0, -26), new(426, 100), new Color(.03f, .045f, .07f, .95f), new Color(.03f, .045f, .07f, .95f)); _cards[i] = Text(back.transform, Vector2.zero, new(410, 96), 20, TextAlignmentOptions.Center); _cards[i].color = Color.white; }
         }
         private readonly PixelText[] _cardName = new PixelText[3];
 
@@ -132,7 +132,7 @@ namespace BlockfallSkies
         {
             var gm = Gm; var pl = gm.Player; bool playing = gm.State == LoopState.Playing, cut = gm.InCutscene, fly = playing && !cut && !gm.IsPaused, touch = pl.ActiveInput == InputDeviceType.Touch;
             _flight.SetActive(fly); _bars = Mathf.MoveTowards(_bars, playing && cut ? 1f : 0f, Time.unscaledDeltaTime / .7f); foreach (var bar in new[] { _barTop, _barBot }) { bar.SetActive(_bars > 0f); ((RectTransform)bar.transform).sizeDelta = new Vector2(0f, 96f * Mathf.SmoothStep(0f, 1f, _bars)); } _touch.SetActive(fly && touch); _pauseButton.SetActive(playing && !gm.IsPaused && touch); _pauseShade.SetActive(gm.IsPaused); _pause.SetActive(gm.IsPaused && !_menu.Overlay); if (gm.IsPaused) { _pauseRetry.GetComponent<PixelButton>().interactable = gm.IsCampaignMode && gm.Sequencer.Checkpoint.Valid; _pauseRestart.text = gm.IsRun ? "NEW RUN" : "RESTART"; } _end.SetActive(gm.State is LoopState.Won or LoopState.Lost);
-            var ds = DialogueSystem.Instance; bool talk = ds.HasActiveLine && gm.State != LoopState.Briefing && !gm.IsPaused; _radio.SetActive(talk); if (talk) { var rr = (RectTransform)_radio.transform; bool narrow = _touch.activeSelf; rr.sizeDelta = new Vector2(narrow ? 960f : 1100f, 124f); rr.anchoredPosition = new Vector2(narrow ? 30f : 0f, 46f); _line.rectTransform.sizeDelta = new Vector2(narrow ? 806f : 946f, 72f); }
+            var ds = DialogueSystem.Instance; bool talk = ds.HasActiveLine && gm.State != LoopState.Briefing && !gm.IsPaused; _radio.SetActive(talk); if (talk) { var rr = (RectTransform)_radio.transform; bool narrow = _touch.activeSelf; rr.sizeDelta = new Vector2(narrow ? 1000f : 1180f, 150f); rr.anchoredPosition = new Vector2(narrow ? 30f : 0f, 40f); _line.fontSize = narrow ? 23 : 27; _line.rectTransform.sizeDelta = new Vector2(narrow ? 836f : 1000f, 96f); }
             if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; _line.maxVisibleCharacters = ds.Shown; _face.Show(PixelArt.Face(ds.CurrentLine.Speaker)); Waveform(); }
             float ct = gm.Sequencer.BeatElapsed; string title = playing && cut ? gm.Sequencer.ObjectiveText : ""; bool roll = title.Length > 90; _card.text = title; _card.fontSize = roll ? 25 : 40; _card.color = new Color(1f, .95f, .85f, Mathf.Clamp01(ct - .8f) * Mathf.Clamp01((roll ? 24f : 6f) - ct)); _card.gameObject.SetActive(title != "" && ct < 25f);
             _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = gm.ToastText;
@@ -148,10 +148,10 @@ namespace BlockfallSkies
                 if (!on) return; _area = Ui.Group(_root, "OutOfArea"); _area.transform.SetSiblingIndex(_radio.transform.GetSiblingIndex()); _areaEdge = Ui.Group(_area.transform, "Edge").AddComponent<HudLines>(); _areaEdge.raycastTarget = false; _areaPanel = Ui.Panel(_area.transform, "Card", new(0, 262), new(820, 250), new Color(.16f, .03f, .03f, .86f), Ui.Warn);
                 _areaHead = Ui.Pixel(_areaPanel.transform, "OUT OF AREA", new(0, 84), 6f, Ui.Warn); _areaTime = Ui.Pixel(_areaPanel.transform, "", new(0, 6), 12f, Ui.White); _areaTurn = Ui.Pixel(_areaPanel.transform, "", new(0, -84), 3f, Ui.Gold);
             }
-            _area.SetActive(on); if (!on) return; bool late = pl.AreaTimer < 10f, lit = Mathf.Repeat(Time.time, late ? .4f : 1f) < (late ? .2f : .6f); Vector3 to = World.Centre - pl.transform.position; float a = Vector3.SignedAngle(Vector3.ProjectOnPlane(pl.transform.forward, Vector3.up), Vector3.ProjectOnPlane(to, Vector3.up), Vector3.up);
+            _area.SetActive(on); if (!on) return; bool late = pl.AreaTimer < 10f, lit = Options.Calm || Mathf.Repeat(Time.time, late ? .8f : 1.2f) < (late ? .5f : .8f); Vector3 to = World.Centre - pl.transform.position; float a = Vector3.SignedAngle(Vector3.ProjectOnPlane(pl.transform.forward, Vector3.up), Vector3.ProjectOnPlane(to, Vector3.up), Vector3.up);
             _areaHead.color = lit ? Ui.Warn : new Color(1f, .75f, .6f); _areaHead.SetVerticesDirty(); _areaPanel.Edge = lit ? Ui.Warn : new Color(.45f, .12f, .08f); _areaPanel.SetVerticesDirty(); _areaTime.text = $"{Mathf.CeilToInt(pl.AreaTimer)}"; _areaTime.color = late ? Ui.Warn : Ui.White; _areaTime.SetVerticesDirty();
             _areaTurn.text = Mathf.Abs(a) < 25f ? $"KEEP GOING   {pl.OutBy / 1000f:0.0} KM TO THE MAP" : a < 0f ? "<<<  TURN LEFT TO THE MAP" : "TURN RIGHT TO THE MAP  >>>";
-            _areaEdge.Begin(); Vector2 h = _root.rect.size / 2f; const float b = 40f; var c = new Color(1f, .16f, .08f, lit ? .34f : .18f); for (float x = -h.x + b / 2f; x < h.x + b; x += b) foreach (float s in new[] { -1f, 1f }) for (int i = 0; i < 1 + (int)(Mathf.PerlinNoise(x * .021f + 40f, s * 3f + 9f) * 3f); i++) _areaEdge.Rect(new(x, s * (h.y - b * (i + .5f))), new(b, b), c * new Color(1f, 1f, 1f, 1f - i * .3f));
+            _areaEdge.Begin(); Vector2 h = _root.rect.size / 2f; const float b = 40f; var c = new Color(.9f, .22f, .1f, lit ? .24f : .16f); for (float x = -h.x + b / 2f; x < h.x + b; x += b) foreach (float s in new[] { -1f, 1f }) for (int i = 0; i < 1 + (int)(Mathf.PerlinNoise(x * .021f + 40f, s * 3f + 9f) * 3f); i++) _areaEdge.Rect(new(x, s * (h.y - b * (i + .5f))), new(b, b), c * new Color(1f, 1f, 1f, 1f - i * .3f));
             for (float y = -h.y + b * 1.5f; y < h.y - b; y += b) foreach (float s in new[] { -1f, 1f }) for (int i = 0; i < 1 + (int)(Mathf.PerlinNoise(s * 5f + 20f, y * .021f + 40f) * 3f); i++) _areaEdge.Rect(new(s * (h.x - b * (i + .5f)), y), new(b, b), c * new Color(1f, 1f, 1f, 1f - i * .3f)); _areaEdge.End();
         }
 
@@ -159,7 +159,7 @@ namespace BlockfallSkies
         private void Waveform()
         {
             _wave.Begin(); Color c = new(.35f, .9f, .66f, .75f);
-            for (int i = 0; i < 24; i++) { float a = Mathf.PerlinNoise(i * .55f, Time.time * 9f), env = Mathf.Sin((i + .5f) / 24f * Mathf.PI); _wave.Rect(new(330f + i * 8f, 40f), new(5f, 5f + 5f * Mathf.Round(4f * a * env)), c); }
+            for (int i = 0; i < 24; i++) { float a = Mathf.PerlinNoise(i * .55f, Time.time * 9f), env = Mathf.Sin((i + .5f) / 24f * Mathf.PI); _wave.Rect(new(330f + i * 8f, 52f), new(5f, 5f + 5f * Mathf.Round(4f * a * env)), c); }
             _wave.End();
         }
 
@@ -184,9 +184,9 @@ namespace BlockfallSkies
             return v.z > 0f && Mathf.Abs(p.x) < s.x * .47f && Mathf.Abs(p.y) < s.y * .45f;
         }
 
-        private void Tag(Vector2 p, string s, Color c, float size = 18f)
+        private void Tag(Vector2 p, string s, Color c, float size = 20f)
         {
-            if (_tagCount == _tags.Count) _tags.Add(Text(_flight.transform, Vector2.zero, new Vector2(320f, 50f), 18f, TextAlignmentOptions.Center));
+            if (_tagCount == _tags.Count) _tags.Add(Text(_flight.transform, Vector2.zero, new Vector2(360f, 50f), 20f, TextAlignmentOptions.Center));
             var t = _tags[_tagCount++]; t.gameObject.SetActive(true); t.rectTransform.anchoredPosition = p; t.text = s; t.color = c; t.fontSize = size;
         }
 
@@ -214,7 +214,7 @@ namespace BlockfallSkies
             _objective.text = gm.IsCampaignMode ? gm.Sequencer.ObjectiveText : gm.IsRun ? gm.Run.Objective() : Skirmish(gm.Targets.FindAll(t => t != null && t.IsAlive).Count);
 
             Contacts(gm, pl, pos); Hull(gm, touch); Radar(gm, pl, touch);
-            bool missile = Missile.Inbound.Count > 0, blink = Mathf.Repeat(Time.time, .4f) < .26f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";
+            bool missile = Missile.Inbound.Count > 0, blink = Options.Calm || Mathf.Repeat(Time.time, .8f) < .56f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";
             _alert.text = blink || !missile ? alert : ""; if (missile) foreach (var m in Missile.Inbound) if (m != null) { bool on = Project(m.transform.position, out var mp); if (on) { _g.Brackets(mp, 16f, Warn, 3f); Tag(mp + Vector2.down * 30f, Dist(Vector3.Distance(m.transform.position, pos)), Warn); } else Arrow(mp, Warn, "MISSILE"); }
             float since = Time.time - gm.PlayerPlane.LastHitTime; if (since < 1f) { Vector3 l = p.InverseTransformDirection(gm.PlayerPlane.LastHitDir); float a = Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg; var c = Warn; c.a = 1f - since; _g.Arc(Vector2.zero, 190f, a - 22f, a + 22f, c, 7f); }
             for (int i = _tagCount; i < _tags.Count; i++) if (_tags[i].gameObject.activeSelf) _tags[i].gameObject.SetActive(false); _g.End();
@@ -248,7 +248,7 @@ namespace BlockfallSkies
             }
             float glow = 1f - since / .38f; if (glow <= 0f || since < 0f) return; glow *= glow; Vector3 l = CameraRig.Instance.Cam.transform.InverseTransformDirection(plane.LastHitDir); Vector2 d = new(l.x, l.y); if (d.magnitude < .3f) d = new(d.x, l.z < 0f ? -1f : 1f); d.Normalize();
             float seed = Mathf.Floor((Time.time - since) * 50f) % 97f; Vector2 hit = d * Mathf.Min(h.x / Mathf.Max(.001f, Mathf.Abs(d.x)), h.y / Mathf.Max(.001f, Mathf.Abs(d.y))); bool flank = Mathf.Abs(hit.x) > h.x - 1f; Vector2 along = flank ? Vector2.up : Vector2.right, inward = flank ? new(-Mathf.Sign(hit.x), 0f) : new(0f, -Mathf.Sign(hit.y));
-            for (int a = -11; a <= 11; a++) { float r = Rnd(a, seed), near = 1f - Mathf.Abs(a) / 12f; int deep = Mathf.RoundToInt(near * (1f + 3f * r)); for (int q = 0; q < deep; q++) { float k = 1f - q / (float)deep; _g.Rect(hit + along * (a * b) + inward * ((q + .5f) * b), new(b, b), Color.Lerp(new Color(1f, .45f, .1f), new Color(1f, .93f, .75f), k * near) * new Color(1f, 1f, 1f, glow * k * (.45f + .45f * near))); } }
+            for (int a = -11; a <= 11; a++) { float r = Rnd(a, seed), near = 1f - Mathf.Abs(a) / 12f; int deep = Mathf.RoundToInt(near * (1f + 3f * r)); for (int q = 0; q < deep; q++) { float k = 1f - q / (float)deep; _g.Rect(hit + along * (a * b) + inward * ((q + .5f) * b), new(b, b), Color.Lerp(new Color(1f, .45f, .1f), new Color(1f, .93f, .75f), k * near) * new Color(1f, 1f, 1f, glow * k * (.35f + .35f * near) * (Options.Calm ? .45f : 1f))); } }
         }
 
         private void Frame(Vector2 c) { Vector2 h = new(80f, 21f); _g.Line(c + new Vector2(-h.x, h.y), c + h, Dim); _g.Line(c + new Vector2(-h.x, -h.y), c + new Vector2(h.x, -h.y), Dim); }
@@ -270,35 +270,62 @@ namespace BlockfallSkies
             var cur = pl.CurrentTarget; _target.text = "";
             foreach (var t in gm.Targets)
             {
-                if (t == null || !t.IsAlive || t == cur) continue; Vector3 tp = t.transform.position; if (!Project(tp, out var s)) continue; float d = Vector3.Distance(tp, pos); if (d > 7000f) continue; Color c = t.IsSide ? Dim : new Color(1f, .5f, .4f, Mathf.Lerp(.85f, .3f, d / 6000f)); _g.Brackets(s, 11f, c, 1.5f);
+                if (t == null || !t.IsAlive || t == cur) continue; Vector3 tp = t.transform.position; if (!Project(tp, out var s)) continue; float d = Vector3.Distance(tp, pos); if (d > 7000f) continue; Color c = t.IsSide ? Dim : new Color(1f, .5f, .4f, Mathf.Lerp(1f, .7f, d / 6000f)); _g.Brackets(s, 14f, Rim, 6f); _g.Brackets(s, 14f, c, 3f);
             }
             if (cur == null || !cur.IsAlive) return;
             {
                 Vector3 tp = cur.transform.position; float d = Vector3.Distance(tp, pos); bool on = Project(tp, out var s), locked = pl.WeaponsAllowed && pl.HasMissileLock; Color c = locked ? Warn : Gold;
-                if (on) { float px = Mathf.Clamp(cur.Radius / d * _root.rect.height / (2f * Mathf.Tan(_cam.fieldOfView * .5f * Mathf.Deg2Rad)) * 1.3f, 20f, 130f); _g.Brackets(s, px, c, 2.5f); if (locked) _g.Circle(s, px * 1.25f, c); Tag(s + Vector2.down * (px + 18f), Dist(d), c); if (cur.CoreExposed) Tag(s + Vector2.up * (px + 20f), "CORE EXPOSED", Warn, 21f); } else Arrow(s, c, $"{cur.Label}  {Dist(d)}");
+                if (on) { float px = Mathf.Clamp(cur.Radius / d * _root.rect.height / (2f * Mathf.Tan(_cam.fieldOfView * .5f * Mathf.Deg2Rad)) * 1.3f, 20f, 130f); float bx = px + 90f * Mathf.Clamp01(1f - (Time.time - pl.SwitchedAt) / .3f); _g.Brackets(s, bx, Rim, 8.5f); _g.Brackets(s, bx, c, 4.5f); if (locked) { _g.Circle(s, px * 1.25f, Rim, 7f); _g.Circle(s, px * 1.25f, c, 3.5f); } Tag(s + Vector2.down * (px + 18f), Dist(d), c); if (cur.CoreExposed) Tag(s + Vector2.up * (px + 20f), "CORE EXPOSED", Warn, 21f); } else Arrow(s, c, $"{cur.Label}  {Dist(d)}");
                 if (d < FlightController.GunRange && pl.WeaponsAllowed && Project(Guns.Lead(pos, pl.Velocity, tp, cur.Velocity), out var lead)) { _g.Circle(lead, 9f, Gold, 2.5f); _g.Line(s, lead, new Color(1f, .86f, .42f, .35f), 1.5f); }
-                _target.text = $"<b>{cur.Label}</b>\n{Dist(d)}   ALT {tp.y:0} m\n" + (cur.CoreExposed ? "<color=#FF5533>CORE EXPOSED</color>" : locked ? "<color=#FF5533>MISSILE LOCK</color>" : cur.JamsRadar ? "JAMMING RADAR" : "TRACKING"); _target.color = Gold;
+                _target.text = $"<b>{cur.Label}</b>\n{Dist(d)}   ALT {tp.y:0} m\n" + (cur.CoreExposed ? "<color=#FF5533>CORE EXPOSED</color>" : locked ? "<color=#FF5533>MISSILE LOCK</color>" : cur.JamsRadar ? "JAMMING RADAR" : "TRACKING"); _target.color = Gold; int others = 0; foreach (var t in gm.Targets) if (t != null && t.IsAlive && t != cur) others++;
+                if (others > 0 && !_touch.activeSelf) _target.text += $"\n<size=20><color=#9FE8C8>{(pl.ActiveInput == InputDeviceType.Gamepad ? "Y" : "TAB")}: NEXT TARGET</color></size>";
             }
         }
 
+        private static readonly Color Rim = new(0f, .02f, .04f, .6f);      // dark edge so markers show against sky and city alike
+        // -- Instruments: steel frames and big pixels, like the menu ------------------------------------
+        private static readonly Color Steel = new(.44f, .53f, .63f, .95f), SteelHi = new(.66f, .75f, .84f, .95f), SteelLow = new(.24f, .30f, .38f, .95f), Glass = new(.03f, .05f, .075f, .86f), Etch = new(.55f, .68f, .80f, .20f), Bone = new(.84f, .89f, .93f);
+        private static readonly string[] JetArt = { "......B......", "......B......", ".....BBB.....", ".....BBB.....", ".....BBB.....", "....LBBBR....", "...LLBBBRR...", "..LLLBBBRRR..", ".LLLLBBBRRRR.", "LLLLLBBBRRRRR", "LLLL.BBB.RRRR", ".....EEE.....", "...EEEEEEE...", "..EEE.E.EEE.." };
+        private static readonly string[] FreighterArt = { ".......B.......", "......BBB......", "......BBB......", "..E.E.BBB.E.E..", "LLLLLLBBBRRRRRR", "LLLLLLBBBRRRRRR", "..LLLLBBBRRRR..", "......BBB......", "......BBB......", ".......B.......", ".......B.......", ".....BBBBB.....", "......BBB......" };
+
         private void Hull(GameLoopManager gm, bool touch)
         {
-            var a = gm.PlayerPlane; var pl = gm.Player; Vector2 s = _root.rect.size / 2f, c = touch ? new(s.x - 130f, s.y - 260f) : new(s.x - 130f, -s.y + 290f);
-            Color H(float r) => r > .66f ? Ink : r > .33f ? Gold : r > 0f ? Warn : new Color(.4f, .08f, .05f, .8f);
-            _g.Fill(c + new Vector2(-9, -44), c + new Vector2(-5, 48), c + new Vector2(5, 48), c + new Vector2(9, -44), H(a.IntegrityRatio)); foreach (float k in new[] { -1f, 1f }) { Color w = H(k < 0f ? a.LeftWingRatio : a.RightWingRatio); _g.Fill(c + new Vector2(k * 12f, 14f), c + new Vector2(k * 58f, -10f), c + new Vector2(k * 58f, -20f), c + new Vector2(k * 12f, -16f), w); _g.Fill(c + new Vector2(k * 11f, -34f), c + new Vector2(k * 26f, -46f), c + new Vector2(k * 26f, -52f), c + new Vector2(k * 11f, -48f), H(a.EngineRatio)); }
-            Tag(c + Vector2.up * 72f, $"HULL {a.IntegrityRatio * 100f:0}%", H(a.IntegrityRatio), 21f);
+            var a = gm.PlayerPlane; var pl = gm.Player; Vector2 s = _root.rect.size / 2f, c = touch ? new(s.x - 130f, s.y - 260f) : new(s.x - 140f, -s.y + 300f); const float w = 190f, h = 200f, b = 5f;
+            _g.Rect(c, new(w + 2f * b, h), SteelLow); _g.Rect(c, new(w, h + 2f * b), SteelLow); _g.Rect(c + new Vector2(0f, h / 2f + b / 2f), new(w, b), SteelHi); _g.Rect(c + new Vector2(-w / 2f - b / 2f, 0f), new(b, h), Steel); _g.Rect(c, new(w, h), new Color(.05f, .075f, .105f, .95f));
+            Color H(float r) => r > .66f ? Bone : r > .33f ? Gold : r > 0f ? Warn : new Color(.17f, .20f, .25f);
+            Color body = H(a.BodyRatio), left = H(a.LeftWingRatio), right = H(a.RightWingRatio), engine = H(a.EngineRatio); var art = pl.IsHeavy ? FreighterArt : JetArt; const float u = 8f; Vector2 o = c + new Vector2(-(art[0].Length - 1) * u / 2f, 78f);
+            for (int y = 0; y < art.Length; y++) for (int x = 0; x < art[y].Length; x++)
+            {
+                char k = art[y][x]; if (k == '.') continue; Color q = k == 'L' ? left : k == 'R' ? right : k == 'E' ? engine : body; float shade = k == 'E' ? .74f : y > 0 && art[y - 1][x] == '.' ? 1f : .88f; _g.Rect(o + new Vector2(x * u, -y * u), new(u + .4f, u + .4f), new Color(q.r * shade, q.g * shade, q.b * shade, 1f));
+            }
+            float all = a.IntegrityRatio; int lit = Mathf.CeilToInt(all * 10f); for (int i = 0; i < 10; i++) _g.Rect(c + new Vector2(-76.5f + i * 17f, -56f), new(13f, 10f), i < lit ? H(all) : new Color(.15f, .18f, .23f));
+            Tag(c + Vector2.down * 80f, $"HULL {all * 100f:0}%", H(all));
             string St(string n, float cd) => cd > 0f ? $"<color=#8899A0>{n}  {cd:0.0}s</color>" : $"{n}  READY"; _weapons.gameObject.SetActive(!touch); _weapons.text = (pl.WeaponsAllowed ? "GUNS  READY\n" + (pl.MissilesJammed ? "<color=#8899A0>MISSILE  JAMMED</color>" : St("MISSILE", pl.MissileCooldownRemaining)) + "\n" : (pl.CargoText ?? "UNARMED") + "\n") + St("FLARES", pl.FlareCooldownRemaining);
         }
 
+        private static readonly List<Vector2Int> RingCells = Cells(14);
+        private static List<Vector2Int> Cells(int r) { var l = new List<Vector2Int>(); for (int x = -r; x <= r; x++) for (int y = -r; y <= r; y++) if (Mathf.RoundToInt(Mathf.Sqrt(x * x + y * y)) == r && (x + y & 1) == 0) l.Add(new(x, y)); return l; }
         private void Radar(GameLoopManager gm, FlightController pl, bool touch)
         {
-            Vector2 s = _root.rect.size / 2f, c = touch ? new(-s.x + 230f, s.y - 150f) : new(-s.x + 165f, -s.y + 165f); for (int i = 0; i < 24; i++) { float a = i * 15f * Mathf.Deg2Rad, b = (i + 1) * 15f * Mathf.Deg2Rad; _g.Tri(c, c + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * RadarRadius, c + new Vector2(Mathf.Sin(b), Mathf.Cos(b)) * RadarRadius, new Color(0f, .06f, .06f, .5f)); }
-            _g.Circle(c, RadarRadius, Dim); _g.Circle(c, RadarRadius / 2f, new Color(.5f, 1f, .8f, .2f), 1.5f); float yaw = pl.transform.eulerAngles.y; Vector3 o = pl.transform.position;
-            bool Blip(Vector3 w, out Vector2 q, bool clamp) { Vector3 d = Quaternion.Euler(0f, -yaw, 0f) * (w - o); q = new Vector2(d.x, d.z) / RadarRange; bool far = q.magnitude > 1f; if (far) q = q.normalized; q = c + q * (RadarRadius - 5f); return !far || clamp; }
+            const float u = 4f; const int R = 28; Vector2 s = _root.rect.size / 2f, c = touch ? new(-s.x + 230f, s.y - 150f) : new(-s.x + 170f, -s.y + 170f);
+            void Disc(int r, System.Func<int, Color> col) { for (int y = -r; y <= r; y++) { int half = Mathf.FloorToInt(Mathf.Sqrt((r + .5f) * (r + .5f) - y * y)); _g.Rect(c + new Vector2(0f, y * u), new((half * 2 + 1) * u, u + .3f), col(y)); } }
+            Disc(R + 3, _ => SteelLow); Disc(R + 2, y => y > 8 ? SteelHi : y < -8 ? SteelLow : Steel); Disc(R, _ => new Color(Glass.r, Glass.g, Glass.b, 1f));
+            for (int i = -R + 2; i <= R - 2; i += 2) if (Mathf.Abs(i) > 3) { _g.Rect(c + new Vector2(i * u, 0f), new(u, u), Etch); _g.Rect(c + new Vector2(0f, i * u), new(u, u), Etch); } foreach (var k in RingCells) _g.Rect(c + new Vector2(k.x, k.y) * u, new(u, u), Etch);
+            float yaw = pl.transform.eulerAngles.y; Vector3 o = pl.transform.position; Vector2 Snap(Vector2 q) => new(Mathf.Round(q.x / u) * u, Mathf.Round(q.y / u) * u);
+            bool Blip(Vector3 w, out Vector2 q, bool clamp) { Vector3 d = Quaternion.Euler(0f, -yaw, 0f) * (w - o); q = new Vector2(d.x, d.z) / RadarRange; bool far = q.magnitude > 1f; if (far) q = q.normalized; q = c + Snap(q * (RadarRadius - 8f)); return !far || clamp; }
+            void Cell(Vector2 q, int x, int y, int w, int h, Color col) => _g.Rect(q + new Vector2(x, y) * u, new(w * u, h * u), col);
             bool jam = false; foreach (var t in gm.Targets) if (t != null && t.IsAlive && t.JamsRadar) jam = true;
-            if (jam) for (int i = 0; i < 70; i++) { Vector2 q = Random.insideUnitCircle * RadarRadius; _g.Rect(c + q, new Vector2(Random.Range(2f, 14f), 2f), new Color(.6f, 1f, .85f, Random.Range(.1f, .5f))); }
-            foreach (var m in _markers) if (Blip(m.Pos, out var q, true)) _g.Rect(q, new Vector2(6f, 6f), m.Colour); if (!jam) foreach (var t in gm.Targets) if (t != null && t.IsAlive && Blip(t.transform.position, out var q, t == pl.CurrentTarget)) { _g.Rect(q, Vector2.one * (t == pl.CurrentTarget ? 9f : 6f), t == pl.CurrentTarget ? Gold : Warn); }
-            foreach (var m in Missile.Inbound) if (m != null && Blip(m.transform.position, out var q, true)) _g.Circle(q, 5f, Warn, 3f); _g.Tri(c + new Vector2(0f, 10f), c + new Vector2(-6f, -7f), c + new Vector2(6f, -7f), Color.white); if (jam) Tag(c + Vector2.down * 130f, "RADAR JAMMED", Warn); else Tag(c + Vector2.down * 130f, $"{RadarRange / 1000f:0} KM", Dim, 16f);
+            if (jam) { int seed = Mathf.FloorToInt(Time.time * (Options.Calm ? 2f : 8f)); for (int i = 0; i < 60; i++) { float ang = Mathf.Repeat(Mathf.Sin((i + seed * 61) * 12.9898f) * 43758.5f, 1f) * 6.283f, rad = Mathf.Sqrt(Mathf.Repeat(Mathf.Sin((i + seed * 61) * 78.233f) * 12543.1f, 1f)) * (R - 3); _g.Rect(c + Snap(new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * rad * u), new(u * (1 + i % 3), u), new Color(.7f, .78f, .86f, .35f)); } }
+            foreach (var m in _markers) if (Blip(m.Pos, out var q, true)) { Cell(q, 0, 0, 3, 1, m.Colour); Cell(q, 0, 0, 1, 3, m.Colour); }
+            if (!jam) foreach (var t in gm.Targets)
+            {
+                // Solid square for a contact, with a bar above or below it when it flies well above or below the player
+                if (t == null || !t.IsAlive) continue; bool cur = t == pl.CurrentTarget; if (!Blip(t.transform.position, out var q, cur)) continue; Color col = cur ? Gold : t.Hostile ? Warn : Bone; Cell(q, 0, 0, 2, 2, col); float up = t.transform.position.y - o.y; if (Mathf.Abs(up) > 250f) _g.Rect(q + Vector2.up * (up > 0f ? 9f : -9f), new(u * 2f, 3f), col);
+                if (cur) foreach (int x in new[] { -1, 1 }) foreach (int y in new[] { -1, 1 }) { _g.Rect(q + new Vector2(x * 14f, y * 14f), new(u, u), Gold); _g.Rect(q + new Vector2(x * 10f, y * 14f), new(u, u), Gold); _g.Rect(q + new Vector2(x * 14f, y * 10f), new(u, u), Gold); }
+            }
+            bool on = Options.Calm || Mathf.Repeat(Time.time, .8f) < .5f; foreach (var m in Missile.Inbound) if (m != null && on && Blip(m.transform.position, out var q, true)) { Cell(q, 0, 0, 1, 3, Warn); Cell(q, 0, 0, 3, 1, Warn); }
+            Cell(c, 0, 1, 1, 4, Color.white); Cell(c, 0, 0, 5, 1, Color.white); Cell(c, 0, -2, 3, 1, Color.white);
+            float n = -yaw * Mathf.Deg2Rad; Vector2 north = c + Snap(new Vector2(Mathf.Sin(n), Mathf.Cos(n)) * (R + 1) * u); _g.Rect(north, new(22f, 22f), SteelLow); Tag(north, "N", Color.white); Tag(c + Vector2.down * ((R + 3) * u + 18f), jam ? "RADAR JAMMED" : $"{RadarRange / 1000f:0} KM", jam ? Warn : Bone);
         }
     }
 }

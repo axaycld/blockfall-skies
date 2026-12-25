@@ -114,8 +114,21 @@ namespace BlockfallSkies
         public void CycleTarget(List<EnemyCraft> targets)
         {
             var alive = targets.FindAll(t => t != null && t.IsAlive); if (alive.Count == 0) { CurrentTarget = null; return; }
-            float Score(EnemyCraft t) { Vector3 d = t.transform.position - transform.position; return d.magnitude * (1f + Vector3.Angle(transform.forward, d) / 45f) * (t.IsSide ? 1.5f : 1f); }
             alive.Sort((a, b) => Score(a).CompareTo(Score(b))); CurrentTarget = CurrentTarget != null && alive.Count > 1 && alive[0] == CurrentTarget ? alive[1] : alive[0];
+        }
+
+        private float Score(EnemyCraft t) { Vector3 d = t.transform.position - transform.position; return d.magnitude * (1f + Vector3.Angle(transform.forward, d) / 45f) * (t.IsSide ? 1.5f : 1f); }
+
+        private readonly List<EnemyCraft> _seen = new(); private float _followHold;
+        /// <summary>When the player last switched target by hand.</summary>
+        public float SwitchedAt { get; private set; } = -9f;
+        /// <summary>The target button: steps through every living enemy, best placed first, before any comes round again.</summary>
+        public bool NextTarget(List<EnemyCraft> targets)
+        {
+            var alive = targets.FindAll(t => t != null && t.IsAlive); if (alive.Count == 0 || alive.Count == 1 && alive[0] == CurrentTarget) return false;
+            if (Time.time - SwitchedAt > 6f) _seen.Clear(); if (CurrentTarget != null && !_seen.Contains(CurrentTarget)) _seen.Add(CurrentTarget);
+            var fresh = alive.FindAll(t => !_seen.Contains(t)); if (fresh.Count == 0) { _seen.Clear(); _seen.Add(CurrentTarget); fresh = alive.FindAll(t => t != CurrentTarget); }
+            fresh.Sort((a, b) => Score(a).CompareTo(Score(b))); CurrentTarget = fresh[0]; SwitchedAt = Time.time; return true;
         }
 
         private void Update()
@@ -128,7 +141,7 @@ namespace BlockfallSkies
             bool auto = !ControlAllowed || gm.State != LoopState.Playing;
             if (auto) { guns = missile = next = flare = follow = false; Autopilot(out pitch, out roll, out yaw, out thr, dt); }
             FireHeld = guns; if (!WeaponsAllowed) guns = missile = false;
-            FollowTargetHeld = follow; var e = E;
+            _followHold = follow ? _followHold + dt : 0f; FollowTargetHeld = _followHold > .25f; var e = E;      // a tap only switches, a hold turns the camera
 
             // High-G turn: works while there is speed to spend, then fades until the jet picks up again
             bool haul = !auto && !IsHeavy && !OnGround && HighGHeld() && Mathf.Abs(pitch) > .35f; float was = HighG; HighG = Mathf.MoveTowards(HighG, haul ? Mathf.InverseLerp(e.Min, e.Min + 45f, _speed) : 0f, (haul ? 6f : 4f) * dt); _highGTime = haul && HighG > .3f ? _highGTime + dt : 0f;
@@ -152,7 +165,7 @@ namespace BlockfallSkies
             {
                 transform.Rotate(_smoothPitch * e.Pitch * health * Mathf.Lerp(agility, 2f, HighG) * dt, _smoothYaw * e.Rudder * dt, (-_smoothRoll * e.Roll * health + (auto ? 0f : (right - left) * -20f)) * dt, Space.Self);
                 Vector3 a = transform.eulerAngles; float bank = Mathf.DeltaAngle(0f, a.z), pit = Mathf.DeltaAngle(0f, a.x); bool level = transform.up.y > 0f;
-                if (IsHeavy) { if (Mathf.Abs(roll) < .05f) bank = Mathf.Lerp(bank, 0f, .7f * dt); transform.rotation = Quaternion.Euler(Mathf.Clamp(pit, -32f, 32f), a.y, Mathf.Clamp(bank, -58f, 58f)); }
+                if (IsHeavy) { if (Mathf.Abs(roll) < .05f) bank = Mathf.Lerp(bank, 0f, .7f * dt); transform.rotation = Quaternion.Euler(Mathf.Clamp(pit, -32f, 32f), a.y, bank); }      // even the freighter can roll all the way round; let go and it rights itself
                 else if (level && Mathf.Abs(roll) < .05f && Mathf.Abs(pit) < 40f && Mathf.Abs(bank) < 25f) transform.rotation = Quaternion.Euler(a.x, a.y, Mathf.Lerp(bank, 0f, 1.2f * dt));
                 transform.Rotate(Vector3.up, -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad) * e.BankYaw * dt * Mathf.Clamp01(1f - Mathf.Abs(transform.forward.y)), Space.World);
             }
@@ -162,7 +175,7 @@ namespace BlockfallSkies
             if (!auto && _collisionCooldown <= 0f) HitStructures(e);
             _plane.Animate(_throttle, LoadFactor, AltitudeAboveGround); Sfx.Engine(IsHeavy, .15f + .85f * Mathf.Max(_throttle * .8f, _speed / e.Max * .6f), _speed / Fighter.Max, IsHeavy || OnGround && _speed < 5f ? 0f : Mathf.InverseLerp(.6f, 1f, _throttle));
 
-            if (guns) FireGuns(); if (missile) FireMissile(); if (flare) DeployFlares(); if (next) { CycleTarget(gm.Targets); Sfx.Ui(Sfx.Clip.Click); }
+            if (guns) FireGuns(); if (missile) FireMissile(); if (flare) DeployFlares(); if (next && NextTarget(gm.Targets)) Sfx.Ui(Sfx.Clip.Click);
             if (CurrentTarget != null && !CurrentTarget.IsAlive) CycleTarget(gm.Targets);
         }
 

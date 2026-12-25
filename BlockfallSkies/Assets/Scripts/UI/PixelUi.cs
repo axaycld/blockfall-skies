@@ -46,6 +46,9 @@ namespace BlockfallSkies
         public static float EnemySpread => Difficulty == 0 ? 1.9f : Difficulty == 1 ? 1.45f : 1f;
         public static float MissileGap => Difficulty == 0 ? 1.6f : Difficulty == 1 ? 1.25f : 1f;
         public static int Attackers => Difficulty == 2 ? 3 : 2;
+        private static int _calm = -1;
+        /// <summary>Reduce flashing: no lightning flash or white bursts, dimmer glow, and warnings that stay lit instead of blinking.</summary>
+        public static bool Calm { get { if (_calm < 0) _calm = Story.Number("calm", 0); return _calm == 1; } set { _calm = value ? 1 : 0; Story.SetNumber("calm", _calm); } }
         public static bool Shake { get => Story.Number("shake", 1) == 1; set => Story.SetNumber("shake", value ? 1 : 0); }
     }
 

@@ -70,7 +70,7 @@ namespace BlockfallSkies
         public void Shed(float lo, float hi, float zMin, Vector3 velocity)
         {
             float side = lo > -900f ? -1f : 1f, edge = side < 0f ? lo : hi; var pivot = new GameObject("Wreckage"); pivot.transform.SetPositionAndRotation(_root.TransformPoint(edge * 1.5f, 0f, 0f), _root.rotation);
-            var c = UnityEngine.Object.Instantiate(_root.gameObject, _root.position, _root.rotation, pivot.transform); c.transform.localScale = _root.lossyScale; foreach (var t in c.GetComponentsInChildren<TrailRenderer>()) UnityEngine.Object.Destroy(t.gameObject); foreach (Transform t in c.GetComponentsInChildren<Transform>()) if (t.name == "Flame") UnityEngine.Object.Destroy(t.gameObject);
+            var c = UnityEngine.Object.Instantiate(_root.gameObject, _root.position, _root.rotation, pivot.transform); c.transform.localScale = _root.lossyScale; foreach (var t in c.GetComponentsInChildren<BlockTrail>()) UnityEngine.Object.Destroy(t.gameObject); foreach (Transform t in c.GetComponentsInChildren<Transform>()) if (t.name == "Flame") UnityEngine.Object.Destroy(t.gameObject);
             new VoxelBody(c, this).Cut(lo, hi, zMin, true); pivot.AddComponent<Wreckage>().Launch(velocity * .8f + _root.right * (side * Random.Range(10f, 22f)) + Vector3.up * Random.Range(2f, 12f), Mathf.Abs(edge));
         }
     }

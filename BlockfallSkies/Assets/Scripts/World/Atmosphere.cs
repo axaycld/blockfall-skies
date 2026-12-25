@@ -66,7 +66,7 @@ namespace BlockfallSkies
             RenderSettings.ambientMode = AmbientMode.Trilight;
             float amb = Mathf.Lerp(1.3f, 3f, night); RenderSettings.ambientSkyColor = ((zen * 1.1f + hor * .35f) * amb).gamma; RenderSettings.ambientEquatorColor = ((hor * .7f + zen * .25f) * amb).gamma; RenderSettings.ambientGroundColor = (hor * (.22f * amb)).gamma;
             _grade.postExposure.value = exposure; _grade.contrast.value = 20f; _grade.saturation.value = 6f;
-            _bloom.intensity.value = night > .5f ? .6f : .35f;
+            _glow = night > .5f ? .42f : .28f;
             _probe.RenderProbe();
             for (int i = 0; i < 6; i++) SetCitadelAlert(i, 0f);
             SetBlackout(0f, true);
@@ -80,11 +80,13 @@ namespace BlockfallSkies
             _storm = on; Fx.Rain = on; Clouds.SetStorm(on); _nextBolt = 2f; Shader.SetGlobalVector("_AtParams", on ? new Vector4(1.15f, 0f, _params.z * 1.5f, _params.w) : _params);
         }
 
+        private float _glow = .3f;
         private void Lightning()
         {
-            _flash = Mathf.MoveTowards(_flash, 0f, 3.2f * Time.deltaTime); Shader.SetGlobalFloat("_Flash", _flash); _grade.postExposure.value = _exposure + _flash * _flash * 1.1f; if (_bolt != null && _flash < .45f) _bolt.enabled = false; if (!_storm || (_nextBolt -= Time.deltaTime) > 0f) return;
-            _nextBolt = Random.Range(3f, 9f); _flash = 1f; if (_bolt == null) { _bolt = new GameObject("Lightning").AddComponent<LineRenderer>(); _bolt.sharedMaterial = Models.FxMat(2, true, new Color(.7f, .85f, 1f) * 9f); _bolt.startWidth = 16f; _bolt.endWidth = 6f; }
-            Transform c = CameraRig.Instance.Cam.transform; Vector3 f = Vector3.ProjectOnPlane(c.forward, Vector3.up).normalized, p = c.position + Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f) * f * Random.Range(2500f, 4000f); p.y = 1700f; _bolt.positionCount = 18; for (int i = 0; i < 18; i++) { _bolt.SetPosition(i, p); p += new Vector3(Random.Range(-70f, 70f), -88f, Random.Range(-70f, 70f)); } _bolt.enabled = true;
+            _bloom.intensity.value = _glow * (Options.Calm ? .4f : 1f);
+            _flash = Mathf.MoveTowards(_flash, 0f, 1.6f * Time.deltaTime); Shader.SetGlobalFloat("_Flash", _flash * (Options.Calm ? .12f : .5f)); _grade.postExposure.value = _exposure + (Options.Calm ? 0f : _flash * .4f); if (_bolt != null && _flash < .45f) _bolt.enabled = false; if (!_storm || (_nextBolt -= Time.deltaTime) > 0f) return;
+            _nextBolt = Random.Range(6f, 13f); _flash = 1f; if (_bolt == null) { _bolt = new GameObject("Lightning").AddComponent<LineRenderer>(); _bolt.sharedMaterial = Models.FxMat(2, true, new Color(.7f, .85f, 1f) * 3f); _bolt.startWidth = 16f; _bolt.endWidth = 6f; }
+            Transform c = CameraRig.Instance.Cam.transform; Vector3 f = Vector3.ProjectOnPlane(c.forward, Vector3.up).normalized, p = c.position + Quaternion.Euler(0f, Random.Range(-35f, 35f), 0f) * f * Random.Range(2500f, 4000f); p.y = 1700f; _bolt.positionCount = 18; for (int i = 0; i < 18; i++) { _bolt.SetPosition(i, p); p += new Vector3(Random.Range(-70f, 70f), -88f, Random.Range(-70f, 70f)); } _bolt.enabled = !Options.Calm;
             Sfx.At(Sfx.Clip.Thunder, c.position + f * 480f, 1f);
         }
 

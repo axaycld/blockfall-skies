@@ -263,7 +263,7 @@ namespace BlockfallSkies
 
             for (int i = 0; i < 4; i++) { Models.Place("Hangar", new(455f, 6f, -1380f + i * 95f), -90f); Lamp(new(405f, 22f, -1380f + i * 95f), Palette.Hex("#FFC680"), 90f, 900f); }
             Models.Place("Control_Tower", new(440f, 6f, -900f), -90f);
-            Models.Place("Freighter", new(330f, 9.1f, -1300f), -90f); Models.Place("Freighter", new(330f, 9.1f, -1240f), -90f);
+            foreach (float z in new[] { -1300f, -1240f }) { var parked = Models.Place("Freighter", new(330f, 9.1f, z), -90f).transform; LandingGear.Fit(parked, parked, true, Livery.Freighter, false, true); }
             for (int i = 0; i < 3; i++) Models.Place("Fuel_Truck", new(240f, 6.05f, -1120f + i * 9f), 90f);
             var tanks = new MeshWriter();
             for (int i = 0; i < 6; i++) { var p = new Vector2(-180f - (i % 2) * 48f, -1300f + (i / 2) * 48f); foreach (var (sx, sz) in new[] { (30f, 12f), (26f, 20f), (20f, 26f), (12f, 30f) }) tanks.Box(p, sx, sz, 5f, 20f + sx * .02f, new Color(.55f, .55f, .53f), new Color(.4f, .4f, .4f), .3f, MeshWriter.Plain, 6f); Solids.Add(Vol(p, 30f, 30f, 20f)); }
@@ -403,6 +403,10 @@ namespace BlockfallSkies
             for (float y = -Period; y < height - Period * .5f; y += Period) foreach (var b in one) if (y + b.p.y < height - Period) into.Add((at + b.p + Vector3.up * y, b.s, b.q));
         }
 
+        private static readonly Material[] Soft = new Material[2];
+        /// <summary>Glow for the moving blocks, kept low so that a sky full of them stays easy on the eyes.</summary>
+        private static Material Dim(bool red) { int i = red ? 1 : 0; if (Soft[i] == null) { Soft[i] = new Material(Models.Mat(red ? "EmRed" : "EmRing")); Soft[i].SetColor("_BaseColor", red ? new Color(.5f, .12f, .07f) : new Color(.16f, .42f, .55f)); Soft[i].SetColor("_Emission", (red ? new Color(1f, .22f, .1f) : new Color(.3f, .75f, .95f)).linear * .85f); } return Soft[i]; }
+
         private void Dress()
         {
             _level = transform.rotation; if (_ringMesh == null)
@@ -422,12 +426,12 @@ namespace BlockfallSkies
         {
             float dt = Time.deltaTime, t = Time.time + Index * 7.3f; if (_ring[0] == null || dt <= 0f) return; bool on = _power > .01f; float sag = (1f - _power) * 60f; _sink = on ? sag : Mathf.MoveTowards(_sink, sag, 16f * dt);
             transform.SetPositionAndRotation(_home + Vector3.down * _sink + Vector3.up * (4.5f * Mathf.Sin(t * .42f) * _power), Quaternion.Euler(.7f * Mathf.Sin(t * .31f) * _power, 0f, .7f * Mathf.Cos(t * .27f) * _power) * _level);
-            int look = !on ? 0 : Alert > .5f ? 2 : 1; if (look != _look) { _look = look; foreach (var set in new[] { _ring, _flow, _pulse }) foreach (var r in set) { r.enabled = on; r.sharedMaterial = Models.Mat(look == 2 ? "EmRed" : "EmRing"); } for (int i = 0; i < Tenders; i++) { _tender[i].enabled = _lamp[i].enabled = on; _lamp[i].sharedMaterial = Models.Mat(look == 2 ? "EmRed" : "EmWarm"); } }
-            if (!on) return; float top = transform.position.y - 60f, breath = 1f + .16f * Mathf.Sin(t * 1.9f) + .06f * Mathf.Sin(t * 5.3f); Apply(breath); _outer.transform.localScale = new Vector3(.96f + .04f * breath, _outer.transform.localScale.y, .96f + .04f * breath);
-            for (int i = 0; i < Rings; i++) { float k = Mathf.Repeat(t * .055f + i / (float)Rings, 1f), s = Mathf.SmoothStep(0f, 1f, Mathf.Min(k * 7f, (1f - k) * 9f)) * Mathf.Lerp(1.15f, .8f, k); _ring[i].transform.SetPositionAndRotation(new Vector3(_home.x, k * top, _home.z), Quaternion.Euler(0f, t * (i % 2 == 0 ? 22f : -30f), 0f)); _ring[i].transform.localScale = new Vector3(s, Mathf.Max(.01f, s), s); }
-            for (int i = 0; i < 2; i++) _flow[i].transform.SetPositionAndRotation(new Vector3(_home.x, Mathf.Repeat(t * (i == 0 ? 95f : 60f), Period), _home.z), Quaternion.Euler(0f, t * (i == 0 ? 14f : -20f), 0f)); _flow[2].transform.position = new Vector3(_home.x, _home.y - 560f + Mathf.Repeat(t * 70f, Period), _home.z);
+            int look = !on ? 0 : Alert > .5f ? 2 : 1; if (look != _look) { _look = look; foreach (var set in new[] { _ring, _flow, _pulse }) foreach (var r in set) { r.enabled = on; r.sharedMaterial = Dim(look == 2); } for (int i = 0; i < Tenders; i++) { _tender[i].enabled = _lamp[i].enabled = on; _lamp[i].sharedMaterial = Models.Mat(look == 2 ? "EmRed" : "EmWarm"); } }
+            if (!on) return; float top = transform.position.y - 60f, breath = 1f + .07f * Mathf.Sin(t * .9f); Apply(breath); _outer.transform.localScale = new Vector3(.96f + .04f * breath, _outer.transform.localScale.y, .96f + .04f * breath);
+            for (int i = 0; i < Rings; i++) { float k = Mathf.Repeat(t * .035f + i / (float)Rings, 1f), s = Mathf.SmoothStep(0f, 1f, Mathf.Min(k * 7f, (1f - k) * 9f)) * Mathf.Lerp(1.15f, .8f, k); _ring[i].transform.SetPositionAndRotation(new Vector3(_home.x, k * top, _home.z), Quaternion.Euler(0f, t * (i % 2 == 0 ? 12f : -16f), 0f)); _ring[i].transform.localScale = new Vector3(s, Mathf.Max(.01f, s), s); }
+            for (int i = 0; i < 2; i++) _flow[i].transform.SetPositionAndRotation(new Vector3(_home.x, Mathf.Repeat(t * (i == 0 ? 52f : 34f), Period), _home.z), Quaternion.Euler(0f, t * (i == 0 ? 14f : -20f), 0f)); _flow[2].transform.position = new Vector3(_home.x, _home.y - 560f + Mathf.Repeat(t * 40f, Period), _home.z);
             // Where the beam lands: rings of blocks run outward, and it tears up spray or dust
-            for (int i = 0; i < 2; i++) { float k = Mathf.Repeat(t * .3f + i * .5f, 1f), s = Mathf.Lerp(.75f, 2.7f, k); _pulse[i].transform.SetPositionAndRotation(new Vector3(_home.x, _foot + 2f, _home.z), Quaternion.Euler(0f, i * 15f + t * 6f, 0f)); _pulse[i].transform.localScale = new Vector3(s, (1f - k) * .9f + .02f, s); }
+            for (int i = 0; i < 2; i++) { float k = Mathf.Repeat(t * .16f + i * .5f, 1f), s = Mathf.Lerp(.75f, 2.7f, k); _pulse[i].transform.SetPositionAndRotation(new Vector3(_home.x, _foot + 2f, _home.z), Quaternion.Euler(0f, i * 15f + t * 6f, 0f)); _pulse[i].transform.localScale = new Vector3(s, (1f - k) * .9f + .02f, s); }
             Vector3 foot = new(_home.x, _foot, _home.z); if (CameraRig.Instance != null && (CameraRig.Instance.Cam.transform.position - foot).sqrMagnitude < 1.2e7f) for (_kick += dt * 34f; _kick >= 1f; _kick -= 1f)
             {
                 float a = Random.value * Mathf.PI * 2f; Vector3 o = new(Mathf.Sin(a), 0f, Mathf.Cos(a)); Fx.Mist(foot + o * Random.Range(40f, 58f) + Vector3.up * 2f, o * Random.Range(10f, 30f) + Vector3.up * Random.Range(22f, 48f), Random.Range(4f, 10f), Random.Range(1.1f, 2f), _wet ? Color.Lerp(new Color(.6f, .85f, .95f, .8f), new Color(.97f, 1f, 1f, .9f), Random.value) : new Color(.56f, .5f, .42f, .5f));
@@ -455,7 +459,7 @@ namespace BlockfallSkies
         private void Apply(float breath = 1f)
         {
             Color c = Color.Lerp(new Color(.22f, .62f, 1f), new Color(1f, .12f, .04f), Alert) * (_power * breath);
-            _mpb.SetColor("_Color", (c * .9f)); _outer.SetPropertyBlock(_mpb); _mpb.SetColor("_Color", (c + Color.white * .4f) * 1.8f); _inner.SetPropertyBlock(_mpb); foreach (var s in _side) s.SetPropertyBlock(_mpb);
+            _mpb.SetColor("_Color", (c * .5f)); _outer.SetPropertyBlock(_mpb); _mpb.SetColor("_Color", (c + Color.white * (.12f * _power)) * (Options.Calm ? .5f : .8f)); _inner.SetPropertyBlock(_mpb); foreach (var s in _side) s.SetPropertyBlock(_mpb);
         }
     }
 }
