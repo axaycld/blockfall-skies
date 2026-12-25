@@ -861,11 +861,12 @@ namespace BlockfallSkies
             Color brickLight = Palette.Hex("#68534E");
             Color glassDark  = Palette.Hex("#141B26");
             Color roofDark   = Palette.Hex("#181D27");
-            Color warmGold   = Palette.Hex("#FFD178");
-            Color warmCream  = Palette.Hex("#FFF0C2");
-            Color coolOffice = Palette.Hex("#9BE0FF");
-            Color pinkNeon   = Palette.Hex("#FF5E9C");
-            Color cyanNeon   = Palette.EngineGlow;
+            // Restrained cozy warm/cool window glow (NO blinding white skyscraper glare!)
+            Color warmGold   = Palette.Hex("#E3B25C");
+            Color warmCream  = Palette.Hex("#EAD29E");
+            Color coolOffice = Palette.Hex("#6BAAD1");
+            Color pinkNeon   = Palette.Hex("#D95B8A");
+            Color cyanNeon   = Palette.Hex("#3FA9D6");
 
             if (variant == 2)
             {
@@ -1171,7 +1172,7 @@ namespace BlockfallSkies
         {
             if (_islandMesh != null) return _islandMesh;
             float cell = 28f;
-            float stepY = 10f;
+            float stepY = 5.5f;
             var g = new VoxelGridBuilder(cell, false);
 
             Color cSand  = Palette.Hex("#47443B");

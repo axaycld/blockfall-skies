@@ -334,27 +334,28 @@ namespace BlockfallSkies
             var cityMat = new Material(flatShader);
             cityMat.SetColor("_BaseColor", Palette.HullSecondary);
 
-            // Vast starry night sky dome (320 twinkling stars at 4.8km)
-            for (int s = 0; s < 320; s++)
+            // Rich atmospheric Night Sky Dome (gradient + backlit clouds + moon + subtle stars — ZERO pitch black void!)
+            Shader skyShader = Shader.Find("BlockfallSkies/NightSkyDome");
+            if (skyShader != null)
             {
-                Vector3 sp = Random.onUnitSphere * 4800f;
-                if (sp.y < 420f) sp.y = Mathf.Abs(sp.y) + 460f;
-                var star = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                star.transform.position = sp;
-                star.transform.localScale = Vector3.one * Random.Range(4.0f, 8.5f);
-                Destroy(star.GetComponent<Collider>());
-                star.GetComponent<MeshRenderer>().sharedMaterial = starMat;
+                var skyDome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                skyDome.name = "AtmosphericNightSkyDome";
+                skyDome.transform.position = new Vector3(0f, 0f, 400f);
+                skyDome.transform.localScale = Vector3.one * 7200f;
+                Destroy(skyDome.GetComponent<Collider>());
+                skyDome.GetComponent<MeshRenderer>().sharedMaterial = new Material(skyShader);
+                skyDome.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
-            // 6 Colossal Floating Lattice Sky Citadels towering over the Valmora coastal metropolis (Ref Image 2 staggered skyline!)
+            // 6 Colossal Floating Lattice Sky Citadels framed right above the skyline (matching Reference!)
             Vector3[] citadelPositions =
             {
-                new(220f, 345f, 680f),    // Hero Center-Right Citadel (Citadel Three!)
-                new(-360f, 385f, 820f),   // Mid-Left Citadel
-                new(-40f, 320f, 1180f),   // Distant Center Citadel
-                new(690f, 355f, 860f),    // Far-Right Harbor Citadel
-                new(580f, 360f, 1420f),   // North-East Industrial Citadel
-                new(-640f, 370f, 1340f)   // North-West Citadel
+                new(220f, 235f, 680f),    // Hero Center-Right Citadel (Citadel Three!)
+                new(-360f, 265f, 820f),   // Mid-Left Citadel
+                new(-40f, 225f, 1180f),   // Distant Center Citadel
+                new(690f, 250f, 860f),    // Far-Right Harbor Citadel
+                new(580f, 255f, 1420f),   // North-East Industrial Citadel
+                new(-640f, 260f, 1340f)   // North-West Citadel
             };
             for (int i = 0; i < citadelPositions.Length; i++)
             {
@@ -366,9 +367,13 @@ namespace BlockfallSkies
             // ORGANIC SCULPTED VALMORA BAY ARCHIPELAGO ISLAND TERRAIN (ZERO RECTANGLE!)
             // Jagged bays, rocky cliffs, green parks, highland ridges & 3 outer islands!
             // =========================================================================
-            var archipelagoGo = MicroVoxelHeroModels.AttachMesh(null, "ValmoraArchipelagoTerrain", MicroVoxelHeroModels.BuildValmoraArchipelagoMesh());
-            archipelagoGo.transform.position = new Vector3(0f, -3.5f, 0f);
-            archipelagoGo.transform.localScale = new Vector3(1f, 0.35f, 1f);
+            // Clean seamless terrain material (_BevelStrength = 0 kills giant Lego grid lines across grass & ground!)
+            var terrainMat = MicroVoxelHeroModels.CreateInstanceMat();
+            terrainMat.SetFloat("_BevelStrength", 0f);
+            terrainMat.SetFloat("_Smoothness", 0.15f);
+            var archipelagoGo = MicroVoxelHeroModels.AttachMesh(null, "ValmoraArchipelagoTerrain", MicroVoxelHeroModels.BuildValmoraArchipelagoMesh(), terrainMat);
+            archipelagoGo.transform.position = new Vector3(0f, -2.5f, 0f);
+            archipelagoGo.transform.localScale = new Vector3(1f, 0.28f, 1f);
 
             // Illuminated Bay Suspension Bridge spanning the harbor from the Airbase Peninsula to Downtown!
             var bridgeMesh = MicroVoxelHeroModels.BuildBayBridgeMesh();
@@ -885,11 +890,12 @@ namespace BlockfallSkies
             Vector3 chaseBaseOffset = isCargo ? new Vector3(0f, 3.2f, -27.5f) : new Vector3(0f, 2.8f, -20.5f);
             Vector3 orbitOffset = Player.transform.rotation * lookRot * chaseBaseOffset;
             Vector3 chasePos = Player.transform.position + orbitOffset;
+            // Slightly upward cinematic look target so Citadels & skyline tower heroically above the plane!
             Vector3 chaseLook = (Player.FollowTargetHeld && Player.CurrentTarget != null && Player.CurrentTarget.IsAlive && !Player.IsFreeLooking)
                 ? Player.CurrentTarget.transform.position
                 : (Player.FreeLookAngles.sqrMagnitude > 4f
                     ? Player.transform.position + Vector3.up * 1.5f
-                    : Player.transform.position + Player.transform.forward * 65f + Vector3.up * 2.5f);
+                    : Player.transform.position + Player.transform.forward * 65f + Vector3.up * 6.5f);
             Quaternion chaseRot = Quaternion.LookRotation(chaseLook - chasePos, Player.transform.up);
 
             // Wide cinematic FOV with speed kick (makes skyscrapers tower above you like Ace Combat!)

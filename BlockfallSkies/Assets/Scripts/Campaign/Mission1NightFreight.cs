@@ -158,19 +158,19 @@ namespace BlockfallSkies
             ringMat.SetColor("_BaseColor", Palette.Hex("#E0FBFF"));
             ringMat.SetColor("_EmissionColor", Palette.EngineGlow * 3.6f);
 
-            // Sweeping 10-ring freight corridor lifting off Coastal Airbase across Harbor Channel & Valmora Skyline!
+            // Sweeping 10-ring freight corridor cleanly ABOVE rooftops across Harbor Channel & Valmora Skyline!
             Vector3[] ringCenters =
             {
-                new(0f, 58f, 60f),
-                new(120f, 88f, 280f),
-                new(280f, 105f, 520f),
-                new(210f, 92f, 820f),
-                new(-60f, 84f, 1020f),
-                new(-340f, 95f, 920f),
-                new(-420f, 110f, 640f),
-                new(-240f, 88f, 380f),
-                new(60f, 76f, 340f),
-                new(180f, 92f, 600f)
+                new(0f, 68f, 60f),
+                new(125f, 98f, 260f),
+                new(260f, 128f, 480f),
+                new(180f, 132f, 760f),
+                new(-60f, 118f, 980f),
+                new(-340f, 116f, 880f),
+                new(-440f, 122f, 600f),
+                new(-250f, 102f, 320f),
+                new(40f, 92f, 260f),
+                new(160f, 115f, 520f)
             };
 
             for (int r = 0; r < ringCenters.Length; r++)

@@ -5,6 +5,7 @@ Shader "BlockfallSkies/VoxelMicroPBR"
         _Smoothness ("Smoothness", Range(0, 1)) = 0.48
         _Metallic ("Metallic", Range(0, 1)) = 0.30
         _AlertGlow ("Alert Red Glow", Range(0, 1)) = 0.0
+        _BevelStrength ("Bevel Seam Strength", Range(0, 1)) = 1.0
     }
     SubShader
     {
@@ -44,6 +45,7 @@ Shader "BlockfallSkies/VoxelMicroPBR"
                 float _Smoothness;
                 float _Metallic;
                 float _AlertGlow;
+                float _BevelStrength;
             CBUFFER_END
 
             float4 _CitadelPos[6];
@@ -100,12 +102,13 @@ Shader "BlockfallSkies/VoxelMicroPBR"
                 float fineGrain = hash31(floor(IN.posWS * 12.0));
                 float wear = lerp(0.88, 1.10, grain * 0.65 + fineGrain * 0.35);
 
-                // Micro-bevel seam AO + baked 3-neighbor corner AO
+                // Micro-bevel seam AO + baked 3-neighbor corner AO (terrain sets _BevelStrength = 0 to remove giant grid lines!)
                 float2 d = min(IN.uv, 1.0 - IN.uv);
                 float bevel = smoothstep(0.0, 0.09, min(d.x, d.y));
                 float2 cornerDist = min(IN.uv, 1.0 - IN.uv);
                 float rivet = 1.0 - smoothstep(0.10, 0.16, length(cornerDist - float2(0.14, 0.14))) * 0.24 * IN.aoMeta.y;
-                float totalAO = lerp(0.45, 1.0, IN.aoMeta.x) * lerp(0.65, 1.0, bevel) * rivet;
+                float bevelAO = lerp(1.0, lerp(0.68, 1.0, bevel), _BevelStrength);
+                float totalAO = lerp(0.55, 1.0, IN.aoMeta.x) * bevelAO * rivet;
 
                 // Strictly directional moonlight (shadow sides stay authentically dark!)
                 float ndl = saturate(dot(N, L));
@@ -141,10 +144,10 @@ Shader "BlockfallSkies/VoxelMicroPBR"
                     }
                 }
 
-                // Physical night sky ambient: deep dark shadow floor, cool navy sky bounce on upward faces
-                half3 skyAmbient = lerp(half3(0.022, 0.032, 0.055), half3(0.085, 0.125, 0.205), saturate(N.y * 0.5 + 0.5));
+                // Subtle neutral-warm sky ambient so olive-khaki camo & brick tones keep true colors (not cyan-tinted!)
+                half3 skyAmbient = lerp(half3(0.055, 0.055, 0.068), half3(0.135, 0.150, 0.195), saturate(N.y * 0.5 + 0.5));
                 half3 albedo = IN.color.rgb * wear;
-                half3 diffuse = albedo * (skyAmbient + streetBounce + citadelLight + mainLight.color * ndl * 1.15);
+                half3 diffuse = albedo * (skyAmbient + streetBounce + citadelLight * 0.55 + mainLight.color * ndl * 1.25);
                 half3 specular = (mainLight.color * spec + citadelLight * (spec * 0.5)) * lerp(half3(0.90, 0.94, 1.0), albedo, _Metallic);
 
                 half3 finalCol = (diffuse + specular) * totalAO + rimCol * totalAO;

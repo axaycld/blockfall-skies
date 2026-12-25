@@ -157,8 +157,8 @@ namespace BlockfallSkies
             });
             _endPanel.SetActive(false);
 
-            // Quick mode switch & full story reset buttons at top-right under target info
-            CreateButton(canvasGo.transform, "QuickSwitch", "M1 / M2 / M3 / SKIRMISH", new Vector2(820, 410), () =>
+            // Quick mode switch & full story reset buttons cleanly BELOW top-right target box
+            CreateButton(canvasGo.transform, "QuickSwitch", "M1 / M2 / M3 / SKIRMISH", new Vector2(820, 325), () =>
             {
                 var gm = GameLoopManager.Instance;
                 if (gm.IsCampaignMode && gm.CurrentMissionNumber == 1) gm.ShowBriefing(2);
@@ -166,7 +166,7 @@ namespace BlockfallSkies
                 else if (gm.IsCampaignMode && gm.CurrentMissionNumber == 3) gm.ShowBriefing(0);
                 else gm.ShowBriefing(1);
             });
-            CreateButton(canvasGo.transform, "ResetStoryBtn", "RESET STORY", new Vector2(820, 340), () =>
+            CreateButton(canvasGo.transform, "ResetStoryBtn", "RESET STORY", new Vector2(820, 255), () =>
                 GameLoopManager.Instance.ResetCampaignFromBeginning());
 
             // Touch buttons
