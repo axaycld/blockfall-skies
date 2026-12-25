@@ -21,7 +21,7 @@ namespace BlockfallSkies
         private static GameLoopManager Gm => GameLoopManager.Instance;
 
         private readonly GameObject[] _pages = new GameObject[6]; private readonly GameObject[] _first = new GameObject[6]; private MenuPage _shown, _overlay, _from = MenuPage.Title; private float _in; private RectTransform _root; private HudLines _shade; private PixelText _hint; private bool _erase; private Vector2 _drawn; private float _streak;
-        private PixelText _play, _playSub, _name, _kicker, _hull, _resetLabel; private TextMeshProUGUI _body, _wallet; private PixelButton _hullButton; private PixelArt _badge; private GameObject _reset; private Action _refresh;
+        private PixelText _play, _playSub, _name, _kicker, _hull, _resetLabel; private TextMeshProUGUI _body, _wallet; private PixelButton _hullButton; private RawImage _badge; private GameObject _reset; private Action _refresh;
         private readonly PixelPanel[] _cards = new PixelPanel[Story.Chapters]; private readonly PixelText[] _state = new PixelText[Story.Chapters];
         public bool Overlay => _overlay != MenuPage.None;
 
@@ -43,18 +43,20 @@ namespace BlockfallSkies
 
         private void BuildChapters(Transform t)
         {
-            Ui.Pixel(t, "CHAPTERS", new(-860, 440), 8f, Ui.Gold, 0f);
+            var head = Ui.Pixel(t, "CHAPTERS", new(-900, 446), 10f, new Color(1f, .66f, .20f), 0f); head.Top = new Color(1f, .84f, .42f); head.Depth = 3f;
             for (int i = 0; i < Story.Chapters; i++)
             {
-                int n = i + 1; var c = Ui.Btn(t, "", new(-704 + i % 5 * 352f, i < 5 ? 185f : -175f), new(332, 336), () => Gm.ShowBriefing(n)); c.Label.gameObject.SetActive(false); _cards[i] = (PixelPanel)c.targetGraphic; if (i == 0) _first[2] = c.gameObject;
-                var art = Ui.Place<PixelArt>(c.transform, "Badge", new(0, 52), new(300, 180)); art.Show(PixelArt.Badge(n)); var bar = Ui.Panel(c.transform, "Name", new(0, -98), new(300, 104), new Color(.04f, .055f, .085f, .97f), new Color(.04f, .055f, .085f, .97f)); Ui.Pixel(bar.transform, $"CHAPTER {n}", new(0, 32), 3f, Ui.Soft); Ui.Pixel(bar.transform, Names[i], new(0, 1), 3f, Ui.White); _state[i] = Ui.Pixel(bar.transform, "", new(0, -31), 3f, Ui.Good);
+                int n = i + 1; var c = Ui.Btn(t, "", new(-728 + i % 5 * 364f, i < 5 ? 186f : -186f), new(344, 352), () => Gm.ShowBriefing(n)); c.Label.gameObject.SetActive(false); var p = _cards[i] = (PixelPanel)c.targetGraphic; p.Thick = 18f; p.Step = 7f; c.Paint(); if (i == 0) _first[2] = c.gameObject;
+                var art = Ui.Place<RawImage>(c.transform, "Picture", new(0, 60), new(304, 190)); art.texture = PixelArt.Badge(n); var line = Ui.Place<Image>(c.transform, "Line", new(0, -39), new(308, 8)); _lines[i] = line;
+                Ui.Pixel(c.transform, $"CHAPTER {n}", new(0, -64), 3f, Ui.Soft); Ui.Pixel(c.transform, Names[i], new(0, -97), 3f, Ui.White); _state[i] = Ui.Pixel(c.transform, "", new(0, -130), 3f, Ui.Good);
             }
-            Ui.Btn(t, "BACK", new(-720, -420), new(280, 60), Back);
+            Ui.Btn(t, "BACK", new(-755, -430), new(290, 62), Back);
         }
+        private readonly Image[] _lines = new Image[Story.Chapters];
 
         private void BuildBrief(Transform t)
         {
-            var p = Ui.Panel(t, "Card", new(-470, 0), new(840, 900), null, null, true).transform; _badge = Ui.Place<PixelArt>(p, "Badge", new(-300, 350), new(180, 108)); _kicker = Ui.Pixel(p, "", new(-180, 382), 3f, Ui.Soft, 0f); _name = Ui.Pixel(p, "", new(-180, 336), 5f, Ui.Gold, 0f);
+            var p = Ui.Panel(t, "Card", new(-470, 0), new(840, 900), null, null, true).transform; _badge = Ui.Place<RawImage>(p, "Badge", new(-294, 356), new(176, 110)); _kicker = Ui.Pixel(p, "", new(-180, 382), 3f, Ui.Soft, 0f); _name = Ui.Pixel(p, "", new(-180, 336), 5f, Ui.Gold, 0f);
             _body = Ui.Text(p, new(0, 25), new(760, 500), 25, TextAlignmentOptions.TopLeft); _body.color = new Color(.88f, .92f, .96f); _first[3] = Ui.Btn(p, "LAUNCH", new(0, -262), new(760, 88), () => Gm.LaunchFromBriefing(), true, 5f).gameObject;
             _hullButton = Ui.Btn(p, "", new(-132, -352), new(496, 60), () => { Gm.ReinforceHull(); Refresh(); }); _hull = _hullButton.Label; Ui.Btn(p, "BACK", new(252, -352), new(256, 60), Back); _wallet = Ui.Text(p, new(0, -409), new(760, 34), 19, TextAlignmentOptions.Left); _wallet.color = Ui.Soft;
         }
@@ -105,7 +107,7 @@ namespace BlockfallSkies
         {
             _refresh?.Invoke(); bool fresh = !Story.Done(1), all = true; for (int i = 0; i < Story.Chapters; i++) { bool done = Story.Done(i + 1); all &= done; _state[i].text = done ? "DONE" : i + 1 == Story.Next ? "NEXT" : ""; _state[i].color = done ? Ui.Good : Ui.Gold; }
             _play.text = fresh && Story.Next == 1 ? "NEW GAME" : all ? "PLAY AGAIN" : "CONTINUE"; _play.Offset = _play.rectTransform.anchoredPosition = new Vector2(0f, 14f); _play.transform.parent.GetComponent<PixelButton>().Sub = _playSub; _playSub.text = $"CHAPTER {Story.Next}: {Names[Story.Next - 1]}";
-            int m = Gm.CurrentMissionNumber; string full = Gm.BriefingTitle; int cut = full.IndexOf(": ", StringComparison.Ordinal); _kicker.text = cut > 0 ? full[..cut] : m == SalvageRun.Mode ? "REPLAY MODE" : "QUICK FIGHT"; _name.text = cut > 0 ? full[(cut + 2)..] : full; _badge.Show(PixelArt.Badge(m is >= 1 and <= 10 ? m : 11)); _body.text = Gm.BriefingBody;
+            int m = Gm.CurrentMissionNumber; string full = Gm.BriefingTitle; int cut = full.IndexOf(": ", StringComparison.Ordinal); _kicker.text = cut > 0 ? full[..cut] : m == SalvageRun.Mode ? "REPLAY MODE" : "QUICK FIGHT"; _name.text = cut > 0 ? full[(cut + 2)..] : full; _badge.texture = PixelArt.Badge(m is >= 1 and <= 10 ? m : 11); _body.text = Gm.BriefingBody;
             bool max = Gm.HullBonus >= .44f; _hull.text = max ? "HULL AT MAXIMUM" : "STRONGER HULL: 15 SALVAGE"; _hullButton.interactable = !max && Gm.SalvageBlocks >= 15; _wallet.text = $"SALVAGE  {Gm.SalvageBlocks}      HULL  +{Gm.HullBonus * 100f:0}%"; _reset.SetActive(!Overlay); _resetLabel.text = _erase ? "ERASE ALL STORY PROGRESS? PRESS AGAIN" : "RESET STORY PROGRESS"; _resetLabel.color = _erase ? Ui.Warn : _resetLabel.color;
         }
 
@@ -120,6 +122,7 @@ namespace BlockfallSkies
             _in = Mathf.Min(1f, _in + Time.unscaledDeltaTime / .22f); float k = 1f - (1f - _in) * (1f - _in); var pg = _pages[(int)_shown]; pg.GetComponent<CanvasGroup>().alpha = k; ((RectTransform)pg.transform).anchoredPosition = new Vector2(Mathf.Round((k - 1f) * 8f) * 7f, 0f);
             _hint.text = (Gamepad.current != null && gm.Player.ActiveInput == InputDeviceType.Gamepad ? "STICK: MOVE    A: SELECT" : "ARROWS: MOVE    ENTER: SELECT") + (_shown == MenuPage.Title ? "" : gm.Player.ActiveInput == InputDeviceType.Gamepad ? "    B: BACK" : "    ESC: BACK");
             var es = EventSystem.current; if (es != null && (es.currentSelectedGameObject == null || !es.currentSelectedGameObject.activeInHierarchy) && Nudged()) Ui.Focus(_first[(int)_shown]);
+            if (_shown == MenuPage.Chapters) for (int i = 0; i < _lines.Length; i++) _lines[i].color = _cards[i].Edge;
             if (gm.State == LoopState.Briefing && JetShot) Hover(gm);
         }
 

@@ -89,11 +89,19 @@ namespace BlockfallSkies
     [RequireComponent(typeof(CanvasRenderer))]
     public class PixelPanel : MaskableGraphic
     {
-        public Color Edge = Ui.Edge; public float Step = 5f, Raise; public bool Framed;
+        public Color Edge = Ui.Edge; public float Step = 5f, Raise; public bool Framed; public float Thick;
         public static void Rect(VertexHelper vh, float x0, float y0, float x1, float y1, Color c) { int o = vh.currentVertCount; Color32 k = c; vh.AddVert(new Vector3(x0, y0), k, Vector2.zero); vh.AddVert(new Vector3(x0, y1), k, Vector2.zero); vh.AddVert(new Vector3(x1, y1), k, Vector2.zero); vh.AddVert(new Vector3(x1, y0), k, Vector2.zero); vh.AddTriangle(o, o + 1, o + 2); vh.AddTriangle(o, o + 2, o + 3); }
+        /// <summary>Heavy picture frame: dark rim, light top and left, shaded bottom and right, notched corners inside and out.</summary>
+        private void Frame(VertexHelper vh, float a, float b, float c, float d)
+        {
+            float s = Step, t = Thick, l = s * .6f; Color rim = new(.03f, .05f, .08f, .92f), hi = Color.Lerp(Edge, Color.white, .30f), low = Color.Lerp(Edge, Color.black, .30f); vh.Clear();
+            void Ring(float i, float w, Color top, Color bottom) { float x0 = a + i, y0 = b + i, x1 = c - i, y1 = d - i; Rect(vh, x0 + s, y1 - w, x1 - s, y1, top); Rect(vh, x0, y0 + s, x0 + w, y1 - s, top); Rect(vh, x0 + s, y0, x1 - s, y0 + w, bottom); Rect(vh, x1 - w, y0 + s, x1, y1 - s, bottom); }
+            Ring(-l, l + 1f, rim, rim); Rect(vh, a + s, b, c - s, d, Edge); Rect(vh, a, b + s, a + s, d - s, Edge); Rect(vh, c - s, b + s, c, d - s, Edge); Ring(0f, l, hi, low); Rect(vh, a + t, b + t, c - t, d - t, color); Ring(t - l, l, low, hi);
+        }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear(); var r = rectTransform.rect; float s = Step, a = r.xMin, b = r.yMin, c = r.xMax, d = r.yMax; Rect(vh, a + s, b + s, c - s, d - s, color);
+            if (Thick > 0f) { Frame(vh, a, b, c, d); return; }
             if (Framed)
             {
                 // Dark rim outside, then a second border inside with notched corners
@@ -117,6 +125,7 @@ namespace BlockfallSkies
         public void Paint()
         {
             if (targetGraphic is not PixelPanel p) return; var s = currentSelectionState; bool on = s is SelectionState.Selected or SelectionState.Highlighted, down = s == SelectionState.Pressed, off = s == SelectionState.Disabled; Color rest = Tint ?? (Primary ? new Color(.20f, .40f, .47f, 1f) : new Color(.195f, .27f, .35f, .98f));
+            if (p.Thick > 0f) { p.Edge = down ? new Color(.80f, .48f, .12f) : on ? new Color(1f, .68f, .16f) : new Color(.33f, .43f, .53f); p.color = on || down ? new Color(.26f, .16f, .06f) : new Color(.055f, .08f, .12f); p.SetVerticesDirty(); return; }
             p.color = off ? new Color(.07f, .09f, .11f, .85f) : down ? new Color(.75f, .45f, .12f) : on ? new Color(.95f, .61f, .17f) : rest; p.Edge = off ? new Color(.12f, .15f, .18f) : on || down ? new Color(1f, .86f, .47f) : Color.Lerp(rest, new Color(.72f, .86f, .95f), .42f); p.Raise = off || down ? 0f : 1f; p.SetVerticesDirty();
             if (Label != null) { Label.color = off ? new Color(.38f, .43f, .48f) : on || down ? new Color(.13f, .06f, .02f) : Ui.White; Label.rectTransform.anchoredPosition = Label.Offset + (down ? new Vector2(0f, -3f) : Vector2.zero); Label.Shadow = !(on || down); Label.SetVerticesDirty(); }
             if (Sub != null) { Sub.color = on || down ? new Color(.30f, .14f, .03f) : Ui.Soft; Sub.Shadow = !(on || down); Sub.SetVerticesDirty(); }
@@ -140,36 +149,21 @@ namespace BlockfallSkies
         }
     }
 
-    /// <summary>Small pictures drawn as squares: chapter badges and radio portraits.</summary>
+    /// <summary>Small pictures drawn as squares: radio portraits.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public class PixelArt : MaskableGraphic
     {
-        private Color[,] _px; public void Show(Color[,] px) { if (_px == px) return; _px = px; SetVerticesDirty(); }
+        private Color[,] _px;
+        /// <summary>Chapter picture, 1 to 10, or 11 for the Salvage Run. Made by Tools/build_badges.js.</summary>
+        public static Texture2D Badge(int n) => Resources.Load<Texture2D>($"Badges/badge{n:00}");
+        public void Show(Color[,] px) { if (_px == px) return; _px = px; SetVerticesDirty(); }
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear(); if (_px == null) return; var r = rectTransform.rect; int w = _px.GetLength(0), h = _px.GetLength(1); float sx = r.width / w, sy = r.height / h; for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) { var c = _px[x, y] * color; if (c.a > 0f) PixelPanel.Rect(vh, r.xMin + x * sx, r.yMax - (y + 1) * sy, r.xMin + (x + 1) * sx + .3f, r.yMax - y * sy + .3f, c); }
         }
 
         private static Color C(string hex) => Palette.Hex(hex);
-        private static Color Ink(char c) => c switch { 'k' => C("#14181E"), 'w' => C("#DDE3E8"), 'g' => C("#77828C"), 'r' => C("#D9422E"), 'o' => C("#E08A2E"), 'y' => C("#FFD75E"), 'c' => C("#5FD6FF"), 't' => C("#A0714A"), _ => Color.clear };
-        private static readonly Dictionary<int, Color[,]> Badges = new(); private static readonly Dictionary<SpeakerId, Color[,]> Faces = new();
-        private static readonly string[] Scenes =
-        {
-            ".......gg.......|.......gg.......|......gwwg......|gggggggwwggggggg|..y..gggggg..y..|.....gkkkkg.....|......gggg......|.....k....k.....", ".......kk.......|.......ww.......|......kkkk......|.....kkwwkk.....|.....kkwwkk.....|....kkkkkkkk....|...kkkkwwkkkk...|..kkkkkwwkkkkk..",
-            ".......yy.......|......yooy......|......yooy......|.......oo.......|.......kk.......|.....wwwwww.....|.....wwwwww.....|.....wwwwww.....|....gggggggg....", ".........r......|........ggg.....|..g.....ggg...g.|.gggggggggggggg.|gggkgkgkckgkgkgg|.gggggggcgggggg.|..gg.ggg.gg.g...|................",
-            "tt............tt|ttt....w.....ttt|tttt..wrw...tttt|tttt...k....tttt|ttttt..k..tttttt|ttttt.kkk.tttttt|tttttt.k.ttttttt|tttttt.k.ttttttt", ".......ww.......|.......ww.......|......wkkw......|.....wwwwww.....|...ccwwwwwwcc...|.ccccwwwwwwcccc.|cc....wwww....cc|.....rwwwwr.....|.....r.ww.r.....",
-            "....wwwwwwww....|...wwwwwwwwww...|...wkkwwwwrrw...|...wkkwwwwrrw...|...wwwwkkwwww...|....wwwwwwww....|....wkwkwkww....|.....wwwwww.....", ".....oooooo.....|....oyyyyyyo....|....oykkkkyo....|....oykyykyo....|....oykkkkyo....|....oyyyyyyo....|.....oyyyyo.....|......oooo......",
-            ".......ww.......|......wwww......|....wwwwwwww....|.......rr.......|..cc........oo..|.cccc......oooo.|cccccc....oooooo|..rr........rr..", ".....cccccc.....|...cc......cc...|..c...wwww...c..|..c..wwccww..c..|..c..wwccww..c..|..c...wwww...c..|...cc......cc...|.....cccccc.....",
-            ".......gg.......|......gwwg......|.....gwccwg.....|....gg.cc.gg....|...rr..ww..oo...|..rrrgwwwwgooo..|.....gg..gg.....|.....yy..yy....."
-        };
-
-        /// <summary>Chapter badge: 1 to 10, or 11 for the Salvage Run.</summary>
-        public static Color[,] Badge(int n)
-        {
-            if (Badges.TryGetValue(n, out var p)) return p; var rows = Scenes[n - 1].Split('|'); p = new Color[20, 12]; var (top, low) = n switch { 1 or 6 or 9 => ("#2C2748", "#B05A3C"), 2 or 5 or 8 => ("#5A5C8C", "#E09A62"), 3 or 7 or 10 => ("#0A1022", "#22365C"), 11 => ("#3A1D22", "#93402A"), _ => ("#3C6FA6", "#9CC4DC") };
-            for (int x = 0; x < 20; x++) for (int y = 0; y < 12; y++) { p[x, y] = Color.Lerp(C(top), C(low), Mathf.Floor(y / 2f) / 5f) * (.94f + .06f * ((x + y) % 2)); p[x, y].a = 1f; int gx = x - 2, gy = y - (12 - rows.Length) / 2; if (gx >= 0 && gx < 16 && gy >= 0 && gy < rows.Length) { var c = Ink(rows[gy][gx]); if (c.a > 0f) p[x, y] = c; } } return Badges[n] = p;
-        }
-
+        private static readonly Dictionary<SpeakerId, Color[,]> Faces = new();
         /// <summary>Radio portrait, matching how each person looks in the cutscenes.</summary>
         public static Color[,] Face(SpeakerId who)
         {
