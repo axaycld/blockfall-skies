@@ -18,7 +18,7 @@ namespace BlockfallSkies
         private Envelope E { get { if (IsHeavy || Loadout.Fitted.Count == 0) return IsHeavy ? Cargo : Fighter; var e = Fighter; float s = Loadout.Speed, t = Loadout.Turn; e.Cruise *= Mathf.Lerp(1f, s, .5f); e.Max *= s; e.Accel *= Loadout.Accel; e.Pitch *= t; e.Roll *= Mathf.Lerp(1f, t, .7f); e.BankYaw *= t; return e; } }
 
         private Airframe _plane;
-        private float _speed, _gunTimer, _missileTimer, _flareTimer, _smoothPitch, _smoothRoll, _smoothYaw, _collisionCooldown, _throttle, _edgeWarn;
+        private float _speed, _gunTimer, _missileTimer, _flareTimer, _smoothPitch, _smoothRoll, _smoothYaw, _collisionCooldown, _throttle;
         private Vector2 _touchStick; private float _touchThrottleDelta; private bool _touchFire, _touchMissile, _touchFlare, _touchTarget, _touchHighG, _cutsceneTakeoff;
 
         public bool IsHeavy { get; private set; }
@@ -105,7 +105,7 @@ namespace BlockfallSkies
         private void Awake() { _plane = GetComponent<Airframe>(); _speed = Fighter.Cruise; }
 
         public void ResetFlight(Vector3 pos, Quaternion rot, float speed = -1f)
-        {
+        { AreaTimer = AreaTime;
             transform.SetPositionAndRotation(pos, rot); _speed = speed >= 0f ? speed : E.Cruise; OnGround = World.OnRunway(pos) && pos.y < World.Surface(pos) + E.Gear + 1f; _throttle = OnGround ? 0f : .5f; Velocity = transform.forward * _speed;
             _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; HighG = _highGTime = 0f; _cutsceneTakeoff = false; _collisionCooldown = 1.5f; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
         }
@@ -122,7 +122,7 @@ namespace BlockfallSkies
         {
             float dt = Time.deltaTime; if (dt <= 0f) return;
             var gm = GameLoopManager.Instance; if (_plane.IsDestroyed || gm.State == LoopState.Briefing) { Sfx.Engine(IsHeavy, 0f, 0f); return; }
-            _gunTimer -= dt; _missileTimer -= dt; _flareTimer -= dt; _collisionCooldown -= dt; _edgeWarn -= dt;
+            _gunTimer -= dt; _missileTimer -= dt; _flareTimer -= dt; _collisionCooldown -= dt;
             ReadFlightInput(out float pitch, out float roll, out float yaw, out float thr, out bool guns, out bool missile, out bool next, out bool flare, out bool follow);
             missile |= _touchMissile; flare |= _touchFlare; next |= _touchTarget; _touchMissile = _touchFlare = _touchTarget = false; UpdateFreeLook();
             bool auto = !ControlAllowed || gm.State != LoopState.Playing;
@@ -178,11 +178,19 @@ namespace BlockfallSkies
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(wantPitch, a.y, wantBank), 1.3f * dt); pitch = 0f;
         }
 
+        public const float AreaTime = 30f;
+        /// <summary>Seconds left to get back into the map, and metres past its edge.</summary>
+        public float AreaTimer { get; private set; } = AreaTime; public float OutBy { get; private set; } public bool OutOfArea => AreaTimer < AreaTime;
+
         private void KeepInAirspace(float dt, bool auto)
         {
-            Vector3 p = transform.position, c = p - World.Centre; c.y = 0f; if (p.y > 4500f) { p.y = 4500f; transform.position = p; } if (c.magnitude < World.AirspaceRadius) return;
+            Vector3 p = transform.position, c = p - World.Centre; c.y = 0f; if (p.y > 4500f) { p.y = 4500f; transform.position = p; } OutBy = c.magnitude - World.AirspaceRadius; if (OutBy <= 0f) { AreaTimer = AreaTime; return; }
+            if (!auto)
+            {
+                // Outside the map the player keeps control but has to come back before the clock runs out
+                if (AreaTimer >= AreaTime) DialogueSystem.Instance.Say(SpeakerId.Pip, "Kite, you're leaving the map! Turn back to Valmora Bay!", 2.8f); int was = Mathf.CeilToInt(AreaTimer); AreaTimer -= dt; if (Mathf.CeilToInt(AreaTimer) != was) Sfx.Ui(Sfx.Clip.Click, .7f, AreaTimer < 10f ? 1.7f : 1.15f); if (AreaTimer <= 0f) GameLoopManager.Instance.LeftArea(); return;
+            }
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Vector3.Slerp(Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized, -c.normalized, .6f)), 1.1f * dt);
-            if (!auto && _edgeWarn <= 0f) { _edgeWarn = 12f; DialogueSystem.Instance.Say(SpeakerId.Pip, "Edge of airspace! Turning back toward Valmora Bay.", 2.6f); }
         }
 
         private void GroundContact(Envelope e, float dt, bool auto)

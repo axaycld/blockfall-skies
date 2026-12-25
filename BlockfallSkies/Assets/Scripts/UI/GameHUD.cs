@@ -133,10 +133,26 @@ namespace BlockfallSkies
             var gm = Gm; var pl = gm.Player; bool playing = gm.State == LoopState.Playing, cut = gm.InCutscene, fly = playing && !cut && !gm.IsPaused, touch = pl.ActiveInput == InputDeviceType.Touch;
             _flight.SetActive(fly); _bars = Mathf.MoveTowards(_bars, playing && cut ? 1f : 0f, Time.unscaledDeltaTime / .7f); foreach (var bar in new[] { _barTop, _barBot }) { bar.SetActive(_bars > 0f); ((RectTransform)bar.transform).sizeDelta = new Vector2(0f, 96f * Mathf.SmoothStep(0f, 1f, _bars)); } _touch.SetActive(fly && touch); _pauseButton.SetActive(playing && !gm.IsPaused && touch); _pauseShade.SetActive(gm.IsPaused); _pause.SetActive(gm.IsPaused && !_menu.Overlay); if (gm.IsPaused) { _pauseRetry.GetComponent<PixelButton>().interactable = gm.IsCampaignMode && gm.Sequencer.Checkpoint.Valid; _pauseRestart.text = gm.IsRun ? "NEW RUN" : "RESTART"; } _end.SetActive(gm.State is LoopState.Won or LoopState.Lost);
             var ds = DialogueSystem.Instance; bool talk = ds.HasActiveLine && gm.State != LoopState.Briefing && !gm.IsPaused; _radio.SetActive(talk); if (talk) { var rr = (RectTransform)_radio.transform; bool narrow = _touch.activeSelf; rr.sizeDelta = new Vector2(narrow ? 960f : 1100f, 124f); rr.anchoredPosition = new Vector2(narrow ? 30f : 0f, 46f); _line.rectTransform.sizeDelta = new Vector2(narrow ? 806f : 946f, 72f); }
-            if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; _face.Show(PixelArt.Face(ds.CurrentLine.Speaker)); Waveform(); }
+            if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; _line.maxVisibleCharacters = ds.Shown; _face.Show(PixelArt.Face(ds.CurrentLine.Speaker)); Waveform(); }
             float ct = gm.Sequencer.BeatElapsed; string title = playing && cut ? gm.Sequencer.ObjectiveText : ""; bool roll = title.Length > 90; _card.text = title; _card.fontSize = roll ? 25 : 40; _card.color = new Color(1f, .95f, .85f, Mathf.Clamp01(ct - .8f) * Mathf.Clamp01((roll ? 24f : 6f) - ct)); _card.gameObject.SetActive(title != "" && ct < 25f);
             _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = gm.ToastText;
-            Offer(gm); Panels(gm); if (fly) Flight(gm, pl, touch);
+            Area(fly && pl.OutOfArea, pl); Offer(gm); Panels(gm); if (fly) Flight(gm, pl, touch);
+        }
+
+        private GameObject _area; private PixelPanel _areaPanel; private PixelText _areaHead, _areaTime, _areaTurn; private HudLines _areaEdge;
+        /// <summary>Warning and countdown while the player is outside the map.</summary>
+        private void Area(bool on, FlightController pl)
+        {
+            if (_area == null)
+            {
+                if (!on) return; _area = Ui.Group(_root, "OutOfArea"); _area.transform.SetSiblingIndex(_radio.transform.GetSiblingIndex()); _areaEdge = Ui.Group(_area.transform, "Edge").AddComponent<HudLines>(); _areaEdge.raycastTarget = false; _areaPanel = Ui.Panel(_area.transform, "Card", new(0, 262), new(820, 250), new Color(.16f, .03f, .03f, .86f), Ui.Warn);
+                _areaHead = Ui.Pixel(_areaPanel.transform, "OUT OF AREA", new(0, 84), 6f, Ui.Warn); _areaTime = Ui.Pixel(_areaPanel.transform, "", new(0, 6), 12f, Ui.White); _areaTurn = Ui.Pixel(_areaPanel.transform, "", new(0, -84), 3f, Ui.Gold);
+            }
+            _area.SetActive(on); if (!on) return; bool late = pl.AreaTimer < 10f, lit = Mathf.Repeat(Time.time, late ? .4f : 1f) < (late ? .2f : .6f); Vector3 to = World.Centre - pl.transform.position; float a = Vector3.SignedAngle(Vector3.ProjectOnPlane(pl.transform.forward, Vector3.up), Vector3.ProjectOnPlane(to, Vector3.up), Vector3.up);
+            _areaHead.color = lit ? Ui.Warn : new Color(1f, .75f, .6f); _areaHead.SetVerticesDirty(); _areaPanel.Edge = lit ? Ui.Warn : new Color(.45f, .12f, .08f); _areaPanel.SetVerticesDirty(); _areaTime.text = $"{Mathf.CeilToInt(pl.AreaTimer)}"; _areaTime.color = late ? Ui.Warn : Ui.White; _areaTime.SetVerticesDirty();
+            _areaTurn.text = Mathf.Abs(a) < 25f ? $"KEEP GOING   {pl.OutBy / 1000f:0.0} KM TO THE MAP" : a < 0f ? "<<<  TURN LEFT TO THE MAP" : "TURN RIGHT TO THE MAP  >>>";
+            _areaEdge.Begin(); Vector2 h = _root.rect.size / 2f; const float b = 40f; var c = new Color(1f, .16f, .08f, lit ? .34f : .18f); for (float x = -h.x + b / 2f; x < h.x + b; x += b) foreach (float s in new[] { -1f, 1f }) for (int i = 0; i < 1 + (int)(Mathf.PerlinNoise(x * .021f + 40f, s * 3f + 9f) * 3f); i++) _areaEdge.Rect(new(x, s * (h.y - b * (i + .5f))), new(b, b), c * new Color(1f, 1f, 1f, 1f - i * .3f));
+            for (float y = -h.y + b * 1.5f; y < h.y - b; y += b) foreach (float s in new[] { -1f, 1f }) for (int i = 0; i < 1 + (int)(Mathf.PerlinNoise(s * 5f + 20f, y * .021f + 40f) * 3f); i++) _areaEdge.Rect(new(s * (h.x - b * (i + .5f)), y), new(b, b), c * new Color(1f, 1f, 1f, 1f - i * .3f)); _areaEdge.End();
         }
 
         /// <summary>Radio frame and voice bars.</summary>
@@ -151,7 +167,7 @@ namespace BlockfallSkies
         {
             if (_end.activeSelf)
             {
-                bool won = gm.State == LoopState.Won; _restartLabel.text = gm.IsRun ? "NEW RUN" : "RESTART"; _endTitle.text = gm.IsRun ? won ? "RUN COMPLETE" : "RUN OVER" : won ? "MISSION CLEAR" : "MISSION FAILED"; _rank.text = won ? gm.ComputeMissionRank() : ""; _endBody.rectTransform.anchoredPosition = new Vector2(0f, won ? -8f : 45f); _endTitle.color = won ? Gold : Warn; _endBody.text = gm.EndSummaryText + $"\n<size=85%>TIME {Clock(gm.MissionTimer)}   SALVAGE {gm.SalvageBlocks}</size>" + (!won && Options.Difficulty > 0 ? "\n<size=21><color=#FFD36B>Too hard? Change DIFFICULTY in SETTINGS on the main menu.</color></size>" : "");
+                bool won = gm.State == LoopState.Won; _restartLabel.text = gm.IsRun ? "NEW RUN" : "RESTART"; _endTitle.text = gm.IsRun ? won ? "RUN COMPLETE" : "RUN OVER" : won ? "MISSION CLEAR" : "MISSION FAILED"; _rank.text = won ? gm.ComputeMissionRank() : ""; _endBody.rectTransform.anchoredPosition = new Vector2(0f, won ? -8f : 45f); _endTitle.color = won ? Gold : Warn; _endBody.text = gm.EndSummaryText + $"\n<size=85%>TIME {Clock(gm.MissionTimer)}   SALVAGE {gm.SalvageBlocks}</size>" + (!won && Options.Difficulty > 0 && !gm.EndSummaryText.StartsWith("OUT OF AREA") ? "\n<size=21><color=#FFD36B>Too hard? Change DIFFICULTY in SETTINGS on the main menu.</color></size>" : "");
                 bool cp = !won && gm.IsCampaignMode && gm.Sequencer.Checkpoint.Valid; _next.SetActive(won); _retry.SetActive(cp);
             }
             // Give keyboard and gamepad users a focused button whenever a new panel opens
@@ -185,7 +201,7 @@ namespace BlockfallSkies
         private void Flight(GameLoopManager gm, FlightController pl, bool touch)
         {
             _g.Begin(); _tagCount = 0; Transform p = pl.transform; Vector3 pos = p.position;
-            HurtEdge(Time.time - gm.PlayerPlane.LastHitTime);
+            HurtEdge(Time.time - gm.PlayerPlane.LastHitTime, gm.PlayerPlane);
             // Gun cross and hit marker
             bool aim = Project(pos + p.forward * 1200f, out var nose);
             if (aim) { _g.Circle(nose, 15f, Ink); _g.Rect(nose, new Vector2(4f, 4f), Ink); foreach (float s in new[] { -1f, 1f }) _g.Line(nose + new Vector2(s * 15f, 0f), nose + new Vector2(s * 34f, 0f), Ink); }
@@ -206,15 +222,33 @@ namespace BlockfallSkies
 
         private static string Skirmish(int n) => $"Clear the skies   |   {n} contact{(n == 1 ? "" : "s")} left";
 
-        /// <summary>A hit lights red blocks round the edge of the screen and leaves the middle clear.</summary>
-        private void HurtEdge(float since)
+        private static float Rnd(float x, float y) => Mathf.Repeat(Mathf.Sin(x * 12.99f + y * 78.23f) * 437.58f, 1f);
+
+        /// <summary>A hit sparks briefly on the side it came from. As the hull drops, soot and cracks creep in from the corners.</summary>
+        private void HurtEdge(float since, Airframe plane)
         {
-            float k = 1f - since / .5f; if (k <= 0f || since < 0f) return; const float b = 48f; Vector2 h = _root.rect.size / 2f; int nx = Mathf.CeilToInt(h.x * 2f / b), ny = Mathf.CeilToInt(h.y * 2f / b), seed = Mathf.FloorToInt((Time.time - since) * 50f);
-            for (int x = 0; x < nx; x++) for (int y = 0; y < ny; y++)
+            Vector2 h = _root.rect.size / 2f; const float b = 24f; float worn = Mathf.InverseLerp(.8f, .12f, plane.IntegrityRatio);
+            if (worn > 0f)
             {
-                int ring = Mathf.Min(Mathf.Min(x, nx - 1 - x), Mathf.Min(y, ny - 1 - y)); if (ring > 1) continue; float r = Mathf.Repeat(Mathf.Sin(x * 12.99f + y * 78.23f + seed) * 437.58f, 1f); if (ring == 1 && r > .45f) continue;
-                _g.Rect(new Vector2((x + .5f) * b - h.x, (y + .5f) * b - h.y), new Vector2(b, b), new Color(.85f, .07f, .02f, k * (ring == 0 ? .5f : .28f) * (.55f + .45f * r)));
+                float reach = Mathf.Lerp(2f, 8.5f, worn); int span = Mathf.CeilToInt(reach * 1.6f);
+                for (int k = 0; k < 4; k++)
+                {
+                    Vector2 c = new(k % 2 == 0 ? -1f : 1f, k < 2 ? -1f : 1f);
+                    for (int x = 0; x < span; x++) for (int y = 0; y < span; y++)
+                    {
+                        float r = Rnd(x + k * 31, y + 7), far = (x + y * 1.35f + r * 2.4f) / reach; if (far > 1f) continue; Vector2 at = new(c.x * (h.x - (x + .5f) * b), c.y * (h.y - (y + .5f) * b));
+                        _g.Rect(at, new(b, b), new Color(.045f, .04f, .045f, Mathf.Lerp(.8f, .22f, far))); if (r > .86f && far > .45f) _g.Rect(at, new(b * .5f, b * .5f), new Color(1f, .42f, .1f, worn * (.3f + .3f * Mathf.Sin(Time.time * 5f + r * 90f))));
+                    }
+                    int cracks = Mathf.CeilToInt(worn * 3f); for (int n = 0; n < cracks; n++)
+                    {
+                        Vector2 at = new(c.x * h.x, c.y * h.y), step = new(-c.x * Mathf.Lerp(.35f, 1f, Rnd(n, k)), -c.y * Mathf.Lerp(1f, .3f, Rnd(n, k))); int len = (int)(Mathf.Lerp(12f, 34f, worn) * Mathf.Lerp(.6f, 1f, Rnd(k, n + 3)));
+                        for (int q = 0; q < len; q++) { bool side = Rnd(q + n * 17, k + 5) < Mathf.Abs(step.x) / (Mathf.Abs(step.x) + Mathf.Abs(step.y)); at += side ? new Vector2(Mathf.Sign(step.x) * 8f, 0f) : new Vector2(0f, Mathf.Sign(step.y) * 8f); _g.Rect(at, new(8f, 8f), new Color(.82f, .92f, .96f, .5f * (1f - q / (float)len))); }
+                    }
+                }
             }
+            float glow = 1f - since / .38f; if (glow <= 0f || since < 0f) return; glow *= glow; Vector3 l = CameraRig.Instance.Cam.transform.InverseTransformDirection(plane.LastHitDir); Vector2 d = new(l.x, l.y); if (d.magnitude < .3f) d = new(d.x, l.z < 0f ? -1f : 1f); d.Normalize();
+            float seed = Mathf.Floor((Time.time - since) * 50f) % 97f; Vector2 hit = d * Mathf.Min(h.x / Mathf.Max(.001f, Mathf.Abs(d.x)), h.y / Mathf.Max(.001f, Mathf.Abs(d.y))); bool flank = Mathf.Abs(hit.x) > h.x - 1f; Vector2 along = flank ? Vector2.up : Vector2.right, inward = flank ? new(-Mathf.Sign(hit.x), 0f) : new(0f, -Mathf.Sign(hit.y));
+            for (int a = -11; a <= 11; a++) { float r = Rnd(a, seed), near = 1f - Mathf.Abs(a) / 12f; int deep = Mathf.RoundToInt(near * (1f + 3f * r)); for (int q = 0; q < deep; q++) { float k = 1f - q / (float)deep; _g.Rect(hit + along * (a * b) + inward * ((q + .5f) * b), new(b, b), Color.Lerp(new Color(1f, .45f, .1f), new Color(1f, .93f, .75f), k * near) * new Color(1f, 1f, 1f, glow * k * (.45f + .45f * near))); } }
         }
 
         private void Frame(Vector2 c) { Vector2 h = new(80f, 21f); _g.Line(c + new Vector2(-h.x, h.y), c + h, Dim); _g.Line(c + new Vector2(-h.x, -h.y), c + new Vector2(h.x, -h.y), Dim); }

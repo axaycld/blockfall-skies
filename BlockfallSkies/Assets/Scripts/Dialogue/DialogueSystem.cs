@@ -46,6 +46,21 @@ namespace BlockfallSkies
         public bool HasActiveLine => _current.HasValue;
         public DialogueLine CurrentLine => _current ?? default;
 
+        private string _timed; private readonly List<(float at, int end)> _words = new();
+        /// <summary>How many characters of the line are on screen: whole words appear one after another at speaking pace.</summary>
+        public int Shown { get { if (!_current.HasValue) return 0; var l = _current.Value; if (_timed != l.Text) { _timed = l.Text; Words(l.Text, l.Duration, _words); } float t = l.Duration - _timer; int n = 0; foreach (var w in _words) if (t >= w.at) n = w.end; return n; } }
+
+        /// <summary>When each word of a line appears. Longer words and full stops take longer, and the last word always leaves time to read.</summary>
+        public static void Words(string text, float duration, List<(float at, int end)> into)
+        {
+            into.Clear(); float t = 0f; int i = 0; while (i < text.Length)
+            {
+                while (i < text.Length && text[i] == ' ') i++; if (i >= text.Length) break; int from = i; while (i < text.Length && text[i] != ' ') i++;
+                into.Add((t, i)); char last = text[i - 1]; t += .11f + .016f * Mathf.Min(i - from, 10) + (last is '.' or '!' or '?' ? .24f : last is ',' or ';' or ':' ? .12f : 0f);
+            }
+            if (into.Count == 0) return; float fit = Mathf.Min(1f, duration * .6f / Mathf.Max(.01f, into[^1].at)); for (int k = 0; k < into.Count; k++) into[k] = (into[k].at * fit + .08f, into[k].end);
+        }
+
         private void Awake()
         {
             Instance = this;

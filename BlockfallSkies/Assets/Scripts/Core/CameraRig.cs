@@ -16,7 +16,7 @@ namespace BlockfallSkies
     {
         private enum Shot { Chase, Move, Ride, Orbit, Frame, Track }
         public static CameraRig Instance { get; private set; } public Camera Cam { get; private set; }
-        private Shot _shot; private Transform _subject, _look; private Vector3 _p0, _p1, _l0, _l1, _fromPos, _polar, _lastLook; private Quaternion _fromRot, _head = Quaternion.identity, _ease; private float _blend = 1f, _blendTime, _shake, _time, _length, _fov = 62f, _f0, _f1, _lift, _mix, _pullback; private bool _fresh;
+        private Vector3 _lastVel, _sway; private Shot _shot; private Transform _subject, _look; private Vector3 _p0, _p1, _l0, _l1, _fromPos, _polar, _lastLook; private Quaternion _fromRot, _head = Quaternion.identity, _ease; private float _blend = 1f, _blendTime, _shake, _time, _length, _fov = 62f, _f0, _f1, _lift, _mix, _pullback; private bool _fresh;
         private RenderTexture _still; private RawImage _stillImage; private Image _black; private float _wipe = 1f, _wipeTime = 1f; private bool _throughBlack;
 
         private void Awake()
@@ -81,7 +81,8 @@ namespace BlockfallSkies
             {
                 if (GameMenu.JetShot)
                 {
-                    float t = Time.time * .09f; Vector3 jet = GameMenu.JetSpot; pos = jet + new Vector3(-7f + 5f * Mathf.Sin(t), 4f + 1.5f * Mathf.Sin(t * 1.3f), -25f); rot = Quaternion.LookRotation(jet + new Vector3(-8.5f, 1f, 0f) - pos); bool far = (c.position - pos).sqrMagnitude > 1e4f; c.SetPositionAndRotation(far ? pos : Vector3.Lerp(c.position, pos, 2f * dt), far ? rot : Quaternion.Slerp(c.rotation, rot, 2f * dt)); Cam.fieldOfView = 52f; _shot = Shot.Move; _p0 = _p1 = c.position; _l0 = _l1 = jet; _f0 = _f1 = 52f; return;
+                    float t = Time.time * .09f; Vector3 jet = GameMenu.JetSpot; Quaternion side = Quaternion.Euler(0f, GameMenu.JetYaw - 74f, 0f);      // flies alongside, with the city sliding past behind the jet
+                    pos = jet + side * new Vector3(-7f + 5f * Mathf.Sin(t), 4f + 1.5f * Mathf.Sin(t * 1.3f), -25f); rot = Quaternion.LookRotation(jet + side * new Vector3(-8.5f, 1f, 0f) - pos); c.SetPositionAndRotation(pos, rot); Cam.fieldOfView = 52f; _shot = Shot.Move; _p0 = _p1 = c.position; _l0 = _l1 = jet; _f0 = _f1 = 52f; return;
                 }
                 bool hosp = gm.CurrentMissionNumber == 3; float a = Time.time * .035f + 3.6f; Vector3 focus = hosp ? World.Hospital + Vector3.up * 30f : new Vector3(250f, 190f, 1900f); float r = hosp ? 520f : 1900f; pos = focus + new Vector3(Mathf.Sin(a) * r, hosp ? 130f : 260f, Mathf.Cos(a) * r); pos.y = Mathf.Max(pos.y, World.Surface(pos) + 60f, Solids.Top(pos, 60f) + 40f); c.position = Vector3.Lerp(c.position, pos, (c.position - pos).sqrMagnitude > 4e6f ? 1f : 2f * dt); c.rotation = Quaternion.LookRotation(focus - c.position); Cam.fieldOfView = 55f; _shot = Shot.Move; _p0 = _p1 = c.position; _l0 = _l1 = focus; _f0 = _f1 = 55f; return;
             }
@@ -126,9 +127,12 @@ namespace BlockfallSkies
         private void ChaseView(GameLoopManager gm, Transform p, out Vector3 pos, out Quaternion rot, out float fov)
         {
             var pl = gm.Player; bool heavy = pl.IsHeavy; if (_fresh) _lag = p.rotation; _lag = Quaternion.Slerp(_lag, p.rotation, 1f - Mathf.Exp(-(heavy ? 3.2f : 5.5f) * Time.deltaTime));
-            float fast = Mathf.InverseLerp(.3f, 1f, pl.Speed / pl.MaxSpeed); fov = Mathf.Lerp(58f, 70f, fast) + 9f * pl.HighG; float back = heavy ? 50f : 24f + 3f * fast + 5f * pl.HighG, up = heavy ? 9.5f : 5f; Quaternion q = _lag;
+            float fast = Mathf.InverseLerp(.3f, 1f, pl.Speed / pl.MaxSpeed); Vector3 acc = _fresh ? Vector3.zero : (pl.Velocity - _lastVel) / Mathf.Max(Time.deltaTime, .001f); _lastVel = pl.Velocity; _sway = _fresh ? Vector3.zero : Vector3.Lerp(_sway, Vector3.ClampMagnitude(Quaternion.Inverse(p.rotation) * acc, 90f), 1f - Mathf.Exp(-2.6f * Time.deltaTime));
+            fov = Mathf.Lerp(56f, 74f, fast) + 9f * pl.HighG; float back = heavy ? 50f : 23f + 4f * fast + 5f * pl.HighG + Mathf.Clamp(_sway.z * .11f, -3f, 5f), up = heavy ? 9.5f : 5f; Quaternion q = _lag;
             if (pl.FollowTargetHeld && pl.CurrentTarget != null && !pl.IsFreeLooking) { Vector3 to = pl.CurrentTarget.transform.position - p.position; q = Quaternion.LookRotation(to, Vector3.Slerp(Vector3.up, p.up, .3f)); pos = p.position + q * new Vector3(0f, up, -back); rot = q; return; }
-            Vector2 look = pl.FreeLookAngles; Quaternion fl = Quaternion.Euler(look.y, look.x, 0f); pos = p.position + q * fl * new Vector3(0f, up, -back); rot = look.sqrMagnitude > 4f ? Quaternion.LookRotation(p.position + q * Vector3.up * (up * .4f) - pos, q * Vector3.up) : Quaternion.LookRotation(p.position + Vector3.Slerp(p.forward, q * Vector3.forward, .6f * pl.HighG) * 220f + q * Vector3.up * (heavy ? 8f : 4f) - pos, q * Vector3.up);
+            Vector2 look = pl.FreeLookAngles; Quaternion fl = Quaternion.Euler(look.y, look.x, 0f); pos = p.position + q * fl * new Vector3(0f, up, -back); if (!heavy) pos -= p.right * Mathf.Clamp(_sway.x * .035f, -2.4f, 2.4f) + p.up * Mathf.Clamp(_sway.y * .022f, -1.6f, 1.6f); rot = look.sqrMagnitude > 4f ? Quaternion.LookRotation(p.position + q * Vector3.up * (up * .4f) - pos, q * Vector3.up) : Quaternion.LookRotation(p.position + Vector3.Slerp(p.forward, q * Vector3.forward, .6f * pl.HighG) * 220f + q * Vector3.up * (heavy ? 8f : 4f) - pos, q * Vector3.up);
+            if (!Options.Shake || pl.OnGround) return; float rough = (.10f + .32f * fast * fast) * (1f + .8f * (1f - Mathf.InverseLerp(20f, 140f, pl.AltitudeAboveGround))) * (Fx.Rain ? 1.7f : 1f), t = Time.time;      // rougher when fast, low or in a storm
+            rot *= Quaternion.Euler((Mathf.PerlinNoise(t * 5.3f, 1f) - .5f) * rough * 1.6f, (Mathf.PerlinNoise(2f, t * 4.7f) - .5f) * rough * 1.3f, (Mathf.PerlinNoise(t * 1.4f, 7f) - .5f) * rough * 4f); pos += p.up * ((Mathf.PerlinNoise(t * 2.1f, 11f) - .5f) * rough * 1.6f) + p.right * ((Mathf.PerlinNoise(13f, t * 1.7f) - .5f) * rough * 1.6f);
         }
     }
 }

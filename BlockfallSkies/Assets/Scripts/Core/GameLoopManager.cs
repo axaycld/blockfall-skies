@@ -61,7 +61,7 @@ namespace BlockfallSkies
             gameObject.AddComponent<DialogueSystem>();
             gameObject.AddComponent<CameraRig>();
             Sequencer = gameObject.AddComponent<MissionSequencer>(); Run = gameObject.AddComponent<SalvageRun>();
-            _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>(),
+            gameObject.AddComponent<AirFeel>(); _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>(),
                 gameObject.AddComponent<Mission4ItGrewBack>(), gameObject.AddComponent<Mission5CanyonSignal>(), gameObject.AddComponent<Mission6Glasswing>(), gameObject.AddComponent<Mission7FriendlyVoices>(),
                 gameObject.AddComponent<Mission8TheDefector>(), gameObject.AddComponent<Mission9EveryWing>(), gameObject.AddComponent<Mission10HollowSun>() };
             WorldBuilder.Build();
@@ -217,6 +217,9 @@ namespace BlockfallSkies
             if (IsRun) Run.Finish(false); else { State = LoopState.Lost; EndSummaryText = "AIRCRAFT LOST"; }
             DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Kite's down! Rescue boats, move!", 4f);
         }
+
+        /// <summary>The player stayed outside the map for too long.</summary>
+        public void LeftArea() { if (State != LoopState.Playing) return; if (IsRun) Run.Finish(false); else State = LoopState.Lost; EndSummaryText = "OUT OF AREA\nYou left Valmora Bay for more than 30 seconds."; DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "We've lost Kite's signal.", 3f); }
 
         /// <summary>Paces enemy missiles: one launch at a time, only from a craft that is in range and roughly facing the player.</summary>
         private void LaunchMissiles()

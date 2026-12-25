@@ -61,7 +61,7 @@ namespace BlockfallSkies
         {
             if (I == null) return; var kind = prop ? Clip.Prop : Clip.Jet; var e = I._engine; if (I._engineKind != kind) { I._engineKind = kind; e.Stop(); } I.Loop(e, kind); I.Loop(I._burner, Clip.Burner); I.Loop(I._wind, Clip.Wind); I._burn = Mathf.MoveTowards(I._burn, burn, 2.5f * Time.unscaledDeltaTime);
             float k = 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime), v = EffectsVolume * Mathf.Lerp(.7f, 1f, Duck) * Away(); void To(AudioSource s, float vol) => s.volume = Mathf.Lerp(s.volume, vol * v, k);
-            To(e, power <= 0f ? 0f : .14f + .18f * power); e.pitch = Mathf.Lerp(e.pitch, .75f + .55f * power, k); To(I._burner, power <= 0f ? 0f : .34f * I._burn); I._burner.pitch = .85f + .2f * I._burn; To(I._wind, .24f * airspeed); I._wind.pitch = .8f + .5f * airspeed;
+            To(e, power <= 0f ? 0f : .14f + .18f * power); e.pitch = Mathf.Lerp(e.pitch, .75f + .55f * power, k); To(I._burner, power <= 0f ? 0f : .34f * I._burn); I._burner.pitch = .85f + .2f * I._burn; float gust = Mathf.PerlinNoise(Time.unscaledTime * .55f, 4f); To(I._wind, (.20f + .20f * gust) * airspeed); I._wind.pitch = .75f + .5f * airspeed + .16f * gust;
         }
 
         public static void Alarm(bool on, float pitch = 1f) { if (I == null) return; I._alarm.pitch = pitch; I._alarm.volume = .26f * EffectsVolume; if (on) I.Loop(I._alarm, Clip.Warning); else if (I._alarm.isPlaying) I._alarm.Stop(); }
@@ -120,8 +120,8 @@ namespace BlockfallSkies
         /// <summary>A few soft notes as a line opens, one a word, then quiet so the words can be read. A question ends on a rise.</summary>
         private void Script(string text, SpeakerId who, float duration)
         {
-            var (pitch, lilt) = Tone(who); _tone = pitch; var rng = new System.Random(text.GetHashCode()); var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries); int n = Mathf.Min(words.Length, 5); float t = .18f;
-            for (int i = 0; i < n; i++) { bool end = i == n - 1; float bend = 1f + lilt * (end ? text.EndsWith("?") ? .12f : -.1f : .07f * ((float)rng.NextDouble() * 2f - 1f)); _syl.Add((t, bend, words[i].Length)); t += .15f + .012f * Mathf.Min(words[i].Length, 8); }
+            var (pitch, lilt) = Tone(who); _tone = pitch; var rng = new System.Random(text.GetHashCode()); var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries); int n = Mathf.Min(words.Length, 5); var times = new List<(float at, int end)>(); DialogueSystem.Words(text, duration, times); float t = 0f;
+            for (int i = 0; i < n; i++) { bool end = i == n - 1; float bend = 1f + lilt * (end ? text.EndsWith("?") ? .12f : -.1f : .07f * ((float)rng.NextDouble() * 2f - 1f)); t = Mathf.Max(t, times[i].at); _syl.Add((t, bend, words[i].Length)); t += .15f; }
         }
 
         // -- Synthesis -------------------------------------------------------------------------------

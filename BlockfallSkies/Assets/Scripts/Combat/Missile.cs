@@ -35,7 +35,7 @@ namespace BlockfallSkies
                 if (!gm.Player.ControlAllowed || gm.State != LoopState.Playing) _lost = true;
                 Vector3 p = gm.Player.transform.position; aim = p + gm.Player.Velocity * Mathf.Min(2f, Vector3.Distance(p, transform.position) / _speed);
                 if (!_decoyRolled && Fx.NearestFlare(transform.position, 1600f, out var f)) { _decoyRolled = true; if (Random.value < .9f) _decoy = f; }
-                if (Vector3.Distance(p, transform.position) < 15f) { gm.PlayerPlane.DamageAtWorldPoint(transform.position, _damage); Burst(); return; }
+                if (Vector3.Distance(p, transform.position) < 15f) { gm.PlayerPlane.DamageAtWorldPoint(transform.position, _damage, -transform.forward); Burst(); return; }
                 if (_decoy.HasValue || gm.Player.Breaking && Vector3.Distance(p, transform.position) < 520f || Vector3.Angle(transform.forward, p - transform.position) > 75f) { _lost = true; Inbound.Remove(this); }
             }
             else if (!_atPlayer && _target != null && _target.IsAlive)
@@ -81,7 +81,7 @@ namespace BlockfallSkies
             for (int i = Rounds.Count - 1; i >= 0; i--)
             {
                 var r = Rounds[i]; Vector3 a = r.P, b = a + r.V * dt; r.P = b; r.Life -= dt; bool gone = r.Life <= 0f;
-                if (r.Hostile) { if (Near(a, b, gm.Player.transform.position, gm.Player.IsHeavy ? 9f : 6f, out var at)) { gm.PlayerPlane.DamageAtWorldPoint(at, r.Dmg); gone = true; } }
+                if (r.Hostile) { if (Near(a, b, gm.Player.transform.position, gm.Player.IsHeavy ? 9f : 6f, out var at)) { gm.PlayerPlane.DamageAtWorldPoint(at, r.Dmg, a - b); gone = true; } }
                 else foreach (var t in gm.Targets) if (t != null && t.IsAlive && Near(a, b, t.transform.position, t.Radius * 1.15f, out var on)) { t.TakeDamage(r.Dmg, r.Dmg > 2f, on); Fx.Sparks(t.transform.position + Random.insideUnitSphere * t.Radius * .5f, 3, 25f, t.Velocity * .5f); gone = true; break; }
                 if (!gone && b.y < 300f)
                 {

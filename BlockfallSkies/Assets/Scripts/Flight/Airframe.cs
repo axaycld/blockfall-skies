@@ -56,6 +56,14 @@ namespace BlockfallSkies
             foreach (var p in new[] { new Vector3(0f, 0f, 4.6f), new Vector3(-1.5f, 0f, -1.6f), new Vector3(1.5f, 0f, -1.6f) }) { Models.AddMesh(_gear.transform, "Strut", mesh, Models.Mat("Metal"), p + Vector3.down * 1.05f, new Vector3(.25f, 1.1f, .25f), true); Models.AddMesh(_gear.transform, "Wheel", mesh, Models.Mat("Rubber"), p + Vector3.down * 1.62f, new Vector3(.25f, .66f, .66f), true); }
         }
 
+        private Vector3 _restPos; private Quaternion _restRot; private GameObject _rested;
+        /// <summary>Small bumps and rolls of the body in rough air. Only the look moves, never the flight path.</summary>
+        private void Buffet(float throttle, float agl)
+        {
+            if (_rested != _model) { _rested = _model; _restPos = _model.transform.localPosition; _restRot = _model.transform.localRotation; } float t = Time.time, k = agl < 6f ? 0f : (_cargo ? .8f : 1f) * (.6f + .6f * throttle) * (Fx.Rain ? 1.6f : 1f); float N(float s, float o) => (Mathf.PerlinNoise(t * s, o) - .5f) * 2f * k;
+            _model.transform.localPosition = _restPos + new Vector3(N(.8f, 3f) * .18f, N(1.1f, 9f) * .28f, 0f); _model.transform.localRotation = Quaternion.Euler(N(.9f, 21f) * .9f, N(.7f, 33f) * .6f, N(.6f, 47f) * 2.6f) * _restRot;
+        }
+
         private float _calm, _mend;
         /// <summary>Out of trouble for a while, the crew patches the jet back up to about half. Torn-off wings stay off.</summary>
         private void Mend()
@@ -65,12 +73,12 @@ namespace BlockfallSkies
         private void Update() => Mend();
 
         /// <summary>amount is in hull points; an undamaged aircraft has about 20.</summary>
-        public void DamageAtWorldPoint(Vector3 at, float amount)
+        public void DamageAtWorldPoint(Vector3 at, float amount, Vector3? from = null)
         {
             var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return; amount *= gm.Assist; if (Guarded && (IntegrityRatio < .3f || _body < _bodyMax * .4f)) amount = 0f;
             Vector3 l = transform.InverseTransformPoint(at); float w = _cargo ? 5f : 2f; ref float part = ref _body; if (l.x < -w) part = ref _left; else if (l.x > w) part = ref _right; else if (_cargo ? l.z > 2f && l.y > 1f : l.z < -4f) part = ref _engine;
             // Half goes to the part that was hit and half is shared, so the hull reading tells the truth about how close the end is
-            float half = amount * .5f, sum = Mathf.Max(.01f, _body + _left + _right + _engine), keep = Mathf.Max(0f, 1f - half / sum); _body *= keep; _left *= keep; _right *= keep; _engine *= keep; float spill = Mathf.Max(0f, half - part); part = Mathf.Max(0f, part - half); _body = Mathf.Max(0f, _body - spill * .5f); _calm = 0f; LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
+            float half = amount * .5f, sum = Mathf.Max(.01f, _body + _left + _right + _engine), keep = Mathf.Max(0f, 1f - half / sum); _body *= keep; _left *= keep; _right *= keep; _engine *= keep; float spill = Mathf.Max(0f, half - part); part = Mathf.Max(0f, part - half); _body = Mathf.Max(0f, _body - spill * .5f); _calm = 0f; LastHitTime = Time.time; LastHitDir = (from ?? at - transform.position).normalized;
             foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); at = _vox.Punch(at, Mathf.Clamp((_cargo ? .55f : .3f) + .38f * Mathf.Sqrt(amount), .3f, 2.6f)); Fx.Blocks(at, 4 + (int)(amount * 6f), _cargo ? .45f : .28f, gm.Player.Velocity * .85f, Skin(), 13f); LoseWings(); Fx.Sparks(at, 10, 22f, gm.Player.Velocity * .7f); Sfx.Ui(Sfx.Clip.Hit, Mathf.Clamp(.25f + amount * .25f, .3f, .9f), Random.Range(.85f, 1.1f)); gm.Shake(Mathf.Clamp01(.2f + amount * .25f)); if (_body <= 0f || IntegrityRatio < .08f) Explode();
         }
 
@@ -123,7 +131,7 @@ namespace BlockfallSkies
         public void Animate(float throttle, float g, float agl)
         {
             if (_dead) return; float dt = Time.deltaTime; NightFill(); for (int i = 0; i < _props.Count; i++) _props[i].Rotate(0f, 0f, (i % 2 == 0 ? 1f : -1f) * 1900f * dt, Space.Self);
-            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour; float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
+            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour || !_cargo && throttle > .93f && agl > 30f; Buffet(throttle, agl); float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
             Vapour(_cargo ? 0f : pull);
             float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && agl > 4f && (_smoke -= dt) <= 0f)
             {

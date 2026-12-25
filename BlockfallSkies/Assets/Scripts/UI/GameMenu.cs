@@ -16,7 +16,8 @@ namespace BlockfallSkies
         public static MenuPage Home = MenuPage.Title;
         /// <summary>The camera shows the jet over the bay instead of circling the city.</summary>
         public static bool JetShot => Home != MenuPage.Brief;
-        public static readonly Vector3 JetSpot = new(-900f, 430f, -1750f);
+        /// <summary>Where the menu jet is on its lap around the city, and which way it is heading.</summary>
+        public static Vector3 JetSpot { get; private set; } = new(-740f, 430f, -1250f); public static float JetYaw { get; private set; } private static float _lap = 197f, _height = 430f;
         private static readonly string[] Names = { "NIGHT FREIGHT", "HIGHWAY RUNWAY", "CANDLE RUN", "IT GREW BACK", "CANYON SIGNAL", "GLASSWING", "FRIENDLY VOICES", "THE DEFECTOR", "EVERY WING", "HOLLOW SUN" };
         private static GameLoopManager Gm => GameLoopManager.Instance;
 
@@ -132,7 +133,9 @@ namespace BlockfallSkies
         /// <summary>Holds the jet in front of the camera with air rushing past it.</summary>
         private void Hover(GameLoopManager gm)
         {
-            var p = gm.Player.transform; float t = Time.time; p.SetPositionAndRotation(JetSpot + new Vector3(0f, Mathf.Sin(t * .7f) * .7f, 0f), Quaternion.Euler(-3f + Mathf.Sin(t * .5f) * 1.5f, 62f, Mathf.Sin(t * .43f) * 7f)); gm.PlayerPlane.Animate(.45f, 0f, 999f);
+            var p = gm.Player.transform; float t = Time.time; const float radius = 3300f, speed = 135f; _lap = Mathf.Repeat(_lap - speed / radius * Mathf.Rad2Deg * Time.deltaTime, 360f); float a = _lap * Mathf.Deg2Rad; JetYaw = _lap - 90f; Vector3 spot = new(250f + Mathf.Sin(a) * radius, 0f, 1900f + Mathf.Cos(a) * radius), ahead = Quaternion.Euler(0f, JetYaw, 0f) * Vector3.forward;
+            float need = 430f; for (int i = 0; i <= 3; i++) need = Mathf.Max(need, World.Surface(spot + ahead * (i * 300f)) + 170f, Solids.Top(spot + ahead * (i * 300f), 80f) + 120f); _height = Mathf.MoveTowards(_height, need, 30f * Time.deltaTime); spot.y = _height; JetSpot = spot;
+            p.SetPositionAndRotation(spot + new Vector3(0f, Mathf.Sin(t * .7f) * .7f, 0f), Quaternion.Euler(-3f + Mathf.Sin(t * .5f) * 1.5f, JetYaw, 5f + Mathf.Sin(t * .43f) * 7f)); gm.PlayerPlane.Animate(.45f, 0f, 999f);
             if ((_streak -= Time.deltaTime) > 0f) return; _streak = .05f; Vector3 at = p.position + p.forward * 70f + p.right * UnityEngine.Random.Range(-30f, 30f) + p.up * UnityEngine.Random.Range(-16f, 16f); Fx.Tracer(at, -p.forward * 260f, .6f, new Color(.08f, .09f, .11f), .08f);
         }
 
