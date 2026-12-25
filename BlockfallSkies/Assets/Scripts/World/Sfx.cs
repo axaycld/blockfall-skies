@@ -49,11 +49,18 @@ namespace BlockfallSkies
 
         private void Loop(AudioSource s, Clip c) { var clip = Pick(c); if (clip != null && (s.clip != clip || !s.isPlaying)) { s.clip = clip; s.Play(); } }
 
+        /// <summary>In a cutscene the player's engine is only as loud as the camera is close, and a parked aircraft is silent.</summary>
+        private static float Away()
+        {
+            var gm = GameLoopManager.Instance; if (gm == null || !gm.InCutscene || CameraRig.Instance == null) return 1f; if (gm.Player.OnGround && gm.Player.Speed < 5f) return 0f;
+            float d = Vector3.Distance(CameraRig.Instance.Cam.transform.position, gm.Player.transform.position); return d > 600f ? 0f : Mathf.Clamp01(60f / d);
+        }
+
         /// <summary>power 0..1; called every frame by the flight controller, zero to silence. burn is the afterburner, 0..1.</summary>
         public static void Engine(bool prop, float power, float airspeed, float burn = 0f)
         {
             if (I == null) return; var kind = prop ? Clip.Prop : Clip.Jet; var e = I._engine; if (I._engineKind != kind) { I._engineKind = kind; e.Stop(); } I.Loop(e, kind); I.Loop(I._burner, Clip.Burner); I.Loop(I._wind, Clip.Wind); I._burn = Mathf.MoveTowards(I._burn, burn, 2.5f * Time.unscaledDeltaTime);
-            float k = 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime), v = EffectsVolume * Mathf.Lerp(.7f, 1f, Duck); void To(AudioSource s, float vol) => s.volume = Mathf.Lerp(s.volume, vol * v, k);
+            float k = 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime), v = EffectsVolume * Mathf.Lerp(.7f, 1f, Duck) * Away(); void To(AudioSource s, float vol) => s.volume = Mathf.Lerp(s.volume, vol * v, k);
             To(e, power <= 0f ? 0f : .14f + .18f * power); e.pitch = Mathf.Lerp(e.pitch, .75f + .55f * power, k); To(I._burner, power <= 0f ? 0f : .34f * I._burn); I._burner.pitch = .85f + .2f * I._burn; To(I._wind, .24f * airspeed); I._wind.pitch = .8f + .5f * airspeed;
         }
 

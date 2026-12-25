@@ -84,6 +84,7 @@ namespace BlockfallSkies
         protected static readonly Vector3 LampSpot = new(27f, World.RunwayY, -1500f);
         /// <summary>A soft light carried above an aircraft so its shape reads at night.</summary>
         protected static void KeyLight(Transform on) { if (on.Find("KeyLight") != null) return; var l = new GameObject("KeyLight").AddComponent<Light>(); l.transform.SetParent(on, false); l.transform.localPosition = new Vector3(8f, 13f, 12f); l.type = LightType.Point; l.range = 60f; l.intensity = 900f; l.color = new Color(.75f, .86f, 1f); }
+        protected static void Unlight(Transform on) { var l = on != null ? on.Find("KeyLight") : null; if (l != null) { l.name = "Spent"; Destroy(l.gameObject); } }
         protected void Lamp(Vector3 p) => Props.Add(Figure.Lantern(p));
 
         protected List<EnemyCraft> Pack(CraftKind kind, string name, int n, Vector3 centre, float spread, float hp, float roam = 900f)
@@ -106,14 +107,14 @@ namespace BlockfallSkies
         {
             var g = new GameObject("Person"); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f)); void Part(string hex, Vector3 p, Vector3 s) => Models.AddMesh(g.transform, "Part", Cube, Flat(hex), p, s, true);
             foreach (float s in new[] { -1f, 1f }) { Part("#2A2E36", new(s * .13f, .42f, 0f), new(.2f, .84f, .24f)); Part("#15171A", new(s * .13f, .07f, .05f), new(.22f, .14f, .36f)); Part(coat, new(s * .37f, 1.12f, .02f), new(.16f, .62f, .2f)); Part(skin, new(s * .37f, .76f, .02f), new(.14f, .12f, .16f)); }
-            Part(coat, new(0f, 1.16f, 0f), new(.56f, .66f, .34f)); Part("#D8D2C4", new(0f, 1.46f, .02f), new(.4f, .1f, .36f)); Part(skin, new(0f, 1.66f, 0f), new(.36f, .36f, .34f)); Part(hair, new(0f, 1.82f, -.03f), new(.4f, .14f, .4f)); Part(hair, new(0f, 1.68f, -.18f), new(.4f, .3f, .08f));
+            Part(coat, new(0f, 1.16f, 0f), new(.56f, .66f, .34f)); Part("#D8D2C4", new(0f, 1.46f, .02f), new(.4f, .1f, .36f)); Part(skin, new(0f, 1.66f, 0f), new(.36f, .36f, .34f)); Part(hair, new(0f, 1.82f, -.01f), new(.4f, .14f, .42f)); foreach (float s in new[] { -.08f, .08f }) Part("#120E0C", new(s, 1.68f, .17f), new(.06f, .08f, .02f)); Part(hair, new(0f, 1.68f, -.18f), new(.4f, .3f, .08f));
             if (lamp) { var l = Lantern(g.transform.TransformPoint(.46f, .3f, .22f)); l.transform.SetParent(g.transform, true); var glow = l.GetComponentInChildren<Light>(); glow.transform.position = g.transform.TransformPoint(.7f, 1.5f, 2.2f); glow.intensity = 9f; } return g;
         }
 
         public static GameObject Lantern(Vector3 pos)
         {
             var g = new GameObject("Lantern"); g.transform.position = pos; Models.AddMesh(g.transform, "Base", Cube, Models.Mat("Dark"), new(0f, .06f, 0f), new(.34f, .12f, .34f), true); Models.AddMesh(g.transform, "Glass", Cube, Models.Mat("EmWarm"), new(0f, .3f, 0f), new(.24f, .36f, .24f)); Models.AddMesh(g.transform, "Cap", Cube, Models.Mat("Dark"), new(0f, .53f, 0f), new(.36f, .1f, .36f), true);
-            var l = new GameObject("Glow").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new(0f, 4.2f, 0f); l.type = LightType.Point; l.range = 26f; l.intensity = 70f; l.color = new Color(1f, .72f, .38f); return g;
+            var l = new GameObject("Glow").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new(0f, 4.2f, 0f); l.type = LightType.Point; l.range = 26f; l.intensity = 34f; l.color = new Color(1f, .72f, .38f); return g;
         }
     }
 

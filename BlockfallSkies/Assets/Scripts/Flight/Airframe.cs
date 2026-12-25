@@ -19,7 +19,7 @@ namespace BlockfallSkies
 
         private void Build(bool cargo)
         {
-            if (_model != null) Destroy(_model); _props.Clear(); _flames.Clear(); foreach (var m in _mats) Destroy(m); _mats.Clear(); if (_tl != null) { Destroy(_tl.gameObject); Destroy(_tr.gameObject); } if (_gear != null) Destroy(_gear); _gear = null; _cargo = cargo; _dead = _lostL = _lostR = false;
+            if (_model != null) { _model.SetActive(false); Destroy(_model); } _props.Clear(); _flames.Clear(); foreach (var m in _mats) Destroy(m); _mats.Clear(); if (_tl != null) { Destroy(_tl.gameObject); Destroy(_tr.gameObject); } if (_gear != null) Destroy(_gear); _gear = null; _cargo = cargo; _dead = _lostL = _lostR = false;
             _model = Models.Spawn(cargo ? "Freighter" : "Patchwork_Fighter", transform, cargo ? Livery.Freighter : Livery.Patchwork);
             _vox = new VoxelBody(_model, _model.name);
             foreach (var r in _model.GetComponentsInChildren<MeshRenderer>()) { var ms = r.materials; _mats.AddRange(ms); }        // own copies, so scorching only marks this aircraft
@@ -82,7 +82,7 @@ namespace BlockfallSkies
         {
             if (_dead) return; float dt = Time.deltaTime; NightFill(); for (int i = 0; i < _props.Count; i++) _props[i].Rotate(0f, 0f, (i % 2 == 0 ? 1f : -1f) * 1900f * dt, Space.Self);
             foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * Random.Range(.94f, 1.06f); f.localScale = s; } if (_gear != null) _gear.SetActive(agl < 30f); bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour;
-            float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && (_smoke -= dt) <= 0f)
+            float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && agl > 4f && (_smoke -= dt) <= 0f)
             {
                 _smoke = .03f; Vector3 p = LeftWingRatio == hurt ? new(_cargo ? -7f : -3f, _cargo ? 2f : 0f, 0f) : RightWingRatio == hurt ? new(_cargo ? 7f : 3f, _cargo ? 2f : 0f, 0f) : new(0f, 0f, _cargo ? -8f : -6f); p = transform.TransformPoint(p);
                 Fx.Smoke(p, transform.forward * 20f, _cargo ? 3.4f : 2.2f, 1.9f, new Color(.13f, .13f, .13f, .5f)); if (hurt < .25f) Fx.Fire(p, transform.forward * 60f, 1.8f, .25f);
