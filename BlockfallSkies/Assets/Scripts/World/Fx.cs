@@ -3,24 +3,32 @@ using UnityEngine;
 
 namespace BlockfallSkies
 {
-    /// <summary>All explosions, smoke, tracers and flares, drawn by five shared particle systems.</summary>
+    /// <summary>All explosions, smoke, tracers and flares, drawn by a few shared particle systems. Smoke and fire are blocky to match the world.</summary>
     public class Fx : MonoBehaviour
     {
         public static Fx I { get; private set; }
-        public static bool Rain; private ParticleSystem _smoke, _fire, _spark, _tracer, _glow, _debris, _rain;
+        public static bool Rain; private ParticleSystem _smoke, _fire, _spark, _tracer, _glow, _debris, _rain, _ember, _ring, _ripple;
         private readonly List<Light> _lights = new(); private readonly List<float> _lightPower = new(); private int _nextLight;
         private class Flare { public Vector3 P, V; public float T, Life; public Vector3 Last; }
         private class Burn { public Transform On; public Vector3 P; public float T, Size, Next; }
         private readonly List<Flare> _flares = new(); private readonly List<Burn> _burns = new();
+        private class Chunk { public Vector3 P, V; public Vector3 Last; public float Life, Size; }
+        private class Late { public Vector3 P, V; public float T, Size; public bool Smoke; }
+        private readonly List<Chunk> _chunks = new(); private readonly List<Late> _late = new();
 
         private void Awake()
         {
             I = this;
-            _smoke = Make("Smoke", Models.FxMat(0, false, Color.white, true), 3500, .35f, 2.6f); _fire = Make("Fire", Models.FxMat(0, true, Color.white * 2.2f), 1200, .45f, 1.9f);
+            _smoke = Make("Smoke", Models.FxMat(0, false, Color.white, true), 3500, .35f, 2.6f); _fire = Make("Fire", Models.FxMat(6, true, Color.white * 3.2f), 1800, .5f, 1.7f);
+            _ring = Make("Ring", Models.FxMat(7, true, Color.white * 1.5f), 60, .08f, 1f); _ripple = Make("Ripple", Models.FxMat(7, false, Color.white, true), 60, .1f, 1f); _ripple.GetComponent<ParticleSystemRenderer>().renderMode = ParticleSystemRenderMode.HorizontalBillboard;
             _spark = Make("Sparks", Models.FxMat(2, true, Color.white * 6f), 1200, 1f, .3f, true); _tracer = Make("Tracers", Models.FxMat(2, true, Color.white * 7f), 900, 1f, 1f, true, .012f);
             _glow = Make("Glow", Models.FxMat(1, true, Color.white * 4f), 700, .6f, .6f);
             var dm0 = new Material(Shader.Find("BlockfallSkies/Surface")); dm0.SetFloat("_VCol", 1f); _debris = Make("Debris", dm0, 3000, 1f, .55f); var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); var dr = _debris.GetComponent<ParticleSystemRenderer>(); dr.renderMode = ParticleSystemRenderMode.Mesh; dr.mesh = cube.GetComponent<MeshFilter>().sharedMesh; Destroy(cube);
-            var dm = _debris.main; dm.gravityModifier = 1.4f; dm.startRotation3D = true; var rot = _debris.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true; rot.x = new ParticleSystem.MinMaxCurve(-6f, 6f); rot.y = new ParticleSystem.MinMaxCurve(-6f, 6f); rot.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
+            _ember = Make("Embers", Models.FxMat(8, true, Color.white * 5f), 2200, 1f, .25f); var er = _ember.GetComponent<ParticleSystemRenderer>(); er.renderMode = ParticleSystemRenderMode.Mesh; er.mesh = dr.mesh; var drag = _ember.limitVelocityOverLifetime; drag.enabled = true; drag.drag = .9f; drag.limit = 9999f; drag.dampen = 0f;
+            foreach (var (ps, pull) in new[] { (_debris, 1.4f), (_ember, .55f) })
+            {
+                var dm = ps.main; dm.gravityModifier = pull; dm.startRotation3D = true; var rot = ps.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true; rot.x = rot.y = rot.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
+            }
             _rain = Make("Rain", Models.FxMat(2, false, new Color(.62f, .72f, .85f, .30f)), 1500, 1f, 1f, true, .035f);
             for (int i = 0; i < 5; i++) { var l = new GameObject("FlashLight").AddComponent<Light>(); l.transform.SetParent(transform); l.type = LightType.Point; l.enabled = false; _lights.Add(l); _lightPower.Add(0f); }
         }
@@ -31,16 +39,16 @@ namespace BlockfallSkies
             var m = ps.main; m.loop = false; m.playOnAwake = false; m.maxParticles = max; m.simulationSpace = ParticleSystemSimulationSpace.World; m.startSpeed = 0f;
             var e = ps.emission; e.enabled = false; var sh = ps.shape; sh.enabled = false;
             var col = ps.colorOverLifetime; col.enabled = true; var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(n == "Fire" ? new Color(.7f, .25f, .1f) : Color.white, 1f) }, n == "Tracers" ? new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .9f), new GradientAlphaKey(0f, 1f) } : new[] { new GradientAlphaKey(n == "Smoke" ? .3f : 1f, 0f), new GradientAlphaKey(1f, .08f), new GradientAlphaKey(0f, 1f) });
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(n == "Embers" ? new Color(1f, .22f, .05f) : Color.white, 1f) }, n == "Tracers" ? new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .9f), new GradientAlphaKey(0f, 1f) } : n is "Smoke" or "Fire" ? new[] { new GradientAlphaKey(n == "Smoke" ? .3f : 1f, 0f), new GradientAlphaKey(1f, .08f), new GradientAlphaKey(.8f, .6f), new GradientAlphaKey(0f, 1f) } : new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, .08f), new GradientAlphaKey(0f, 1f) });
             col.color = g; var sz = ps.sizeOverLifetime; sz.enabled = !(n == "Tracers"); sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, s0, 0f, (s1 - s0) * 2f), new Keyframe(1f, s1)));
             if (n == "Smoke" || n == "Sparks") { var lv = ps.limitVelocityOverLifetime; lv.enabled = true; lv.drag = n == "Smoke" ? 1.4f : .6f; lv.limit = 9999f; lv.dampen = 0f; }
-            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.maxParticleSize = 5f;
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.maxParticleSize = 5f; if (n is "Smoke" or "Fire" or "Ring" or "Ripple") r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Normal, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent, ParticleSystemVertexStream.StableRandomX }); if (n == "Smoke") r.sortMode = ParticleSystemSortMode.Distance;
             if (stretch) { r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = velScale; r.lengthScale = 1f; }
             return ps;
         }
 
         private static void Emit(ParticleSystem ps, Vector3 p, Vector3 v, float size, float life, Color c) =>
-            ps.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = size, startLifetime = life, startColor = c, rotation = Random.Range(0f, 360f), applyShapeToPosition = false }, 1);
+            ps.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = size, startLifetime = life, startColor = c, rotation = ps == I._smoke || ps == I._fire || ps == I._ring || ps == I._ripple ? 0f : Random.Range(0f, 360f), applyShapeToPosition = false }, 1);
 
         public static void Smoke(Vector3 p, Vector3 v, float size, float life, Color c) { if (I != null) Emit(I._smoke, p, v, size, life, c); }
         public static void Fire(Vector3 p, Vector3 v, float size, float life) { if (I != null) Emit(I._fire, p, v, size, life, new Color(1f, .62f, .25f)); }
@@ -50,15 +58,39 @@ namespace BlockfallSkies
         public static void Sparks(Vector3 p, int n, float speed, Vector3 drift = default)
         { if (I != null) for (int i = 0; i < n; i++) Emit(I._spark, p, drift + Random.onUnitSphere * speed * Random.Range(.4f, 1f), Random.Range(.08f, .2f), Random.Range(.25f, .7f), new Color(1f, .75f, .4f)); }
 
-        /// <summary>size is the fireball radius in metres.</summary>
+        /// <summary>Glowing blocks that cool from white to red as they fall.</summary>
+        public static void Embers(Vector3 p, int n, float size, Vector3 drift, float speed, Color c, float life = 1.6f)
+        { if (I != null) for (int i = 0; i < n; i++) Emit(I._ember, p + Random.insideUnitSphere * size, drift + Random.onUnitSphere * speed * Random.Range(.25f, 1f), size * Random.Range(.4f, 1.1f), life * Random.Range(.5f, 1.2f), c); }
+
+        /// <summary>size is the fireball radius in metres. Flash, shock ring, fireball, a second cook-off, then burning chunks that trail smoke.</summary>
         public static void Explosion(Vector3 p, float size, Vector3 drift = default, bool sound = true)
         {
-            if (I == null) return;
-            Glow(p, size * 7f, .22f, new Color(1f, .8f, .5f));
-            for (int i = 0; i < 12; i++) Fire(p + Random.insideUnitSphere * size * .4f, drift * .35f + Random.onUnitSphere * size * 1.1f, size * Random.Range(.9f, 1.6f), Random.Range(.45f, 1f));
-            for (int i = 0; i < 12; i++) { float g = Random.Range(.10f, .22f); Smoke(p + Random.insideUnitSphere * size * .6f, drift * .3f + Random.onUnitSphere * size * .9f + Vector3.up * size * .35f, size * Random.Range(1.1f, 1.9f), Random.Range(2.2f, 4.6f), new Color(g, g, g, .85f)); }
-            Sparks(p, 22, size * 7f, drift * .3f); for (int i = 0; i < 16; i++) Emit(I._debris, p + Random.insideUnitSphere * size * .4f, drift * .5f + Random.onUnitSphere * size * Random.Range(1.5f, 4f) + Vector3.up * size, Mathf.Clamp(size * Random.Range(.05f, .17f), .3f, 3.5f), Random.Range(1.6f, 3.2f), new Color(.12f, .12f, .13f));
+            if (I == null) return; bool big = size >= 7f;
+            Glow(p, size * 4f, .09f, Color.white); Glow(p, size * 8f, .3f, new Color(1f, .62f, .28f)); if (big) Emit(I._ring, p, drift * .3f, size * 6.5f, .42f, new Color(1f, .78f, .5f, .55f));
+            Burst(p, size, drift, big ? 13 : 8); for (int i = 0; i < (big ? 3 : 1); i++) I._late.Add(new Late { P = p + Random.insideUnitSphere * size * .8f, V = drift * .4f, T = Random.Range(.07f, .34f), Size = size * Random.Range(.4f, .65f) });
+            // Smoke follows the fire: it billows out after the flash, leans one way and climbs
+            Vector3 lean = new(Random.Range(-1f, 1f), .5f, Random.Range(-1f, 1f)); for (int i = 0; i < (big ? 18 : 9); i++) I._late.Add(new Late { Smoke = true, P = p + Vector3.Scale(Random.insideUnitSphere, new Vector3(1.1f, .8f, 1.1f)) * size * .8f, V = drift * .3f + (Random.onUnitSphere * .9f + lean * Random.value * 1.1f + Vector3.up * .5f) * size, T = Random.Range(.12f, .7f), Size = size * Random.Range(.55f, 1.25f) });
+            Sparks(p, 24, size * 8f, drift * .3f); Embers(p, big ? 44 : 14, Mathf.Clamp(size * .085f, .2f, 1.6f), drift * .5f + Vector3.up * size * .5f, size * 4.5f, new Color(1f, .72f, .3f));
+            for (int i = 0; i < 16; i++) Emit(I._debris, p + Random.insideUnitSphere * size * .4f, drift * .5f + Random.onUnitSphere * size * Random.Range(1.5f, 4f) + Vector3.up * size, Mathf.Clamp(size * Random.Range(.05f, .17f), .3f, 3.5f), Random.Range(1.6f, 3.2f), new Color(.3f, .3f, .32f));
+            if (big) for (int i = 0; i < 5 && I._chunks.Count < 70; i++) I._chunks.Add(new Chunk { P = p, Last = p, V = drift * .6f + Random.onUnitSphere * size * Random.Range(2.4f, 4.4f) + Vector3.up * size * 1.6f, Life = Random.Range(1.3f, 2.6f), Size = Mathf.Clamp(size * .16f, .9f, 3f) });
             I.Flash(p, size * 26f, size * size * 160f + 2000f); if (sound) Sfx.At(Sfx.Clip.Explosion, p, Mathf.Clamp01(.35f + size * .03f), size > 14f ? .7f : Random.Range(.9f, 1.15f));
+        }
+
+        private static void Burst(Vector3 p, float size, Vector3 drift, int n)
+        { for (int i = 0; i < n; i++) Fire(p + Random.insideUnitSphere * size * .4f, drift * .35f + Random.onUnitSphere * size * 1.2f + Vector3.up * size * .3f, size * Random.Range(.9f, 1.7f), Random.Range(.4f, .95f)); }
+
+        /// <summary>Lattice energy letting go: cyan light, a wide ring and a shower of glowing blocks.</summary>
+        public static void Energy(Vector3 p, float size, Vector3 drift = default)
+        {
+            if (I == null) return; var c = new Color(.35f, .85f, 1f); Glow(p, size * 9f, .45f, c); Emit(I._ring, p, drift * .3f, size * 9f, .6f, new Color(.4f, .85f, 1f, .8f)); Embers(p, 70, Mathf.Clamp(size * .09f, .3f, 1.6f), drift * .5f, size * 5f, c, 2.4f); I.Flash(p, size * 30f, size * size * 200f + 3000f, c);
+        }
+
+        /// <summary>A round striking a wall, the ground or the sea.</summary>
+        public static void Impact(Vector3 p, bool wall)
+        {
+            if (I == null) return;
+            if (!wall && World.Height(p.x, p.z) < 0f) { p.y = .3f; for (int i = 0; i < 3; i++) Smoke(p, new Vector3(Random.Range(-1f, 1f), 9f + i * 5f, Random.Range(-1f, 1f)), 1.3f + i * .4f, .8f, new Color(.85f, .93f, .97f, .8f)); Emit(I._ripple, p, Vector3.zero, 5f, .8f, new Color(.9f, .97f, 1f, .4f)); return; }
+            Sparks(p, 5, 20f); Smoke(p, Random.onUnitSphere * 3f + Vector3.up * 5f, 2.6f, 1.3f, wall ? new Color(.5f, .47f, .43f, .7f) : new Color(.36f, .30f, .22f, .7f)); Embers(p, 2, .14f, Vector3.zero, 9f, new Color(1f, .75f, .35f), .5f);
         }
 
         /// <summary>Loose voxels thrown from a hit.</summary>
@@ -70,6 +102,7 @@ namespace BlockfallSkies
         public static void Splash(Vector3 p, float size)
         {
             for (int i = 0; i < 14; i++) Smoke(p + Random.insideUnitSphere * size * .3f, new Vector3(Random.Range(-1f, 1f) * size * .5f, Random.Range(.8f, 3f) * size, Random.Range(-1f, 1f) * size * .5f), size * Random.Range(.6f, 1.1f), Random.Range(1.2f, 2.4f), new Color(.85f, .92f, .96f, .7f));
+            if (I != null) { Emit(I._ripple, new Vector3(p.x, .4f, p.z), Vector3.zero, size * 5f, 1.8f, new Color(.9f, .97f, 1f, .5f)); Blocks(p, 26, size * .05f, Vector3.up * size * 1.5f, new Color(.75f, .88f, .95f), size * 1.3f); }
             Sfx.At(Sfx.Clip.Explosion, p, .35f, .55f);
         }
 
@@ -77,7 +110,7 @@ namespace BlockfallSkies
         public static void Burning(Vector3 p, float size, float seconds, Transform on = null) => I?._burns.Add(new Burn { P = p, Size = size, T = seconds, On = on });
         /// <summary>Puts out fixed fires inside a volume, used when the building under them falls.</summary>
         public static void Quench(Bounds v) { v.Expand(6f); I?._burns.RemoveAll(b => b.On == null && v.Contains(b.P)); }
-        public static void ClearAll() { Wreckage.ClearAll(); if (I == null) return; I._flares.Clear(); I._burns.Clear(); foreach (var ps in new[] { I._smoke, I._fire, I._spark, I._tracer, I._glow, I._debris, I._rain }) ps.Clear(); }
+        public static void ClearAll() { Wreckage.ClearAll(); if (I == null) return; I._flares.Clear(); I._burns.Clear(); I._chunks.Clear(); I._late.Clear(); foreach (var ps in new[] { I._smoke, I._fire, I._spark, I._tracer, I._glow, I._debris, I._rain, I._ember, I._ring, I._ripple }) ps.Clear(); }
 
         /// <summary>Nearest burning flare to a point, used to decoy missiles.</summary>
         public static bool NearestFlare(Vector3 p, float range, out Vector3 pos)
@@ -87,25 +120,32 @@ namespace BlockfallSkies
             return hit;
         }
 
-        private void Flash(Vector3 p, float range, float power) { int i = _nextLight++ % _lights.Count; _lights[i].transform.position = p; _lights[i].range = range; _lights[i].color = new Color(1f, .66f, .35f); _lights[i].enabled = true; _lightPower[i] = power; }
+        private void Flash(Vector3 p, float range, float power, Color? c = null) { int i = _nextLight++ % _lights.Count; _lights[i].transform.position = p; _lights[i].range = range; _lights[i].color = c ?? new Color(1f, .66f, .35f); _lights[i].enabled = true; _lightPower[i] = power; }
 
         private void Update()
         {
             float dt = Time.deltaTime; if (dt <= 0f) return;
             if (Rain) { var pl = GameLoopManager.Instance.Player; Transform c = CameraRig.Instance.Cam.transform; Vector3 v = new(6f, -62f, 3f); for (int i = 0; i < 9; i++) _rain.Emit(new ParticleSystem.EmitParams { position = c.position + pl.Velocity * .35f + Random.insideUnitSphere * 75f + Vector3.up * 18f, velocity = v, startSize = .09f, startLifetime = .7f, startColor = Color.white }, 1); }
             for (int i = 0; i < _lights.Count; i++) if (_lights[i].enabled) { _lightPower[i] *= Mathf.Exp(-7f * dt); _lights[i].intensity = _lightPower[i]; if (_lightPower[i] < 30f) _lights[i].enabled = false; }
+            for (int i = _late.Count - 1; i >= 0; i--) { var l = _late[i]; if ((l.T -= dt) > 0f) continue; _late.RemoveAt(i); if (l.Smoke) { float g = Random.Range(.3f, .58f); Smoke(l.P, l.V, l.Size, Random.Range(1.8f, 4.6f), new Color(g, g * .95f, g * .9f, .85f)); continue; } Glow(l.P, l.Size * 6f, .12f, new Color(1f, .7f, .35f)); Burst(l.P, l.Size, l.V, 6); Embers(l.P, 8, Mathf.Clamp(l.Size * .07f, .15f, .8f), l.V, l.Size * 5f, new Color(1f, .72f, .3f)); }
+            for (int i = _chunks.Count - 1; i >= 0; i--)
+            {
+                var k = _chunks[i]; k.Life -= dt; k.V += Vector3.down * 16f * dt; k.V *= Mathf.Exp(-.35f * dt); k.P += k.V * dt; if (k.Life <= 0f || k.P.y < 1f) { _chunks.RemoveAt(i); continue; }
+                float s = Mathf.Clamp01(k.Life), gap = k.Size * .9f; if ((k.P - k.Last).sqrMagnitude < gap * gap) continue; Fire(k.P, k.V * .7f, k.Size * 1.5f * s, .22f); for (int n = 0; n < 8 && (k.P - k.Last).sqrMagnitude > gap * gap; n++) { k.Last = Vector3.MoveTowards(k.Last, k.P, gap); Smoke(k.Last, Random.insideUnitSphere * 1.5f, k.Size * (.9f + s), Random.Range(.9f, 1.7f), new Color(.36f, .34f, .32f, .75f)); }
+            }
             for (int i = _flares.Count - 1; i >= 0; i--)
             {
                 var f = _flares[i]; f.T += dt; f.V += Vector3.down * 9.8f * dt; f.V *= Mathf.Exp(-1.1f * dt); f.P += f.V * dt;
                 float k = 1f - f.T / f.Life; Glow(f.P, 9f * Mathf.Sqrt(Mathf.Max(0f, k)), .07f, new Color(1f, .82f, .5f));
                 if ((f.P - f.Last).sqrMagnitude > 9f) { f.Last = f.P; Smoke(f.P, Random.insideUnitSphere, 2.4f, 2.8f, new Color(.95f, .9f, .82f, .4f)); }
+                if (Random.value < 14f * dt) Embers(f.P, 1, .22f, f.V * .6f, 5f, new Color(1f, .88f, .6f), 1f);
                 if (f.T >= f.Life) _flares.RemoveAt(i);
             }
             for (int i = _burns.Count - 1; i >= 0; i--)
             {
                 var b = _burns[i]; b.T -= dt; b.Next -= dt; if (b.T <= 0f) { _burns.RemoveAt(i); continue; }
                 if (b.Next > 0f) continue; b.Next = .14f; Vector3 p = b.On != null ? b.On.position : b.P;
-                Fire(p + Random.insideUnitSphere * b.Size * .4f, Vector3.up * b.Size * .9f, b.Size, .7f); Smoke(p + Vector3.up * b.Size, new Vector3(4f, b.Size * 1.1f, 2f), b.Size * 1.5f, 5f, new Color(.09f, .085f, .08f, .75f));
+                if (Random.value < .6f) Embers(p, 1, .3f, new Vector3(3f, b.Size * 2.2f, 1f), 5f, new Color(1f, .65f, .25f), 2f); Fire(p + Random.insideUnitSphere * b.Size * .4f, Vector3.up * b.Size * .9f, b.Size, .7f); Smoke(p + Vector3.up * b.Size, new Vector3(4f, b.Size * 1.1f, 2f), b.Size * 1.5f, 5f, new Color(.27f, .255f, .24f, .8f));
             }
         }
     }

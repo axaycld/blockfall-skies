@@ -46,7 +46,7 @@ namespace BlockfallSkies
             if (_lost && _decoy.HasValue) { aim = _decoy; if (Vector3.Distance(_decoy.Value, transform.position) < 20f) { Burst(); return; } }
             if (aim.HasValue) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(aim.Value - transform.position), _turn * dt);
             transform.position += transform.forward * (_speed * dt);
-            while ((transform.position - _lastPuff).sqrMagnitude > 36f) { _lastPuff = Vector3.MoveTowards(_lastPuff, transform.position, 6f); Fx.Smoke(_lastPuff, Random.insideUnitSphere, 2.2f, 2.2f, new Color(.85f, .85f, .85f, .55f)); }
+            while ((transform.position - _lastPuff).sqrMagnitude > 36f) { _lastPuff = Vector3.MoveTowards(_lastPuff, transform.position, 6f); Fx.Smoke(_lastPuff, Random.insideUnitSphere, 2.6f, 3f, new Color(.85f, .85f, .85f, .7f)); }
             Fx.Glow(transform.position - transform.forward * 2f, 5f, .05f, new Color(1f, .7f, .35f));
             if (_dumb) foreach (var t in gm.Targets) if (t != null && t.IsAlive && Vector3.Distance(t.transform.position, transform.position) < t.Radius + 8f) { t.TakeDamage(_damage, true, transform.position); Burst(); return; }
             if (_life <= 0f || transform.position.y < World.Surface(transform.position) || Solids.Hit(transform.position, 1f, out _)) Burst();
@@ -86,7 +86,7 @@ namespace BlockfallSkies
                 if (!gone && b.y < 300f)
                 {
                     // Rounds move many metres a frame, so walk the segment rather than testing its end
-                    int n = Mathf.Clamp(Mathf.CeilToInt((b - a).magnitude / 7f), 1, 14); for (int k = 1; k <= n && !gone; k++) { Vector3 q = Vector3.Lerp(a, b, (float)k / n); bool wall = Solids.Hit(q, .5f, out var w); if (!wall && q.y >= World.Surface(q)) continue; Fx.Sparks(q, 2, 14f); if (wall) Destruction.Blast(w, r.Dmg > 2f ? 2.4f : 1.5f, r.Dmg > 2f ? 1.6f : .4f); gone = true; }
+                    int n = Mathf.Clamp(Mathf.CeilToInt((b - a).magnitude / 7f), 1, 14); for (int k = 1; k <= n && !gone; k++) { Vector3 q = Vector3.Lerp(a, b, (float)k / n); bool wall = Solids.Hit(q, .5f, out var w); if (!wall && q.y >= World.Surface(q)) continue; Fx.Impact(wall ? w : q, wall); if (wall) Destruction.Blast(w, r.Dmg > 2f ? 2.4f : 1.5f, r.Dmg > 2f ? 1.6f : .4f); gone = true; }
                 }
                 if (gone) Rounds.RemoveAt(i); else Rounds[i] = r;
             }

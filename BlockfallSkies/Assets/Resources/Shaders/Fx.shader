@@ -1,6 +1,7 @@
 Shader "BlockfallSkies/Fx"
 {
-    // _Shape: 0 puff, 1 soft round glow, 2 streak or trail, 3 energy column, 4 exhaust flame, 5 fading side beam
+    // _Shape: 0 puff, 1 soft round glow, 2 streak or trail, 3 energy column, 4 exhaust flame, 5 fading side beam, 6 fire, 7 shock ring, 8 solid block
+    // Particles pass their age and a random number in uv.zw, so every puff is different and burns away over its life
     Properties
     {
         [HDR] _Color("Colour", Color) = (1,1,1,1)
@@ -24,16 +25,34 @@ Shader "BlockfallSkies/Fx"
             CBUFFER_START(UnityPerMaterial)
             float4 _Color; float _Shape, _Lit, _Dst;
             CBUFFER_END
-            struct A { float4 p : POSITION; float4 c : COLOR; float2 uv : TEXCOORD0; float3 n : NORMAL; };
-            struct O { float4 cs : SV_POSITION; float4 c : COLOR; float2 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; };
+            struct A { float4 p : POSITION; float4 c : COLOR; float4 uv : TEXCOORD0; float3 n : NORMAL; };
+            struct O { float4 cs : SV_POSITION; float4 c : COLOR; float4 uv : TEXCOORD0; float3 ws : TEXCOORD1; float3 n : TEXCOORD2; };
             O V(A v) { O o; o.ws = TransformObjectToWorld(v.p.xyz); o.cs = TransformWorldToHClip(o.ws); o.c = v.c; o.uv = v.uv; o.n = TransformObjectToWorldNormal(v.n); return o; }
             half4 F(O i) : SV_Target
             {
                 float4 c = i.c * _Color; float2 q = i.uv * 2 - 1; float r = length(q), a;
                 float soft = saturate((LinearEyeDepth(SampleSceneDepth(GetNormalizedScreenSpaceUV(i.cs)), _ZBufferParams) - i.cs.w) / 6);
-                if (_Shape < .5) { float n = Fbm2(i.uv * 3.1 + floor(i.c.a * 0) + 3, 4); a = saturate((1 - r) * 1.9 - (1 - n) * .95); a = smoothstep(0, .55, a); c.rgb *= .62 + .6 * saturate(n + q.y * .25); }
+                if (_Shape < .5 || (_Shape > 5.5 && _Shape < 6.5))
+                {
+                    // Cloud of blocks: noise and shape are sampled on a coarse grid, then eaten away with age
+                    float grid = 15; float2 g = (floor(i.uv.xy * grid) + .5) / grid, b = g * 2 - 1; float age = i.uv.z, rnd = i.uv.w * 61; float rr = length(b);
+                    float n = Fbm2(g * 3.3 + rnd + float2(0, -age * 1.1), 3) * 1.15, mask = saturate((1 - rr) * 1.9 - (1 - n) * 1.25);
+                    if (_Shape < .5)
+                    {
+                        a = smoothstep(age * .5, age * .5 + .2, mask);
+                        float3 nv = float3(b, sqrt(saturate(1 - rr * rr))) + (Hash21(floor(i.uv.xy * grid) + rnd) - .5) * .5; float3 L = _AtParams.w > .5 ? _AtMoonDir : _AtSunDir;
+                        float l = dot(normalize(nv), mul((float3x3)UNITY_MATRIX_V, L)) * .5 + .5; c.rgb *= .45 + 1.5 * l * l * (.5 + .8 * n);
+                    }
+                    else
+                    {
+                        float heat = floor(saturate(mask * 1.9 * (1.08 - age)) * 6 + .3) / 6; a = step(.12, heat);
+                        c.rgb = _Color.rgb * (heat > .8 ? float3(1, .86, .52) * 1.7 : heat > .6 ? float3(1, .56, .14) * 1.25 : heat > .4 ? float3(1, .28, .04) * .85 : float3(.55, .08, .015) * .5) * (.85 + .3 * Hash21(floor(i.uv.xy * grid) + rnd));
+                    }
+                }
                 else if (_Shape < 1.5) { a = saturate(1 - r); a = a * a * a + .6 * pow(a, 9); }
                 else if (_Shape < 2.5) { a = saturate(1 - abs(q.y)); a *= a; }
+                else if (_Shape > 7.5) a = 1;
+                else if (_Shape > 6.5) { float2 b = (floor(i.uv.xy * 44) + .5) / 22 - 1; float br = length(b); a = smoothstep(.84, .95, br) * step(br, .97) * .6; }
                 else
                 {
                     float3 v = normalize(_WorldSpaceCameraPos - i.ws); float e = abs(dot(normalize(i.n), v));
@@ -42,7 +61,7 @@ Shader "BlockfallSkies/Fx"
                     else if (_Shape > 4.5) a = pow(e, 2) * pow(saturate(i.uv.y), 1.6) * .9;
                     else { float sh = .75 + .35 * sin(i.uv.y * 34 - _Time.y * 50); a = pow(e, 1.4) * pow(1 - i.uv.y, 1.6) * sh; soft = 1; }
                 }
-                if (_Lit > .5) c.rgb *= _AtHorizon * .9 + _AtZenith * .5 + _AtSunCol * .55 * saturate(_AtSunDir.y * 4 + .25) + .015;
+                if (_Lit > .5) c.rgb *= _AtHorizon * .9 + _AtZenith * .5 + _AtSunCol * .55 * saturate(_AtSunDir.y * 4 + .25) + .015 + (_Shape < .5 ? float3(.20, .24, .33) * _AtParams.w : 0);
                 float fogKeep = exp(-pow(distance(i.ws, _WorldSpaceCameraPos) * _AtParams.z * .8, 1.35));
                 if (_Dst > 5) c.rgb = AtmosFog(c.rgb, i.ws); else c.rgb *= fogKeep;
                 return half4(c.rgb, saturate(a * c.a * soft));

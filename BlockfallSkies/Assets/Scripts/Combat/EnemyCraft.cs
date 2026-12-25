@@ -149,7 +149,7 @@ namespace BlockfallSkies
         private float _fall;
         private void Kill(bool byPlayer)
         {
-            IsAlive = false; SetAttacking(false); Fx.Explosion(transform.position, Radius * 1.1f, Velocity); if (byPlayer) GameLoopManager.Instance.NotifyHit(true);
+            IsAlive = false; SetAttacking(false); Fx.Explosion(transform.position, Radius * 1.1f, Velocity); if (Rebuilds) Fx.Energy(transform.position, Radius * 1.2f, Velocity); if (byPlayer) GameLoopManager.Instance.NotifyHit(true);
             Fx.Blocks(transform.position, 40, Mathf.Clamp(Radius * .11f, .5f, 2f), Velocity * .6f, new Color(.2f, .21f, .24f), 34f);
             if (_speed > 0f && !Rebuilds) { _vox ??= new VoxelBody(_body.gameObject, _model); float w = Radius * (Kind == CraftKind.Helicopter ? .16f : .2f); _vox.Shed(-w, 999f, -999f, Velocity); _vox.Shed(-999f, w, -999f, Velocity); _vox.Cut(-w, w, -999f); }
             _fall = _speed > 0f && !Rebuilds ? 3.2f : 0f; OnDestroyed?.Invoke(this, Rebuilds ? 12 : IsSide ? 10 : Kind == CraftKind.Balloon ? 2 : 5); if (_fall <= 0f) gameObject.SetActive(false);
