@@ -98,18 +98,19 @@ namespace BlockfallSkies
             var (shellMesh, lightsMesh) = MicroVoxelHeroModels.GetCityBuildingArchetype(variant);
 
             bool isHeroTower = (variant == 2 || variant == 3);
-            float sx = isHeroTower ? Mathf.Clamp(width / 17f, 1.15f, 1.55f) : Mathf.Clamp(width / 20f, 0.95f, 1.38f);
-            float sy = isHeroTower ? Mathf.Clamp(floors / 9.5f, 1.15f, 1.75f) : Mathf.Clamp(floors / 5.2f, 0.78f, 1.42f);
+            // Monumental real-world height proportions so city buildings tower above the C-130 instead of looking like toys!
+            float sx = isHeroTower ? Mathf.Clamp(width / 15f, 1.30f, 1.80f) : Mathf.Clamp(width / 18f, 1.05f, 1.52f);
+            float sy = isHeroTower ? Mathf.Clamp(floors / 6.2f, 1.75f, 2.70f) : Mathf.Clamp(floors / 3.6f, 1.15f, 2.15f);
             root.transform.localScale = new Vector3(sx, sy, sx);
 
             var shellGo = MicroVoxelHeroModels.AttachMesh(root.transform, "BuildingShell", shellMesh);
             var col = shellGo.AddComponent<BoxCollider>();
-            // Tight body collider matching the actual masonry core (avoids invisible air hits around spires/awnings!)
+            // Tight masonry-core collider (allows skimming past awnings, billboards, L-notches & spires without phantom hits!)
             Vector3 bSize = shellMesh.bounds.size;
             Vector3 bCenter = shellMesh.bounds.center;
-            if (isHeroTower) { bSize.y *= 0.68f; bCenter.y = bSize.y * 0.5f; }
+            if (isHeroTower) { bSize.y *= 0.64f; bCenter.y = bSize.y * 0.5f; }
             col.center = bCenter;
-            col.size = new Vector3(bSize.x * 0.72f, bSize.y * 0.88f, bSize.z * 0.72f);
+            col.size = new Vector3(bSize.x * 0.62f, bSize.y * 0.84f, bSize.z * 0.62f);
 
             var winGo = MicroVoxelHeroModels.AttachMesh(root.transform, "WinBand", lightsMesh);
             winGo.SetActive(litWindows);

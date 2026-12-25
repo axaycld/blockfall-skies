@@ -264,16 +264,15 @@ namespace BlockfallSkies
                 }
             }
 
-            // Accurate multi-point aircraft collision check (center fuselage + left/right wingtips!)
-            // Matches the actual scaled-up C-130 (22m span) & Fighter (14m span) so wing/nose crashes ALWAYS register!
+            // Strict physical aircraft collision check (ONLY actual hull/wing contact — zero phantom near-miss hits!)
             if (ControlAllowed && _speed > 18f && _collisionCooldown <= 0f)
             {
-                float span = _isHeavyCargo ? 9.5f : 5.2f;
-                float hitRad = _isHeavyCargo ? 2.4f : 1.7f;
+                float span = _isHeavyCargo ? 8.2f : 4.4f;
+                float hitRad = _isHeavyCargo ? 1.15f : 0.85f;
                 Vector3[] checkPts =
                 {
                     transform.position,
-                    transform.position + transform.forward * (_isHeavyCargo ? 6.5f : 4.0f),
+                    transform.position + transform.forward * (_isHeavyCargo ? 5.6f : 3.4f),
                     transform.position - transform.right * span,
                     transform.position + transform.right * span
                 };
@@ -291,8 +290,7 @@ namespace BlockfallSkies
                         if (h.transform.position.y < 4.5f && transform.position.y < 10f) continue;
 
                         Vector3 cp = h.ClosestPoint(pt);
-                        // Verify real physical proximity to avoid phantom BoxCollider edge clips
-                        if (Vector3.Distance(cp, pt) <= hitRad + 0.35f)
+                        if (Vector3.Distance(cp, pt) <= hitRad)
                         {
                             hitCol = h;
                             hitPoint = cp;

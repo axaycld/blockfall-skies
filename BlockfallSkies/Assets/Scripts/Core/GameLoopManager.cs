@@ -288,11 +288,11 @@ namespace BlockfallSkies
 
         private void SetupEnvironment()
         {
-            // Atmospheric nocturnal blue-slate horizon fog (gives real Ace Combat depth & misty skyline!)
+            // Atmospheric nocturnal blue-slate horizon fog (layers distant skyline & mountains for huge real-world depth!)
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = Palette.Hex("#0E1A2E");
-            RenderSettings.fogDensity = 0.00046f;
+            RenderSettings.fogDensity = 0.00058f;
 
             // Vast Continental Night Ocean (16km x 16km!)
             var sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -879,23 +879,24 @@ namespace BlockfallSkies
                 return;
             }
 
+            // Low horizontal cinematic chase camera + wide FOV (eliminates tilt-shift miniature diorama look!)
             Quaternion lookRot = Quaternion.Euler(Player.FreeLookAngles.y, Player.FreeLookAngles.x, 0f);
             bool isCargo = CurrentMissionNumber == 1;
-            Vector3 chaseBaseOffset = isCargo ? new Vector3(0f, 5.4f, -34.0f) : new Vector3(0f, 4.0f, -24.5f);
+            Vector3 chaseBaseOffset = isCargo ? new Vector3(0f, 3.2f, -27.5f) : new Vector3(0f, 2.8f, -20.5f);
             Vector3 orbitOffset = Player.transform.rotation * lookRot * chaseBaseOffset;
             Vector3 chasePos = Player.transform.position + orbitOffset;
             Vector3 chaseLook = (Player.FollowTargetHeld && Player.CurrentTarget != null && Player.CurrentTarget.IsAlive && !Player.IsFreeLooking)
                 ? Player.CurrentTarget.transform.position
                 : (Player.FreeLookAngles.sqrMagnitude > 4f
                     ? Player.transform.position + Vector3.up * 1.5f
-                    : Player.transform.position + Player.transform.forward * 48f);
+                    : Player.transform.position + Player.transform.forward * 65f + Vector3.up * 2.5f);
             Quaternion chaseRot = Quaternion.LookRotation(chaseLook - chasePos, Player.transform.up);
 
-            // Subtle Ace Combat speed-based FOV kick (makes flying feel fast & massive instead of drone-hovering!)
+            // Wide cinematic FOV with speed kick (makes skyscrapers tower above you like Ace Combat!)
             var camComp = _camTf.GetComponent<Camera>();
             if (camComp != null)
             {
-                float targetFov = Mathf.Lerp(58f, 68f, Mathf.InverseLerp(26f, 78f, Player.Speed));
+                float targetFov = Mathf.Lerp(68f, 76f, Mathf.InverseLerp(26f, 78f, Player.Speed));
                 camComp.fieldOfView = Mathf.Lerp(camComp.fieldOfView, targetFov, 4f * Time.deltaTime);
             }
 
