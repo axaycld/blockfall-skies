@@ -69,7 +69,7 @@ namespace BlockfallSkies
             var go = new GameObject("Kite");
             PlayerPlane = go.AddComponent<Airframe>();
             Player = go.AddComponent<FlightController>();
-            gameObject.AddComponent<GameHUD>();
+            gameObject.AddComponent<GameHUD>(); GraphicsLevel.Apply();
         }
 
         private void Start() => ShowTitle();

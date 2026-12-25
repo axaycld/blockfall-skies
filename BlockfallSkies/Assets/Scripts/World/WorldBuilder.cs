@@ -340,9 +340,9 @@ namespace BlockfallSkies
         private static void Trees(Transform root)
         {
             var kinds = new[] { "Tree_Pine", "Tree_Broad" }; var chunks = new Dictionary<(int, int, int), List<Matrix4x4>>();
-            void Add(int kind, float x, float z, float h)
+            int planted = 0; void Add(int kind, float x, float z, float h)
             {
-                var key = (kind, Mathf.FloorToInt(x / 1200f), Mathf.FloorToInt(z / 1200f)); if (!chunks.TryGetValue(key, out var l)) chunks[key] = l = new();
+                var key = (kind + (planted++ % 3 == 0 ? 0 : 2), Mathf.FloorToInt(x / 1200f), Mathf.FloorToInt(z / 1200f)); if (!chunks.TryGetValue(key, out var l)) chunks[key] = l = new();
                 l.Add(Matrix4x4.TRS(new(x, h - .3f, z), Quaternion.Euler(0f, 90f * _rng.Next(4), 0f), Vector3.one * R(.8f, 1.7f)));
             }
             for (int i = 0; i < 9000; i++)
@@ -355,14 +355,26 @@ namespace BlockfallSkies
                 int kind = h > 60f || Chance(.3f) ? 0 : 1; for (int g = 0; g < 3; g++) { float gx = x + R(-16f, 16f), gz = z + R(-16f, 16f), gh = World.Height(gx, gz); if (gh > 4f) Add(kind, gx, gz, gh); }
             }
             for (int i = -21; i < 21; i++) for (int j = 6; j < 45; j++) for (int k = 0; k < 2; k++) { float x = i * PitchX + (i % 4 == 0 ? 15f : 9.5f), z = (j + R(.2f, .8f)) * PitchZ; if (World.Urban(x, z) > .95f) Add(1, x, z, World.CityY); }
-            foreach (var (key, list) in chunks)
+            _groves = root; _spare = new(); foreach (var (key, list) in chunks) if (key.Item1 < 2) Plant(root, kinds[key.Item1], list); else _spare.Add((kinds[key.Item1 - 2], list)); _more.Clear();
+        }
+
+        private static Transform _groves; private static List<(string kind, List<Matrix4x4> at)> _spare = new(); private static readonly List<GameObject> _more = new();
+        /// <summary>Two thirds of the trees are optional: they are only built when the graphics level asks for them, and given back when it drops.</summary>
+        public static void MoreTrees(bool on)
+        {
+            if (_groves == null || on == _more.Count > 0) return; if (on) { foreach (var (kind, at) in _spare) _more.Add(Plant(_groves, kind, at)); return; }
+            foreach (var g in _more) if (g != null) { Object.Destroy(g.GetComponent<MeshFilter>().sharedMesh); Object.Destroy(g); } _more.Clear();
+        }
+
+        private static GameObject Plant(Transform root, string kind, List<Matrix4x4> list)
+        {
             {
-                var src = Models.Spawn(kinds[key.Item1]); var mf = src.GetComponentInChildren<MeshFilter>(); var rend = mf.GetComponent<MeshRenderer>(); var local = mf.transform.localToWorldMatrix;
+                var src = Models.Spawn(kind); var mf = src.GetComponentInChildren<MeshFilter>(); var rend = mf.GetComponent<MeshRenderer>(); var local = mf.transform.localToWorldMatrix;
                 var parts = new CombineInstance[mf.sharedMesh.subMeshCount];
                 for (int s = 0; s < parts.Length; s++) { var ci = new CombineInstance[list.Count]; for (int i = 0; i < ci.Length; i++) ci[i] = new CombineInstance { mesh = mf.sharedMesh, subMeshIndex = s, transform = list[i] * local }; var part = new Mesh { indexFormat = IndexFormat.UInt32 }; part.CombineMeshes(ci); parts[s] = new CombineInstance { mesh = part }; }
                 var mesh = new Mesh { indexFormat = IndexFormat.UInt32 }; mesh.CombineMeshes(parts, false, false); mesh.UploadMeshData(true);
                 foreach (var p in parts) Object.Destroy(p.mesh);
-                Models.AddMesh(root, kinds[key.Item1], mesh, null, Vector3.zero, Vector3.one, false).sharedMaterials = rend.sharedMaterials; Object.Destroy(src);
+                var made = Models.AddMesh(root, kind, mesh, null, Vector3.zero, Vector3.one, false); made.sharedMaterials = rend.sharedMaterials; Object.Destroy(src); return made.gameObject;
             }
         }
 
