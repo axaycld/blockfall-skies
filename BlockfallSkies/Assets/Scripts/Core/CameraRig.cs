@@ -1,54 +1,127 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 
 namespace BlockfallSkies
 {
-    /// <summary>The game camera. Exactly one shot is active at a time, so a cutscene can never leave a stale camera behind.</summary>
+    /// <summary>How one shot gives way to the next.</summary>
+    public enum Wipe { Dissolve, Black, Glide }
+
+    /// <summary>
+    /// The game camera. Exactly one shot is active at a time, so a cutscene can never leave a stale camera behind.
+    /// Every cutscene shot moves, and shots join by dissolve, through black, or by gliding; nothing hard-cuts.
+    /// </summary>
     public class CameraRig : MonoBehaviour
     {
-        private enum Shot { Chase, Intro, Static, Follow, Frame, Track }
+        private enum Shot { Chase, Move, Ride, Orbit, Frame, Track }
         public static CameraRig Instance { get; private set; } public Camera Cam { get; private set; }
-        private Shot _shot; private Transform _subject, _look; private Vector3 _pos, _lookPos, _offset, _fromPos; private Quaternion _fromRot; private float _blend, _blendTime, _shake, _time, _fov = 62f;
+        private Shot _shot; private Transform _subject, _look; private Vector3 _p0, _p1, _l0, _l1, _fromPos, _polar, _lastLook; private Quaternion _fromRot, _head = Quaternion.identity, _ease; private float _blend = 1f, _blendTime, _shake, _time, _length, _fov = 62f, _f0, _f1, _lift, _mix, _pullback; private bool _fresh;
+        private RenderTexture _still; private RawImage _stillImage; private Image _black; private float _wipe = 1f, _wipeTime = 1f; private bool _throughBlack;
 
-        private void Awake() { Instance = this; Cam = Camera.main != null ? Camera.main : new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>(); if (Cam.GetComponent<AudioListener>() == null && FindAnyObjectByType<AudioListener>() == null) Cam.gameObject.AddComponent<AudioListener>(); Cam.clearFlags = CameraClearFlags.Skybox; Cam.nearClipPlane = .8f; Cam.farClipPlane = 30000f; Cam.allowHDR = true; }
+        private void Awake()
+        {
+            Instance = this; Cam = Camera.main != null ? Camera.main : new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>(); if (Cam.GetComponent<AudioListener>() == null && FindAnyObjectByType<AudioListener>() == null) Cam.gameObject.AddComponent<AudioListener>(); Cam.clearFlags = CameraClearFlags.Skybox; Cam.nearClipPlane = .8f; Cam.farClipPlane = 30000f; Cam.allowHDR = true;
+            var canvas = new GameObject("ShotTransition").AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = -10;      // over the world, under the HUD
+            T Full<T>(string n) where T : Graphic { var g = new GameObject(n).AddComponent<T>(); g.transform.SetParent(canvas.transform, false); g.raycastTarget = false; g.rectTransform.anchorMin = Vector2.zero; g.rectTransform.anchorMax = Vector2.one; g.rectTransform.offsetMin = g.rectTransform.offsetMax = Vector2.zero; g.enabled = false; return g; }
+            _stillImage = Full<RawImage>("LastFrame"); _black = Full<Image>("Black"); _black.color = Color.black;
+        }
 
-        private void Set(Shot s, float blend) { _shot = s; _blendTime = blend; _blend = blend > 0f ? 0f : 1f; _fromPos = Cam.transform.position; _fromRot = Cam.transform.rotation; _time = 0f; }
-        public void Chase() => Set(Shot.Chase, 0f);
-        public void Intro() => Set(Shot.Intro, 0f);
-        public void Static(Vector3 pos, Vector3 look, bool cut = false) { _pos = pos; _lookPos = look; Set(Shot.Static, cut ? 0f : 2f); }
+        private void OnDestroy() { if (_still != null) _still.Release(); }
+
+        // -- Shots ------------------------------------------------------------------------------------
+        private void Set(Shot s, Wipe wipe, float seconds)
+        {
+            if (wipe != Wipe.Glide) Freeze(wipe == Wipe.Black, seconds); _shot = s; _blendTime = seconds; _blend = wipe == Wipe.Glide ? 0f : 1f; _fromPos = Cam.transform.position; _fromRot = Cam.transform.rotation; _time = _lift = _pullback = 0f; _fresh = true;
+        }
+
+        /// <summary>Gameplay view. Swings around the aircraft when the camera is already close, otherwise dissolves and settles in from further back.</summary>
+        public void Chase()
+        {
+            var p = GameLoopManager.Instance.Player.transform; Vector3 d = Cam.transform.position - p.position; if (_shot == Shot.Chase && d.magnitude < 130f) { _blend = 1f; return; } bool near = d.magnitude < 130f; Set(Shot.Chase, near ? Wipe.Glide : Wipe.Dissolve, near ? 1.5f : .8f); if (!near) _pullback = 1f;
+            float yaw = Mathf.DeltaAngle(p.eulerAngles.y, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); _polar = new Vector3(yaw < 0f ? yaw + 360f : yaw, new Vector2(d.x, d.z).magnitude, d.y);
+        }
+
+        /// <summary>Dolly or crane from one point to another while the aim drifts between two points.</summary>
+        public void Move(Vector3 from, Vector3 to, Vector3 lookFrom, Vector3 lookTo, float length, float fovFrom = 52f, float fovTo = 46f, Wipe wipe = Wipe.Dissolve, float seconds = .9f) { Set(Shot.Move, wipe, seconds); _p0 = from; _p1 = to; _l0 = lookFrom; _l1 = lookTo; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+
+        /// <summary>Flies with a subject while sliding between two offsets (right, up, ahead), aiming part way toward something else.</summary>
+        public void Ride(Transform subject, Vector3 from, Vector3 to, Transform look, float length, float mix = .55f, float fovFrom = 54f, float fovTo = 46f, Wipe wipe = Wipe.Dissolve, float seconds = .8f) { Set(Shot.Ride, wipe, seconds); _subject = subject; _p0 = from; _p1 = to; _look = look; _mix = mix; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+
+        /// <summary>Circles a subject. Angles are clockwise from its nose; points are (angle, radius, height).</summary>
+        public void Orbit(Transform subject, Vector3 from, Vector3 to, float length, float fovFrom = 50f, float fovTo = 44f, Wipe wipe = Wipe.Dissolve, float seconds = .9f) { Set(Shot.Orbit, wipe, seconds); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+
         /// <summary>Fixed position that keeps looking at a moving subject.</summary>
-        public void Track(Vector3 pos, Transform subject) { _pos = pos; _subject = subject; Set(Shot.Track, 0f); }
-        /// <summary>Rides with a subject at a local offset, looking at something else.</summary>
-        public void Follow(Transform subject, Vector3 offset, Transform look, bool cut = true) { _subject = subject; _offset = offset; _look = look; Set(Shot.Follow, cut ? 0f : .7f); }
-        /// <summary>From behind the player, framing a large distant subject.</summary>
-        public void Frame(Transform subject, float back, float side, float up) { _subject = subject; _offset = new Vector3(side, up, back); Set(Shot.Frame, 0f); }
+        public void Track(Vector3 pos, Transform subject, float length, float fovFrom = 48f, float fovTo = 30f, Wipe wipe = Wipe.Dissolve) { Set(Shot.Track, wipe, .8f); _p0 = pos; _subject = subject; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+
+        /// <summary>From behind the player, framing a large distant subject. Points are (side, up, back).</summary>
+        public void Frame(Transform subject, Vector3 from, Vector3 to, float length) { Set(Shot.Frame, Wipe.Dissolve, .9f); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = 58f; _f1 = 50f; }
+
         public void Shake(float k) => _shake = Mathf.Min(1f, Mathf.Max(_shake, k));
+
+        // -- Transitions --------------------------------------------------------------------------------
+        /// <summary>Keeps the last image of the outgoing shot on screen and fades it away over the new one.</summary>
+        private void Freeze(bool throughBlack, float seconds)
+        {
+            int w = Mathf.Max(16, Screen.width), h = Mathf.Max(16, Screen.height); if (_still == null || _still.width != w || _still.height != h) { if (_still != null) _still.Release(); _still = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
+            if (_wipe >= 1f) { var req = new UniversalRenderPipeline.SingleCameraRequest { destination = _still }; if (RenderPipeline.SupportsRenderRequest(Cam, req)) RenderPipeline.SubmitRenderRequest(Cam, req); else throughBlack = true; }
+            _stillImage.texture = _still; _wipe = 0f; _wipeTime = Mathf.Max(.05f, throughBlack ? seconds * 1.6f : seconds); _throughBlack = throughBlack; Fade(0f);
+        }
+
+        private void Fade(float dt)
+        {
+            if (_wipe >= 1f) return; _wipe = Mathf.Min(1f, _wipe + dt / _wipeTime); float still = _throughBlack ? (_wipe < .4f ? 1f : 0f) : 1f - Mathf.SmoothStep(0f, 1f, _wipe), black = !_throughBlack ? 0f : _wipe < .4f ? Mathf.SmoothStep(0f, 1f, _wipe / .4f) : 1f - Mathf.SmoothStep(0f, 1f, (_wipe - .4f) / .6f);
+            _stillImage.enabled = still > .001f; _stillImage.color = new Color(1f, 1f, 1f, still); _stillImage.transform.localScale = Vector3.one * (1f + .03f * _wipe); _black.enabled = black > .001f; _black.color = new Color(0f, 0f, 0f, black);
+        }
 
         private void LateUpdate()
         {
-            var gm = GameLoopManager.Instance; if (gm == null || gm.Player == null || Time.deltaTime <= 0f) return; float dt = Time.deltaTime; _time += dt; Transform p = gm.Player.transform, c = Cam.transform; Vector3 pos; Quaternion rot; float fov = 55f;
+            var gm = GameLoopManager.Instance; if (gm == null || gm.Player == null || Time.deltaTime <= 0f) return; float dt = Time.deltaTime; Fade(Mathf.Min(dt, .05f)); _time += dt; Transform p = gm.Player.transform, c = Cam.transform; Vector3 pos; Quaternion rot; float fov;
             if (gm.State == LoopState.Briefing)
             {
-                bool hosp = gm.CurrentMissionNumber == 3; float a = Time.time * .035f + 3.6f; Vector3 focus = hosp ? World.Hospital + Vector3.up * 30f : new Vector3(250f, 190f, 1900f); float r = hosp ? 520f : 1900f; pos = focus + new Vector3(Mathf.Sin(a) * r, hosp ? 130f : 260f, Mathf.Cos(a) * r); pos.y = Mathf.Max(pos.y, World.Surface(pos) + 60f, Solids.Top(pos, 60f) + 40f); c.position = Vector3.Lerp(c.position, pos, (c.position - pos).sqrMagnitude > 4e6f ? 1f : 2f * dt); c.rotation = Quaternion.LookRotation(focus - c.position); Cam.fieldOfView = 55f; return;
+                bool hosp = gm.CurrentMissionNumber == 3; float a = Time.time * .035f + 3.6f; Vector3 focus = hosp ? World.Hospital + Vector3.up * 30f : new Vector3(250f, 190f, 1900f); float r = hosp ? 520f : 1900f; pos = focus + new Vector3(Mathf.Sin(a) * r, hosp ? 130f : 260f, Mathf.Cos(a) * r); pos.y = Mathf.Max(pos.y, World.Surface(pos) + 60f, Solids.Top(pos, 60f) + 40f); c.position = Vector3.Lerp(c.position, pos, (c.position - pos).sqrMagnitude > 4e6f ? 1f : 2f * dt); c.rotation = Quaternion.LookRotation(focus - c.position); Cam.fieldOfView = 55f; _shot = Shot.Move; _p0 = _p1 = c.position; _l0 = _l1 = focus; _f0 = _f1 = 55f; return;
             }
-            if ((_shot is Shot.Follow or Shot.Frame or Shot.Track && _subject == null) || (_shot == Shot.Follow && _look == null)) _shot = Shot.Chase;
+            if (_shot is Shot.Ride or Shot.Orbit or Shot.Frame or Shot.Track && _subject == null) Chase();
+            // Shots are already moving when they appear and still drifting when they end, so nothing visibly starts or stops
+            float k = _length > 0f ? _time / _length : 1f, e = k < 1f ? .5f * k + .5f * Mathf.SmoothStep(0f, 1f, k) : 1f + .1f * (1f - Mathf.Exp(-5f * (k - 1f))); Vector3 at = Vector3.LerpUnclamped(_p0, _p1, e); fov = Mathf.Lerp(_f0, _f1, e); bool cine = _shot != Shot.Chase;
+            if (cine && _subject != null) { Vector3 f = Vector3.ProjectOnPlane(_subject.forward, Vector3.up); if (f.sqrMagnitude > .01f) _head = _fresh ? Quaternion.LookRotation(f) : Quaternion.Slerp(_head, Quaternion.LookRotation(f), 1f - Mathf.Exp(-2.5f * dt)); }
             switch (_shot)
             {
-                case Shot.Static: pos = _pos; rot = Quaternion.LookRotation(_lookPos - _pos); pos += rot * new Vector3(Mathf.Sin(_time * .25f) * 2f, 0f, _time * .4f); break;
-                case Shot.Track: pos = _pos; rot = Quaternion.LookRotation(_subject.position - _pos); fov = 42f; break;
-                case Shot.Follow: { Vector3 f = Vector3.ProjectOnPlane(_subject.forward, Vector3.up).normalized; pos = _subject.position + Quaternion.LookRotation(f) * _offset; Vector3 l = _look == _subject ? _subject.position : Vector3.Lerp(_subject.position + _subject.forward * 25f, _look.position, .55f); rot = Quaternion.LookRotation(l - pos); break; }
-                case Shot.Frame: { Vector3 to = (_subject.position - p.position).normalized, s = Vector3.Cross(Vector3.up, to).normalized; pos = p.position - to * _offset.z + s * _offset.x + Vector3.up * _offset.y; rot = Quaternion.LookRotation(p.position + to * 110f + Vector3.up * 30f - pos); break; }
-                case Shot.Intro: { float e = Mathf.SmoothStep(0f, 1f, _time / 9f); Vector3 end = p.position + new Vector3(24f, 5f, -44f); pos = Vector3.Lerp(p.position + new Vector3(-210f, 105f, 520f), end, e); rot = Quaternion.Slerp(Quaternion.LookRotation(new Vector3(300f, 260f, 1900f) - pos), Quaternion.LookRotation(p.position + Vector3.forward * 40f + Vector3.up * 4f - pos), Mathf.SmoothStep(0f, 1f, (_time - 3.5f) / 5f)); break; }
+                case Shot.Move: pos = at; rot = Quaternion.LookRotation(Vector3.LerpUnclamped(_l0, _l1, e) - pos); break;
+                case Shot.Track: pos = _p0; rot = Quaternion.LookRotation(_subject.position - pos); break;
+                case Shot.Orbit: pos = _subject.position + _head * Quaternion.Euler(0f, at.x, 0f) * new Vector3(0f, at.z, at.y); rot = Quaternion.LookRotation(_subject.position + Vector3.up * (at.z * .15f) - pos); break;
+                case Shot.Ride: { pos = _subject.position + _head * at; if (_look != null) _lastLook = _look.position; Vector3 l = _look == _subject ? _subject.position : Vector3.Lerp(_subject.position + _head * Vector3.forward * 25f, _lastLook, _mix); rot = Quaternion.LookRotation(l - pos); break; }
+                case Shot.Frame: { Vector3 to = (_subject.position - p.position).normalized, s = Vector3.Cross(Vector3.up, to).normalized; pos = p.position - to * at.z + s * at.x + Vector3.up * at.y; rot = Quaternion.LookRotation(p.position + to * 110f + Vector3.up * 30f - pos); break; }
                 default: ChaseView(gm, p, out pos, out rot, out fov); break;
             }
-            if (_blend < 1f) { _blend = Mathf.MoveTowards(_blend, 1f, dt / _blendTime); float e = Mathf.SmoothStep(0f, 1f, _blend); pos = Vector3.Lerp(_fromPos, pos, e); rot = Quaternion.Slerp(_fromRot, rot, e); }
-            if (_shot != Shot.Static && _shot != Shot.Track) pos.y = Mathf.Max(pos.y, World.Surface(pos) + 2f); _shake = Mathf.MoveTowards(_shake, 0f, 1.6f * dt); float k = _shake * _shake; if (k > 0f) rot *= Quaternion.Euler((Mathf.PerlinNoise(Time.time * 27f, 0f) - .5f) * 5f * k, (Mathf.PerlinNoise(0f, Time.time * 27f) - .5f) * 5f * k, (Mathf.PerlinNoise(Time.time * 23f, 9f) - .5f) * 6f * k);
-            c.SetPositionAndRotation(pos, rot); _fov = Mathf.Lerp(_fov, fov, 3f * dt); Cam.fieldOfView = _shot == Shot.Track ? fov : _fov;
+            if (_shot == Shot.Chase && _pullback > 0f) { _pullback = Mathf.MoveTowards(_pullback, 0f, dt / 2.4f); float s = Mathf.SmoothStep(0f, 1f, _pullback); pos += (pos - p.position) * (.8f * s) + Vector3.up * 7f * s; }
+            if (cine)
+            {
+                // Aim lags slightly, like a camera on a fluid head, with a little hand-held life
+                _ease = _fresh ? rot : Quaternion.Slerp(_ease, rot, 1f - Mathf.Exp(-7f * dt)); rot = _ease * Quaternion.Euler((Mathf.PerlinNoise(Time.time * .5f, 3f) - .5f) * .7f, (Mathf.PerlinNoise(5f, Time.time * .43f) - .5f) * .7f, (Mathf.PerlinNoise(Time.time * .3f, 8f) - .5f) * .9f);
+            }
+            if (_blend < 1f)
+            {
+                _blend = Mathf.MoveTowards(_blend, 1f, dt / _blendTime); float b = Mathf.SmoothStep(0f, 1f, _blend);
+                if (_shot == Shot.Chase)
+                {
+                    // Swing around the aircraft rather than through it
+                    Vector3 d = pos - p.position; float yaw = Mathf.DeltaAngle(p.eulerAngles.y, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); if (yaw < 0f) yaw += 360f; float a = (p.eulerAngles.y + Mathf.Lerp(_polar.x, yaw, b)) * Mathf.Deg2Rad, r = Mathf.Lerp(_polar.y, new Vector2(d.x, d.z).magnitude, b); pos = p.position + new Vector3(Mathf.Sin(a) * r, Mathf.Lerp(_polar.z, d.y, b), Mathf.Cos(a) * r); rot = Quaternion.Slerp(Quaternion.Slerp(_fromRot, Quaternion.LookRotation(p.position - pos), Mathf.Clamp01(b * 3f)), rot, b * b);
+                }
+                else { if (_shot is not (Shot.Move or Shot.Track)) _fromPos += gm.Player.Velocity * dt; pos = Vector3.Lerp(_fromPos, pos, b); rot = Quaternion.Slerp(_fromRot, rot, b); }
+            }
+            if (_shot is not (Shot.Move or Shot.Track))
+            {
+                float floor = World.Surface(pos) + 2f; if (cine) floor = Mathf.Max(floor, Solids.Top(pos, 6f) + 5f); float need = Mathf.Max(0f, floor - pos.y); _lift = _fresh || !cine ? need : Mathf.Max(_lift + (need - _lift) * (1f - Mathf.Exp(-5f * dt)), World.Surface(pos) + 2f - pos.y); pos.y += _lift;
+            }
+            _shake = Mathf.MoveTowards(_shake, 0f, 1.6f * dt); float q = _shake * _shake; if (q > 0f) rot *= Quaternion.Euler((Mathf.PerlinNoise(Time.time * 27f, 0f) - .5f) * 5f * q, (Mathf.PerlinNoise(0f, Time.time * 27f) - .5f) * 5f * q, (Mathf.PerlinNoise(Time.time * 23f, 9f) - .5f) * 6f * q);
+            c.SetPositionAndRotation(pos, rot); _fov = _fresh && _blend >= 1f ? fov : Mathf.Lerp(_fov, fov, 1f - Mathf.Exp(-4f * dt)); Cam.fieldOfView = _fov; _fresh = false;
         }
 
         private Quaternion _lag = Quaternion.identity;
         private void ChaseView(GameLoopManager gm, Transform p, out Vector3 pos, out Quaternion rot, out float fov)
         {
-            var pl = gm.Player; bool heavy = pl.IsHeavy; if (_time <= Time.deltaTime * 1.5f) _lag = p.rotation; _lag = Quaternion.Slerp(_lag, p.rotation, 1f - Mathf.Exp(-(heavy ? 3.2f : 5.5f) * Time.deltaTime));
+            var pl = gm.Player; bool heavy = pl.IsHeavy; if (_fresh) _lag = p.rotation; _lag = Quaternion.Slerp(_lag, p.rotation, 1f - Mathf.Exp(-(heavy ? 3.2f : 5.5f) * Time.deltaTime));
             float fast = Mathf.InverseLerp(.3f, 1f, pl.Speed / pl.MaxSpeed); fov = Mathf.Lerp(58f, 70f, fast); float back = heavy ? 50f : 24f + 3f * fast, up = heavy ? 9.5f : 5f; Quaternion q = _lag;
             if (pl.FollowTargetHeld && pl.CurrentTarget != null && !pl.IsFreeLooking) { Vector3 to = pl.CurrentTarget.transform.position - p.position; q = Quaternion.LookRotation(to, Vector3.Slerp(Vector3.up, p.up, .3f)); pos = p.position + q * new Vector3(0f, up, -back); rot = q; return; }
             Vector2 look = pl.FreeLookAngles; Quaternion fl = Quaternion.Euler(look.y, look.x, 0f); pos = p.position + q * fl * new Vector3(0f, up, -back); rot = look.sqrMagnitude > 4f ? Quaternion.LookRotation(p.position + q * Vector3.up * (up * .4f) - pos, q * Vector3.up) : Quaternion.LookRotation(p.position + p.forward * 220f + q * Vector3.up * (heavy ? 8f : 4f) - pos, q * Vector3.up);

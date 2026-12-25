@@ -17,6 +17,7 @@ namespace BlockfallSkies
         private readonly List<TextMeshProUGUI> _tags = new(); private int _tagCount;
         private readonly List<Marker> _markers = new();
         private TextMeshProUGUI _speed, _alt, _heading, _objective, _target, _weapons, _alert, _toast, _speaker, _line, _briefTitle, _briefBody, _salvage, _endTitle, _endBody, _hullButton;
+        private float _bars;
         private GameObject _flight, _radio, _barTop, _barBot, _briefing, _pause, _end, _touch, _retry, _next, _pauseButton, _launch, _resume, _restart;
         private Image _hurt; private HudLines _wave; private GameObject _openPanel;
 
@@ -126,7 +127,7 @@ namespace BlockfallSkies
         private void LateUpdate()
         {
             var gm = Gm; var pl = gm.Player; bool playing = gm.State == LoopState.Playing, cut = gm.InCutscene, fly = playing && !cut && !gm.IsPaused, touch = pl.ActiveInput == InputDeviceType.Touch;
-            _flight.SetActive(fly); _barTop.SetActive(playing && cut); _barBot.SetActive(playing && cut); _touch.SetActive(fly && touch); _pauseButton.SetActive(playing && !gm.IsPaused && touch); _briefing.SetActive(gm.State == LoopState.Briefing); _pause.SetActive(gm.IsPaused); _end.SetActive(gm.State is LoopState.Won or LoopState.Lost);
+            _flight.SetActive(fly); _bars = Mathf.MoveTowards(_bars, playing && cut ? 1f : 0f, Time.unscaledDeltaTime / .7f); foreach (var bar in new[] { _barTop, _barBot }) { bar.SetActive(_bars > 0f); ((RectTransform)bar.transform).sizeDelta = new Vector2(0f, 96f * Mathf.SmoothStep(0f, 1f, _bars)); } _touch.SetActive(fly && touch); _pauseButton.SetActive(playing && !gm.IsPaused && touch); _briefing.SetActive(gm.State == LoopState.Briefing); _pause.SetActive(gm.IsPaused); _end.SetActive(gm.State is LoopState.Won or LoopState.Lost);
             var ds = DialogueSystem.Instance; bool talk = ds.HasActiveLine && gm.State != LoopState.Briefing && !gm.IsPaused; _radio.SetActive(talk);
             if (talk) { _speaker.text = ds.CurrentLine.Speaker.ToString().ToUpper(); _speaker.color = DialogueSystem.GetSpeakerColor(ds.CurrentLine.Speaker); _line.text = ds.CurrentLine.Text; Waveform(); }
             _toast.gameObject.SetActive(playing && gm.CheckpointToastTimer > 0f); _toast.text = "CHECKPOINT REACHED";

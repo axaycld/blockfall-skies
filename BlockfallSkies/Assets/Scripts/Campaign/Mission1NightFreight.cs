@@ -11,7 +11,7 @@ namespace BlockfallSkies
     {
         private static readonly Vector3[] RingSpots = { new(0, 62, 60), new(125, 98, 260), new(260, 128, 480), new(180, 132, 760), new(-60, 118, 980) };
         private const int CrateLoad = 10, SwarmSize = 7;
-        private readonly List<GameObject> _rings = new(), _pods = new(), _drones = new(), _jets = new(); private GameObject _cruiser; private int _redIndex, _cleared, _stage, _kills, _crates, _splash; private float _gateSide, _bomb, _stealth, _chase, _fire, _lock, _drop, _gap; private Camera _ramp; private bool _a, _b, _c, _core;
+        private readonly List<GameObject> _rings = new(), _pods = new(), _drones = new(), _jets = new(); private GameObject _cruiser; private int _redIndex, _cleared, _stage, _kills, _crates, _splash; private float _gateSide, _bomb, _stealth, _chase, _fire, _lock, _drop, _gap; private Camera _ramp; private GameObject _noor; private bool _a, _b, _c, _core;
 
         protected override void OnCleanup()
         {
@@ -21,7 +21,7 @@ namespace BlockfallSkies
         protected override void OnBegin()
         {
             Atmosphere.Instance.Set(TimeOfDay.Dusk); foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetAlert(0f); _cleared = _stage = 0; _stealth = _chase = 0f;
-            Pl.SetCargoHandling(true); Gm.PlayerPlane.BuildFreighter(); Pl.ResetFlight(new Vector3(0f, World.RunwayY + 3.1f, World.RunwayZ0 + 150f), Quaternion.identity, 0f); Cam.Intro();
+            Pl.SetCargoHandling(true); Gm.PlayerPlane.BuildFreighter(); Pl.ResetFlight(new Vector3(0f, World.RunwayY + 3.1f, World.RunwayZ0 + 150f), Quaternion.identity, 0f); Cam.Move(new Vector3(-1500f, 90f, 250f), new Vector3(-950f, 330f, 420f), new Vector3(100f, 120f, 1900f), new Vector3(300f, 330f, 2300f), 4.6f, 58f, 48f, Wipe.Black, 1.1f);
             Seq.SetBeat(0, MissionMode.Cutscene, "VALMORA: THE LATTICE POWERS EVERY HOME BELOW");
             Radio.ClearAndPlay(SpeakerId.Tower, "Freight Two-Six, ten heater batteries for District Four. Cleared for takeoff.", 3.4f);
             Radio.Enqueue(SpeakerId.Pip, "Kite, there is a kid on the roof of your building with a handheld again.", 3.3f); Radio.Enqueue(SpeakerId.Noor, "Kite! It's Noor! I can see your lights! Is our heater on your plane?", 3.8f);
@@ -39,24 +39,43 @@ namespace BlockfallSkies
             switch (Seq.BeatIndex)
             {
                 case 0:
-                    if (t < 10.5f) break; Cam.Chase(); Seq.SetBeat(1, MissionMode.Play, "");
+                    if (Step == 0 && t >= 3.6f) { Step = 1; NoorOnRoof(new Vector3(9f, 2.2f, 10f), new Vector3(3.6f, 1.9f, 7f), 4f, .9f); }
+                    if (Step == 1 && t >= 7f) { Step = 2; Cam.Orbit(Ptf, new Vector3(35f, 44f, 3f), new Vector3(172f, 52f, 9f), 4.4f, 46f, 56f); }
+                    if (t < 11f) break; Step = 0; Cam.Chase(); Seq.SetBeat(1, MissionMode.Play, "");
                     Radio.ClearAndPlay(SpeakerId.Tower, "Two-Six, climb out and follow the five marked gates. Ignore the noise from the border.", 4.2f); break;
                 case 1:
                     Seq.SetObjective(Pl.Hint("Takeoff")); if (Pl.AltitudeAboveGround < 45f) break; SpawnRings(); Seq.SetBeat(2, MissionMode.Play, ""); break;
                 case 2: Rings(); break;
                 case 3: CitadelFalls(t); break;
                 case 4:
-                    MoveCruiser(); Bombs(.7f); if (t < 5.2f) break; Cam.Chase(); Gm.PlayerPlane.Repair(6f); Checkpoint(5); StartStealth();
+                    MoveCruiser(); Bombs(.7f); if (t < 6.4f) break; Cam.Chase(); Gm.PlayerPlane.Repair(6f); Checkpoint(5); StartStealth();
                     Radio.ClearAndPlay(SpeakerId.Drenn, "Cruiser Lead, hold fire on housing blocks. We came for the grid, not a slaughter.", 4.2f); break;
                 case 5: Stealth(); break;
                 case 6:
-                    Swarm(130f, false); if (Step == 0 && t >= 3.4f) { Step = 1; Cam.Follow(Ptf, new Vector3(16f, 7f, 48f), _drones[0].transform); Radio.ClearAndPlay(SpeakerId.Pip, "Heater batteries! They burn at two thousand degrees! Kite, open the ramp and kick them out!", 4.2f); }
+                    Swarm(130f, false); if (Step == 0 && t >= 3.4f) { Step = 1; Cam.Ride(Ptf, new Vector3(26f, 4f, 62f), new Vector3(12f, 7f, 44f), _drones[0].transform, 4f); Radio.ClearAndPlay(SpeakerId.Pip, "Heater batteries! They burn at two thousand degrees! Kite, open the ramp and kick them out!", 4.2f); }
                     if (t >= 7f) { Gm.PlayerPlane.Repair(8f); Checkpoint(7); StartChase(); } break;
                 case 7: Chase(); break;
                 case 8: Rescue(t); break;
                 case 9:
+                    if (Step == 0 && t >= 4.8f) { Step = 1; NoorOnRoof(new Vector3(-3.5f, 1.8f, 5.5f), new Vector3(-7f, 4.5f, 12f), 4.6f, 1.4f); }
+                    if (Step == 1 && t >= 9f) { Step = 2; Cam.Orbit(Ptf, new Vector3(60f, 40f, 7f), new Vector3(118f, 30f, 5f), 5f, 46f, 36f, Wipe.Dissolve, 1.2f); }
                     if (t >= 13.4f) Complete($"MISSION 1 COMPLETE: NIGHT FREIGHT\nBatteries delivered: {CrateLoad - Gm.CratesLost}/{CrateLoad}.   Buildings lost: {Destruction.Collapsed}.\nMystery: a drone core in the wing, pulsing 04-17."); break;
             }
+        }
+
+        /// <summary>Noor on the roof of Block Nine with her handheld and torch, seen over the shoulder. Offsets are (right, up, behind).</summary>
+        private void NoorOnRoof(Vector3 from, Vector3 to, float length, float wipe)
+        {
+            if (_noor == null)
+            {
+                // The highest flat roof near the waterfront, so nothing blocks the view across the bay
+                Vector3 roof = new(260f, 40f, 1000f); float best = 0f; for (int x = -500; x <= 700; x += 8) for (int z = 760; z <= 1200; z += 8) { float h = Solids.Top(new Vector3(x, 0f, z), .5f); if (h < 24f || h > 70f) continue; bool wide = true; foreach (var o in new[] { new Vector3(7f, 0f, 0f), new Vector3(-7f, 0f, 0f), new Vector3(0f, 0f, 13f), new Vector3(0f, 0f, 3f) }) wide &= Mathf.Abs(Solids.Top(new Vector3(x, 0f, z) + o, .3f) - h) < .1f; float score = h - (z - 760f) * .06f; if (wide && Solids.Top(new Vector3(x, 0f, z - 90f), 55f) < h - 4f && score > best) { best = score; roof = new Vector3(x, h, z); } }
+                _noor = new GameObject("Noor"); _noor.transform.SetPositionAndRotation(roof, Quaternion.Euler(0f, 180f, 0f)); Props.Add(_noor); var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+                void Part(string hex, Vector3 p, Vector3 s) { var m = new Material(Models.Mat("Concrete")); m.SetColor("_BaseColor", Palette.Hex(hex)); m.SetFloat("_Panel", 0f); m.SetFloat("_Wear", 0f); Models.AddMesh(_noor.transform, "Part", cube, m, p, s, true); }
+                Part("#2C3A55", new(-.11f, .3f, 0f), new(.16f, .6f, .18f)); Part("#2C3A55", new(.11f, .3f, 0f), new(.16f, .6f, .18f)); Part("#D9A32B", new(0f, .84f, 0f), new(.46f, .52f, .28f)); Part("#D9A32B", new(-.3f, .86f, .04f), new(.13f, .46f, .16f)); Part("#D9A32B", new(.29f, 1.0f, .16f), new(.13f, .16f, .44f)); Part("#8A5A3C", new(0f, 1.27f, 0f), new(.34f, .34f, .32f)); Part("#1C1614", new(0f, 1.38f, -.05f), new(.38f, .2f, .36f)); Part("#1C1614", new(0f, 1.18f, -.17f), new(.36f, .34f, .08f)); Part("#20262A", new(-.24f, 1.2f, .12f), new(.09f, .2f, .07f)); Part("#B0413A", new(0f, 1.08f, 0f), new(.38f, .1f, .34f));
+                var l = new GameObject("Torch").AddComponent<Light>(); l.transform.SetParent(_noor.transform, false); l.transform.localPosition = new Vector3(.29f, 1.05f, .45f); l.transform.localRotation = Quaternion.Euler(-6f, 0f, 0f); l.type = LightType.Spot; l.spotAngle = 40f; l.range = 60f; l.intensity = 900f; l.color = new Color(1f, .9f, .7f); var fill = new GameObject("RoofLamp").AddComponent<Light>(); fill.transform.SetParent(_noor.transform, false); fill.transform.localPosition = new Vector3(2.4f, 3.2f, -2.2f); fill.type = LightType.Point; fill.range = 14f; fill.intensity = 40f; fill.color = new Color(1f, .75f, .45f);
+            }
+            var n = _noor.transform; Vector3 At(Vector3 o) => n.TransformPoint(o.x, o.y, -o.z); Vector3 aim = n.TransformPoint(0f, 1.15f, 0f), far = n.TransformPoint(0f, 3f, 60f); Cam.Move(At(from), At(to), Vector3.Lerp(aim, far, .06f), Vector3.Lerp(aim, far, .12f), length, 50f, 42f, Wipe.Dissolve, wipe);
         }
 
         private void SpawnRings()
@@ -80,7 +99,7 @@ namespace BlockfallSkies
             if (_rings.Count > 0) return;
             float best = float.MaxValue; for (int i = 0; i < 6; i++) { float d = Vector3.Distance(Ptf.position, WorldBuilder.Citadels[i].transform.position); if (d < best) { best = d; _redIndex = i; } }
             Vector3 c = WorldBuilder.Citadels[_redIndex].transform.position; for (int i = 0; i < 4; i++) { var p = Models.Spawn("Boarding_Pod", null, Livery.Korrin); p.transform.position = c + new Vector3((i - 1.5f) * 70f, 620f + i * 60f, 60f - i * 45f); p.transform.rotation = Quaternion.LookRotation(c + Vector3.up * 20f - p.transform.position); Models.AddTrail(p.transform, new Vector3(0f, 0f, -11f), 2f, 3f, 8f, new Color(1f, .6f, .4f, .6f), new Color(.4f, .4f, .4f, 0f)); _pods.Add(p); }
-            Vector3 away = Vector3.ProjectOnPlane(Ptf.position - c, Vector3.up).normalized; if (away.sqrMagnitude < .1f) away = Vector3.back; Cam.Static(c + away * 620f + Vector3.Cross(Vector3.up, away) * 260f + Vector3.up * 40f, c + Vector3.up * 60f, true); Step = 0; Seq.SetBeat(3, MissionMode.Cutscene, "KORRIN BOARDING PODS ARE SEIZING THE CITADEL");
+            Vector3 away = Vector3.ProjectOnPlane(Ptf.position - c, Vector3.up).normalized; if (away.sqrMagnitude < .1f) away = Vector3.back; Vector3 side = Vector3.Cross(Vector3.up, away); Cam.Move(c + away * 800f + side * 380f - Vector3.up * 20f, c + away * 560f + side * 190f + Vector3.up * 90f, c + Vector3.up * 330f, c + Vector3.up * 40f, 5.6f, 58f, 46f, Wipe.Black); Step = 0; Seq.SetBeat(3, MissionMode.Cutscene, "KORRIN BOARDING PODS ARE SEIZING THE CITADEL");
             Radio.ClearAndPlay(SpeakerId.Drenn, "Korrin Strike Lead to boarding pods: latch the override transponders. Two winters in the dark end tonight.", 4.2f);
         }
 
@@ -89,8 +108,8 @@ namespace BlockfallSkies
             var c = WorldBuilder.Citadels[_redIndex].GetComponent<Citadel>(); foreach (var p in _pods) if (p != null) { p.transform.position += p.transform.forward * (230f * Time.deltaTime); if (p.transform.position.y < c.transform.position.y + 35f) { Fx.Explosion(p.transform.position, 14f); Fx.Burning(p.transform.position, 12f, 30f); Destroy(p); } }
             c.SetAlert(Mathf.Clamp01((t - 2.6f) / 2.5f));
             if (Step == 0 && t >= 4.3f) { Step = 1; Atmosphere.Instance.SetBlackout(1f); Radio.ClearAndPlay(SpeakerId.Tower, "Boarding pods on the citadel! They are hijacking the repair relays! We lost the grid, District Four is dark!", 5f); }
-            if (Step == 1 && t >= 5.2f) { Step = 2; Vector3 k = c.transform.position; Cam.Static(new Vector3(k.x - 900f, 420f, k.z - 1500f), new Vector3(k.x, 260f, k.z), true); }
-            if (t < 9.5f) return; Step = 0; SpawnCruiser(); Cam.Frame(_cruiser.transform, 105f, 48f, -8f); _bomb = .1f; Seq.SetBeat(4, MissionMode.Cutscene, "KORRIN SIEGE CRUISER OVERHEAD"); Radio.ClearAndPlay(SpeakerId.Varga, "Unidentified Valmoran freighter, get out of that bomb corridor! Korrin siege cruiser overhead!", 4.5f);
+            if (Step == 1 && t >= 5.2f) { Step = 2; Vector3 k = c.transform.position; Cam.Move(new Vector3(k.x - 1050f, 330f, k.z - 1350f), new Vector3(k.x - 560f, 430f, k.z - 1500f), new Vector3(k.x - 100f, 220f, k.z), new Vector3(k.x, 280f, k.z), 4.8f, 50f, 56f); }
+            if (t < 9.5f) return; Step = 0; SpawnCruiser(); Cam.Frame(_cruiser.transform, new Vector3(70f, -6f, 140f), new Vector3(38f, -9f, 96f), 6.6f); _bomb = .1f; Seq.SetBeat(4, MissionMode.Cutscene, "KORRIN SIEGE CRUISER OVERHEAD"); Radio.ClearAndPlay(SpeakerId.Varga, "Unidentified Valmoran freighter, get out of that bomb corridor! Korrin siege cruiser overhead!", 4.5f);
         }
 
         private void SpawnCruiser() { if (_cruiser != null) Destroy(_cruiser); _cruiser = Models.Spawn("Siege_Cruiser", null, Livery.Korrin); _cruiser.name = "KorrinSiegeCruiser"; _cruiser.transform.position = Ptf.position + Ptf.forward * 620f + Vector3.up * 420f; _cruiser.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(Ptf.forward, Vector3.up)); _bomb = 2f; }
@@ -117,7 +136,7 @@ namespace BlockfallSkies
             if (!_c && _stealth >= 42f) { _c = true; Radio.ClearAndPlay(SpeakerId.Varga, "Freighter, this is Varga. That order has my name on it, and I will answer for it. Tonight, stay alive. I am launching every wreck that flies.", 5f); }
             bool high = Pl.Altitude > World.RadarCeiling && _stealth > 16f; Gm.RadarDetectionPct = Mathf.Clamp(Gm.RadarDetectionPct + (high ? 18f : -30f) * Time.deltaTime, 0f, 100f);
             if (Gm.RadarDetectionPct >= 100f) { Gm.RadarDetectionPct = 0f; Vector3 p = Ptf.position + Ptf.right * (Random.value < .5f ? -12f : 12f); Fx.Explosion(p, 9f); Gm.PlayerPlane.DamageAtWorldPoint(p, 2.5f); Radio.ClearAndPlay(SpeakerId.Pip, $"Radar lock! Flak on your wing! Stay under {World.RadarCeiling:0} meters!", 3.6f); }
-            if (_stealth < 60f) return; Gm.RadarDetectionPct = 0f; if (_cruiser != null) Destroy(_cruiser); AddDrones(3); Step = 0; Atmosphere.Instance.SetStorm(true); Cam.Follow(_drones[0].transform, new Vector3(16f, 6f, -26f), Ptf); Seq.SetBeat(6, MissionMode.Cutscene, "KORRIN HUNTER SWARM INBOUND"); Radio.ClearAndPlay(SpeakerId.Varga, "Hunter drones dropping in behind you! Freighter, what are you carrying?", 3.6f);
+            if (_stealth < 60f) return; Gm.RadarDetectionPct = 0f; if (_cruiser != null) Destroy(_cruiser); AddDrones(3); Step = 0; Atmosphere.Instance.SetStorm(true); Cam.Ride(_drones[0].transform, new Vector3(30f, 12f, -48f), new Vector3(9f, 4f, -20f), Ptf, 3.8f); Seq.SetBeat(6, MissionMode.Cutscene, "KORRIN HUNTER SWARM INBOUND"); Radio.ClearAndPlay(SpeakerId.Varga, "Hunter drones dropping in behind you! Freighter, what are you carrying?", 3.6f);
         }
 
         private void AddDrones(int n) { for (int i = 0; i < n; i++) { var d = Models.Spawn("Korrin_Drone", null, Livery.Korrin); d.transform.position = Ptf.position - Ptf.forward * (300f + i * 30f) + Ptf.right * (i - n / 2f) * 45f + Vector3.up * 90f; d.transform.rotation = Ptf.rotation; Models.AddFlame(d.transform, new Vector3(0f, 0f, -2f), .4f, 5f, new Color(1f, .4f, .2f)); Models.AddTrail(d.transform, new Vector3(0f, 0f, -4f), .8f, .7f, 2f, new Color(1f, 1f, 1f, .2f), new Color(1f, 1f, 1f, 0f)); _drones.Add(d); } }
@@ -138,7 +157,7 @@ namespace BlockfallSkies
             if (_fire <= 0f && _drones.Count > 0) { _fire = 2.2f; var d = _drones[Random.Range(0, _drones.Count)].transform; Vector3 aim = Guns.Lead(d.position, Vector3.zero, Ptf.position, Pl.Velocity) - d.position; for (int i = 0; i < 4; i++) Guns.Fire(d.position + d.forward * (6f + i * 9f), (aim.normalized + Random.insideUnitSphere * .06f).normalized * Guns.Muzzle, .13f, true); Sfx.At(Sfx.Clip.Gun, d.position, .6f, .8f); }
             if (_lock <= 0f && _drones.Count > 0) { _lock = Random.Range(24f, 30f); var d = _drones[Random.Range(0, _drones.Count)].transform; Missile.FireAtPlayer(d.position - d.up * 2f, d.forward, Pl.Speed); Radio.Say(SpeakerId.Pip, $"Missile on your tail! Flares ({Pl.Hint("Flare")}) or break hard!", 3f); }
             if (_chase < 85f && (_splash < SwarmSize || _gap < 4f)) return; RampCam(false);
-            Gm.CratesLost = CrateLoad - _crates; Pl.CargoText = null; AddDrones(Mathf.Max(0, 4 - _drones.Count)); _kills = 0; Step = 0; Missile.ClearAll(); Cam.Follow(Ptf, new Vector3(13f, 7f, 40f), _drones[0].transform); Seq.SetBeat(8, MissionMode.Cutscene, "DANGER CLOSE: A SECOND SWARM"); Radio.ClearAndPlay(SpeakerId.Pip, "No, no, no. A whole second swarm, right on your tail! Kite, get out of there!", 4.5f);
+            Gm.CratesLost = CrateLoad - _crates; Pl.CargoText = null; AddDrones(Mathf.Max(0, 4 - _drones.Count)); _kills = 0; Step = 0; Missile.ClearAll(); Cam.Ride(Ptf, new Vector3(30f, 11f, 66f), new Vector3(11f, 6f, 40f), _drones[0].transform, 5.4f); Seq.SetBeat(8, MissionMode.Cutscene, "DANGER CLOSE: A SECOND SWARM"); Radio.ClearAndPlay(SpeakerId.Pip, "No, no, no. A whole second swarm, right on your tail! Kite, get out of there!", 4.5f);
         }
 
         /// <summary>Small rear view from the cargo ramp, so the player can see the drones and where each battery lands.</summary>
@@ -171,16 +190,18 @@ namespace BlockfallSkies
             if (Step == 0 && t >= 5f)
             {
                 Step = 1; for (int i = 0; i < 2; i++) { var j = new GameObject($"PatchworkJet_{i}"); j.transform.position = Ptf.position - Ptf.forward * 1500f + Vector3.up * 420f + Ptf.right * (i == 0 ? -70f : 70f); j.transform.rotation = Ptf.rotation; Wingman.Dress(j.transform); _jets.Add(j); }
-                Cam.Follow(_jets[0].transform, new Vector3(16f, 6f, -30f), _drones[0].transform); Radio.ClearAndPlay(SpeakerId.Varga, "Hold your line, Freight Two-Six! Patchwork Lead, cleared hot, burners to the wall!", 4.6f);
+                Cam.Ride(_jets[0].transform, new Vector3(-26f, 3f, 34f), new Vector3(20f, 7f, 26f), _jets[0].transform, 5f, 1f, 50f, 42f); Radio.ClearAndPlay(SpeakerId.Varga, "Hold your line, Freight Two-Six! Patchwork Lead, cleared hot, burners to the wall!", 4.6f);
             }
-            if (Step == 1 && t >= 10.2f) { Step = 2; Radio.ClearAndPlay(SpeakerId.Anvil, "They are breaking and returning fire! Weapons free, splash those hunters!", 4f); }
+            if (Step == 1 && t >= 9.2f) { Step = 2; Cam.Ride(_jets[0].transform, new Vector3(20f, 9f, -46f), new Vector3(13f, 6f, -30f), _drones[^1].transform, 3.6f, .7f); Radio.ClearAndPlay(SpeakerId.Anvil, "They are breaking and returning fire! Weapons free, splash those hunters!", 4f); }
             var prey = _kills < _drones.Count ? _drones[_kills] : null; for (int i = 0; i < _jets.Count; i++)
             {
                 var j = _jets[i].transform; Vector3 goal = prey != null ? prey.transform.position - prey.transform.forward * 130f + prey.transform.right * (i == 0 ? -40f : 40f) + Vector3.up * 22f : Ptf.TransformPoint(i == 0 ? -55f : 55f, 8f, -30f), old = j.position; float d = Vector3.Distance(old, goal); j.position = Vector3.MoveTowards(old, goal, (Pl.Speed + Mathf.Clamp(d * .9f, 0f, 420f)) * dt); Vector3 look = prey != null ? prey.transform.position - j.position : Ptf.forward; j.rotation = Quaternion.Slerp(j.rotation, Quaternion.LookRotation(look), 5f * dt);
                 if (prey != null && t > 8.4f && Random.value < 14f * dt) { Guns.Fire(j.position + j.forward * 9f, (look.normalized + Random.insideUnitSphere * .02f) * Guns.Muzzle + Pl.Velocity, 0f, false, true, .5f); if (Random.value < .3f) Sfx.At(Sfx.Clip.Gun, j.position, .5f); }
             }
-            int due = Mathf.FloorToInt((t - 9.8f) / 1.25f); while (_kills < due && _kills < _drones.Count) { var d = _drones[_kills++]; Fx.Explosion(d.transform.position, 11f, Pl.Velocity); d.SetActive(false); if (_kills < _drones.Count) Cam.Follow(_jets[_kills % 2].transform, new Vector3(_kills % 2 == 0 ? 15f : -15f, 7f, -30f), _drones[_kills].transform, false); else Cam.Follow(Ptf, new Vector3(34f, 11f, 52f), Ptf); }
-            if (t < 17.5f) return; Seq.SetBeat(9, MissionMode.Cutscene, "DEBRIEF: WHAT WE LOST, AND WHAT COMES NEXT"); Radio.ClearAndPlay(SpeakerId.Varga, "Korrin seized the Lattice overnight. Valmora's grid is dark, and 41 of our alert pilots never made it off the ground.", 5f); Radio.Enqueue(SpeakerId.Noor, Gm.CratesLost > 0 ? $"Kite? {Gm.CratesLost} flats are cold. But everybody is alive. Come home, okay?" : "Kite? All ten heaters came! Everybody is warm! Come home, okay?", 4f); Radio.Enqueue(SpeakerId.Varga, "That core in your wing is humming 04-17. We bolt fighter wings on tonight. Tomorrow, you shoot back.", 4.4f);
+            int due = Mathf.FloorToInt((t - 9.8f) / 1.25f); while (_kills < due && _kills < _drones.Count) { var d = _drones[_kills++]; Fx.Explosion(d.transform.position, 11f, Pl.Velocity); Fx.Blocks(d.transform.position, 40, 1f, Pl.Velocity * .8f, new Color(.2f, .21f, .24f), 34f); d.SetActive(false); }
+            // Hold the attack run, then swing round ahead of the freighter as the last hunters burst behind it
+            if (Step == 2 && t >= 12.5f) { Step = 3; Cam.Orbit(Ptf, new Vector3(28f, 92f, 12f), new Vector3(75f, 70f, 16f), 8f, 52f, 44f); }
+            if (t < 17.5f) return; Step = 0; Seq.SetBeat(9, MissionMode.Cutscene, "DEBRIEF: WHAT WE LOST, AND WHAT COMES NEXT"); Radio.ClearAndPlay(SpeakerId.Varga, "Korrin seized the Lattice overnight. Valmora's grid is dark, and 41 of our alert pilots never made it off the ground.", 5f); Radio.Enqueue(SpeakerId.Noor, Gm.CratesLost > 0 ? $"Kite? {Gm.CratesLost} flats are cold. But everybody is alive. Come home, okay?" : "Kite? All ten heaters came! Everybody is warm! Come home, okay?", 4f); Radio.Enqueue(SpeakerId.Varga, "That core in your wing is humming 04-17. We bolt fighter wings on tonight. Tomorrow, you shoot back.", 4.4f);
         }
 
         public override void CollectMarkers(List<Marker> m)

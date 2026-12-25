@@ -10,7 +10,7 @@ namespace BlockfallSkies
 
         protected override void OnBegin()
         {
-            Atmosphere.Instance.Set(TimeOfDay.Dawn); Atmosphere.Instance.SetBlackout(1f, true); foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetAlert(1f); _hits = 0; _truckHp = 6; BaseProps(); Pl.SetCargoHandling(false); Gm.PlayerPlane.BuildFighter(); Pl.ResetFlight(new Vector3(0f, World.RunwayY + 1.95f, -2050f), Quaternion.identity, 0f); Cam.Static(new Vector3(-46f, 15f, -2008f), new Vector3(0f, 8f, -2050f), true);
+            Atmosphere.Instance.Set(TimeOfDay.Dawn); Atmosphere.Instance.SetBlackout(1f, true); foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetAlert(1f); _hits = 0; _truckHp = 6; BaseProps(); Pl.SetCargoHandling(false); Gm.PlayerPlane.BuildFighter(); Pl.ResetFlight(new Vector3(0f, World.RunwayY + 1.95f, -2050f), Quaternion.identity, 0f); Cam.Move(new Vector3(-62f, 26f, -1960f), new Vector3(-30f, 10f, -2022f), new Vector3(-20f, 14f, -2060f), new Vector3(0f, 8f, -2050f), 5.6f, 58f, 44f, Wipe.Black, 1.1f);
             Seq.SetBeat(0, MissionMode.Cutscene, "CHAPTER 2: HIGHWAY RUNWAY (THE DEAD WASP)"); Radio.ClearAndPlay(SpeakerId.Pip, "Daybreak on Highway Nine. Mechanics welded a live 04-17 enemy drone core straight into Kite's wing instead of pulling it.", 5f);
         }
 
@@ -47,17 +47,18 @@ namespace BlockfallSkies
                     BombersOnTarget(); if (!Active) break; Seq.SetObjective($"Wave 3: stop bombers and escorts {14 - left}/14   |   RUNWAY {RunwayHp}/5"); if (Alive() > 0) break; Gm.PlayerPlane.Repair(4f); Checkpoint(6, RunwayHp); Wave4(); Seq.SetBeat(6, MissionMode.Combat, "");
                     Radio.ClearAndPlay(SpeakerId.Pip, "Wait, the 04-17 core in your wing is pulsing in sync with those rebuilders! Break their armour, then hit the exposed core!", 5f); break;
                 case 6:
-                    Seq.SetObjective($"Destroy rebuilders and command craft {9 - left}/9"); if (left > 0) break; Cam.Follow(Ptf, new Vector3(18f, 5f, 30f), Ptf); Seq.SetBeat(7, MissionMode.Cutscene, "THE DELIVERY TRUCK SAVED THE STRIP"); Missile.ClearAll();
+                    Seq.SetObjective($"Destroy rebuilders and command craft {9 - left}/9"); if (left > 0) break; Step = 0; Cam.Orbit(Ptf, new Vector3(28f, 44f, 5f), new Vector3(120f, 32f, 9f), 5.6f); Seq.SetBeat(7, MissionMode.Cutscene, "THE DELIVERY TRUCK SAVED THE STRIP"); Missile.ClearAll();
                     Radio.ClearAndPlay(SpeakerId.Anvil, "That dead wasp in your wing tracked every rebuilder before our radar could. And that delivery truck just saved my tanker.", 5f); Radio.Enqueue(SpeakerId.Varga, "Now we have a bigger problem. St. Orsa's hospital battery dies in twenty minutes, and four fuel trucks roll into total blackout.", 5f); break;
-                case 7: if (t >= 10.2f) Complete("MISSION 2 COMPLETE: HIGHWAY RUNWAY\nRunway defended. Teo's Platform Two leak uncovered."); break;
+                case 7: if (Step == 0 && t >= 5f) { Step = 1; Cam.Move(new Vector3(-150f, 34f, -2280f), new Vector3(-90f, 120f, -2340f), new Vector3(0f, 14f, -1700f), new Vector3(-900f, 260f, 600f), 6f, 50f, 56f, Wipe.Dissolve, 1.3f); }
+                    if (t >= 10.8f) Complete("MISSION 2 COMPLETE: HIGHWAY RUNWAY\nRunway defended. Teo's Platform Two leak uncovered."); break;
             }
         }
 
         private void Opening(float t)
         {
-            if (Step == 0 && t >= 5.1f) { Step = 1; Cam.Static(new Vector3(13f, 9.5f, -2028f), new Vector3(0f, 8f, -2050f)); Radio.ClearAndPlay(SpeakerId.Anvil, "You bolted a dead wasp onto a delivery truck and called it a fighter? My brother Teo died on Platform Two for civilians like that.", 5f); }
-            else if (Step == 1 && t >= 10.3f) { Step = 2; Cam.Static(new Vector3(-9f, 12f, -2085f), new Vector3(4f, 10f, -1900f)); Radio.ClearAndPlay(SpeakerId.Varga, "Five hits craters Highway Nine, our last strip. So keep it clean, test your guns, and watch Anvil's fuel truck.", 4.8f); }
-            else if (Step == 2 && t >= 15.2f) { Step = 3; Pl.SetCutsceneTakeoff(true); Cam.Track(new Vector3(34f, 10f, -1780f), Ptf); Radio.ClearAndPlay(SpeakerId.Varga, "Patchwork Squadron, wheels up!", 2.4f); if (Gm.CratesLost >= 0) Radio.Enqueue(SpeakerId.Noor, Gm.CratesLost == 0 ? "Kite, it's Noor! Your batteries kept the whole block warm!" : $"Kite, it's Noor. We put everybody in the {10 - Gm.CratesLost} warm flats. It's crowded. It's nice.", 4.4f); }
+            if (Step == 0 && t >= 5.1f) { Step = 1; Cam.Orbit(Ptf, new Vector3(38f, 24f, 2.4f), new Vector3(96f, 19f, 3.6f), 5.6f, 42f, 36f); Radio.ClearAndPlay(SpeakerId.Anvil, "You bolted a dead wasp onto a delivery truck and called it a fighter? My brother Teo died on Platform Two for civilians like that.", 5f); }
+            else if (Step == 1 && t >= 10.3f) { Step = 2; Cam.Move(new Vector3(-8f, 8.6f, -2076f), new Vector3(-3f, 21f, -2092f), new Vector3(3f, 9f, -1960f), new Vector3(3f, 14f, -1850f), 5.2f, 46f, 54f); Radio.ClearAndPlay(SpeakerId.Varga, "Five hits craters Highway Nine, our last strip. So keep it clean, test your guns, and watch Anvil's fuel truck.", 4.8f); }
+            else if (Step == 2 && t >= 15.2f) { Step = 3; Pl.SetCutsceneTakeoff(true); Cam.Track(new Vector3(24f, 8.4f, -1955f), Ptf, 7f, 44f, 34f); Radio.ClearAndPlay(SpeakerId.Varga, "Patchwork Squadron, wheels up!", 2.4f); if (Gm.CratesLost >= 0) Radio.Enqueue(SpeakerId.Noor, Gm.CratesLost == 0 ? "Kite, it's Noor! Your batteries kept the whole block warm!" : $"Kite, it's Noor. We put everybody in the {10 - Gm.CratesLost} warm flats. It's crowded. It's nice.", 4.4f); }
             else if (Step == 3 && (t >= 24f || Pl.AltitudeAboveGround > 60f)) { Step = 0; Pl.SetCutsceneTakeoff(false); Cam.Chase(); Wing(); Balloons(); Seq.SetBeat(2, MissionMode.Combat, ""); }
         }
 
