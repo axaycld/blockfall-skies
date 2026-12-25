@@ -33,7 +33,7 @@ namespace BlockfallSkies
         public bool InCutscene => IsCampaignMode && State == LoopState.Playing && Sequencer.IsRunning && Sequencer.CurrentMode == MissionMode.Cutscene;
         public bool CombatActive => State == LoopState.Playing && Player.WeaponsAllowed && Player.ControlAllowed;
         /// <summary>Share of incoming damage that lands. Falls with every retry, so nobody gets stuck.</summary>
-        public float Assist => IsRun ? .6f * (1f + .1f * SalvageRun.Threat) * Loadout.DamageTaken : .7f / (1f + .35f * Mathf.Min(Sequencer.Retries, 4));
+        public float Assist => Options.DamageTaken * (IsRun ? .6f * (1f + .1f * SalvageRun.Threat) * Loadout.DamageTaken : .7f / (1f + .35f * Mathf.Min(Sequencer.Retries, 4)));
         /// <summary>Heater batteries spent in Mission 1, mentioned again in Mission 2. -1 until Mission 1 is flown.</summary>
         public int CratesLost { get; set; } = -1;
         public MissionBase Mission => IsCampaignMode ? _missions[CurrentMissionNumber - 1] : null;
@@ -232,7 +232,7 @@ namespace BlockfallSkies
                 if (dist < score) { score = dist; best = t; }
             }
             if (best == null) { _missileTimer = .5f; return; }
-            _missileTimer = Random.Range(13f, 20f) * Loadout.MissileGap;
+            _missileTimer = Random.Range(13f, 20f) * Loadout.MissileGap * Options.MissileGap;
             Missile.FireAtPlayer(best.transform.position - best.transform.up * 3f, (p - best.transform.position).normalized, best.Velocity.magnitude);
             DialogueSystem.Instance.Say(SpeakerId.Anvil, $"Missile inbound! Flares ({Player.Hint("Flare")}){(Player.IsHeavy ? "" : $" or high-G turn ({Player.Hint("HighG")})")}!", 2.6f);
         }

@@ -108,7 +108,7 @@ namespace BlockfallSkies
         {
             if (_mode == 1 && (!fight || dist < 230f || _phase <= 0f)) { SetAttacking(false); _mode = 2; _phase = Random.Range(3.5f, 6.5f); _breakDir = (transform.right * (Random.value < .5f ? -1f : 1f) + Vector3.up * Random.Range(-.15f, .45f) + transform.forward * .5f).normalized; }
             else if (_mode == 2 && _phase <= 0f) _mode = 0;
-            else if (_mode == 0 && fight && dist < 3600f && _attackers < 3 && _phase <= 0f) { SetAttacking(true); _mode = 1; _phase = Random.Range(8f, 14f); }
+            else if (_mode == 0 && fight && dist < 3600f && _attackers < Options.Attackers && _phase <= 0f) { SetAttacking(true); _mode = 1; _phase = Random.Range(8f, 14f); }
             var pl = GameLoopManager.Instance.Player;
             if (_mode == 1)
             {
@@ -134,7 +134,7 @@ namespace BlockfallSkies
         {
             if (_shot > 0f) return; if (_burst <= 0f) { if (Kind is CraftKind.AaTurret or CraftKind.ShipPart or CraftKind.Helicopter or CraftKind.Bomber) { if (Time.time < _nextVolley && _nextVolley - Time.time < 2f) return; _nextVolley = Time.time + 1.3f; } _burst = Random.Range(6, 12); _shot = pause * Random.Range(.6f, 1.4f); return; }
             _burst--; _shot = 1f / rate; var pl = GameLoopManager.Instance.Player; Vector3 d = (Guns.Lead(muzzle, Vector3.zero, pl.transform.position, pl.Velocity) - muzzle).normalized;
-            Guns.Fire(muzzle, (d + Random.insideUnitSphere * spread).normalized * Guns.Muzzle, .4f, true, true, 2f); if (_burst % 3 == 0) Sfx.At(Sfx.Clip.Gun, muzzle, .4f, .8f);
+            Guns.Fire(muzzle, (d + Random.insideUnitSphere * (spread * Options.EnemySpread)).normalized * Guns.Muzzle, .4f, true, true, 2f); if (_burst % 3 == 0) Sfx.At(Sfx.Clip.Gun, muzzle, .4f, .8f);
         }
 
         // -- Damage ---------------------------------------------------------------------------------

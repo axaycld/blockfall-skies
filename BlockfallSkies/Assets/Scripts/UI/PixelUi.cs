@@ -39,6 +39,13 @@ namespace BlockfallSkies
     public static class Options
     {
         public static bool InvertPitch { get => Story.Number("invert", 0) == 1; set => Story.SetNumber("invert", value ? 1 : 0); }
+        /// <summary>0 easy, 1 normal, 2 hard.</summary>
+        public static int Difficulty { get => Mathf.Clamp(Story.Number("difficulty", 1), 0, 2); set => Story.SetNumber("difficulty", (value + 3) % 3); }
+        public static string DifficultyName => Difficulty == 0 ? "EASY" : Difficulty == 1 ? "NORMAL" : "HARD";
+        public static float DamageTaken => Difficulty == 0 ? .4f : Difficulty == 1 ? .65f : 1f;
+        public static float EnemySpread => Difficulty == 0 ? 1.9f : Difficulty == 1 ? 1.45f : 1f;
+        public static float MissileGap => Difficulty == 0 ? 1.6f : Difficulty == 1 ? 1.25f : 1f;
+        public static int Attackers => Difficulty == 2 ? 3 : 2;
         public static bool Shake { get => Story.Number("shake", 1) == 1; set => Story.SetNumber("shake", value ? 1 : 0); }
     }
 

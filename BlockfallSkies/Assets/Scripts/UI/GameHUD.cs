@@ -151,7 +151,7 @@ namespace BlockfallSkies
         {
             if (_end.activeSelf)
             {
-                bool won = gm.State == LoopState.Won; _restartLabel.text = gm.IsRun ? "NEW RUN" : "RESTART"; _endTitle.text = gm.IsRun ? won ? "RUN COMPLETE" : "RUN OVER" : won ? "MISSION CLEAR" : "MISSION FAILED"; _rank.text = won ? gm.ComputeMissionRank() : ""; _endBody.rectTransform.anchoredPosition = new Vector2(0f, won ? -8f : 45f); _endTitle.color = won ? Gold : Warn; _endBody.text = gm.EndSummaryText + $"\n<size=85%>TIME {Clock(gm.MissionTimer)}   SALVAGE {gm.SalvageBlocks}</size>";
+                bool won = gm.State == LoopState.Won; _restartLabel.text = gm.IsRun ? "NEW RUN" : "RESTART"; _endTitle.text = gm.IsRun ? won ? "RUN COMPLETE" : "RUN OVER" : won ? "MISSION CLEAR" : "MISSION FAILED"; _rank.text = won ? gm.ComputeMissionRank() : ""; _endBody.rectTransform.anchoredPosition = new Vector2(0f, won ? -8f : 45f); _endTitle.color = won ? Gold : Warn; _endBody.text = gm.EndSummaryText + $"\n<size=85%>TIME {Clock(gm.MissionTimer)}   SALVAGE {gm.SalvageBlocks}</size>" + (!won && Options.Difficulty > 0 ? "\n<size=21><color=#FFD36B>Too hard? Change DIFFICULTY in SETTINGS on the main menu.</color></size>" : "");
                 bool cp = !won && gm.IsCampaignMode && gm.Sequencer.Checkpoint.Valid; _next.SetActive(won); _retry.SetActive(cp);
             }
             // Give keyboard and gamepad users a focused button whenever a new panel opens

@@ -56,12 +56,21 @@ namespace BlockfallSkies
             foreach (var p in new[] { new Vector3(0f, 0f, 4.6f), new Vector3(-1.5f, 0f, -1.6f), new Vector3(1.5f, 0f, -1.6f) }) { Models.AddMesh(_gear.transform, "Strut", mesh, Models.Mat("Metal"), p + Vector3.down * 1.05f, new Vector3(.25f, 1.1f, .25f), true); Models.AddMesh(_gear.transform, "Wheel", mesh, Models.Mat("Rubber"), p + Vector3.down * 1.62f, new Vector3(.25f, .66f, .66f), true); }
         }
 
+        private float _calm, _mend;
+        /// <summary>Out of trouble for a while, the crew patches the jet back up to about half. Torn-off wings stay off.</summary>
+        private void Mend()
+        {
+            var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || gm.IsRun || Guarded || Options.Difficulty == 2 || _left <= 0f || _right <= 0f) return; _calm += Time.deltaTime; if (_calm < 7f || IntegrityRatio >= .6f || (_mend -= Time.deltaTime) > 0f) return; _mend = 1f; Repair(MaxHull * .02f);
+        }
+        private void Update() => Mend();
+
         /// <summary>amount is in hull points; an undamaged aircraft has about 20.</summary>
         public void DamageAtWorldPoint(Vector3 at, float amount)
         {
             var gm = GameLoopManager.Instance; if (_dead || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return; amount *= gm.Assist; if (Guarded && (IntegrityRatio < .3f || _body < _bodyMax * .4f)) amount = 0f;
             Vector3 l = transform.InverseTransformPoint(at); float w = _cargo ? 5f : 2f; ref float part = ref _body; if (l.x < -w) part = ref _left; else if (l.x > w) part = ref _right; else if (_cargo ? l.z > 2f && l.y > 1f : l.z < -4f) part = ref _engine;
-            float spill = Mathf.Max(0f, amount - part); part = Mathf.Max(0f, part - amount); _body = Mathf.Max(0f, _body - spill * .5f); LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
+            // Half goes to the part that was hit and half is shared, so the hull reading tells the truth about how close the end is
+            float half = amount * .5f, sum = Mathf.Max(.01f, _body + _left + _right + _engine), keep = Mathf.Max(0f, 1f - half / sum); _body *= keep; _left *= keep; _right *= keep; _engine *= keep; float spill = Mathf.Max(0f, half - part); part = Mathf.Max(0f, part - half); _body = Mathf.Max(0f, _body - spill * .5f); _calm = 0f; LastHitTime = Time.time; LastHitDir = (at - transform.position).normalized;
             foreach (var m in _mats) m.SetFloat("_Damage", (1f - IntegrityRatio) * .8f); at = _vox.Punch(at, Mathf.Clamp((_cargo ? .55f : .3f) + .38f * Mathf.Sqrt(amount), .3f, 2.6f)); Fx.Blocks(at, 4 + (int)(amount * 6f), _cargo ? .45f : .28f, gm.Player.Velocity * .85f, Skin(), 13f); LoseWings(); Fx.Sparks(at, 10, 22f, gm.Player.Velocity * .7f); Sfx.Ui(Sfx.Clip.Hit, Mathf.Clamp(.25f + amount * .25f, .3f, .9f), Random.Range(.85f, 1.1f)); gm.Shake(Mathf.Clamp01(.2f + amount * .25f)); if (_body <= 0f || IntegrityRatio < .08f) Explode();
         }
 

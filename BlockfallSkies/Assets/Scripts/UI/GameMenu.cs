@@ -70,6 +70,7 @@ namespace BlockfallSkies
             }
             Slide("MUSIC", () => Sfx.MusicVolume, v => Sfx.MusicVolume = v); Slide("EFFECTS", () => Sfx.EffectsVolume, v => Sfx.EffectsVolume = v); Slide("RADIO", () => Sfx.RadioVolume, v => Sfx.RadioVolume = v); y -= 14f;
             void Flip(string s, Func<bool> get, Action<bool> set) { PixelButton b = null; b = Ui.Btn(p, "", new(0, y), new(860, 58), () => { set(!get()); Refresh(); }); _refresh += () => b.Label.text = $"{s}:  {(get() ? "ON" : "OFF")}"; y -= 70f; }
+            PixelButton level = null; level = Ui.Btn(p, "", new(0, y), new(860, 58), () => { Options.Difficulty++; Refresh(); }); _refresh += () => level.Label.text = $"DIFFICULTY:  {Options.DifficultyName}"; y -= 70f;
             Flip("INVERT PITCH", () => Options.InvertPitch, v => Options.InvertPitch = v); Flip("CAMERA SHAKE", () => Options.Shake, v => Options.Shake = v); if (!Application.isMobilePlatform) Flip("FULL SCREEN", () => _full, v => { _full = v; Screen.fullScreenMode = v ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed; });
             var r = Ui.Btn(p, "", new(0, y - 14f), new(860, 58), () => { if (!_erase) { _erase = true; Refresh(); return; } _erase = false; Gm.ResetCampaignFromBeginning(); Gm.ShowTitle(); }); _reset = r.gameObject; _resetLabel = r.Label; Ui.Btn(p, "BACK", new(0, -350), new(320, 62), Back, true);
         }
