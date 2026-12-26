@@ -11,7 +11,7 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - Jawab chhote, simple Hinglish mein, ek saaf agla kadam. Game ke andar ka text English.
 - Sab kuch blocky voxel, par asli size/scale mein. Realistic ya smooth art nahi. (Studio logo ka apna hand-drawn look rahega.)
 - Windows build sirf tab banao jab user bole.
-- HUD "AI generated" jaisa nahi lagna chahiye. Kirdaaron ki awaaz nahi: AI voices (Kokoro, Chatterbox) try kiye, user ko pasand nahi aaye, hata diye. Har dialogue par sirf halka radio shimmer (`Sfx.Shimmer`). Roshni aur flashes naram rakho (epilepsy).
+- HUD "AI generated" jaisa nahi lagna chahiye. Kirdaaron ki awaaz nahi: AI voices (Kokoro, Chatterbox) try kiye, user ko pasand nahi aaye, hata diye. Har dialogue par sirf user ki di hui radio chatter sound (`Resources/Audio/Chatter.wav`, `Sfx.Chatter`). Roshni aur flashes naram rakho (epilepsy).
 - Cutscenes mein smooth transitions aur chalta camera, abrupt cuts nahi.
 
 ## Ho chuka hai

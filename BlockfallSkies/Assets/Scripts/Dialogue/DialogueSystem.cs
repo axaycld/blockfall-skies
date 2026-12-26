@@ -50,6 +50,17 @@ namespace BlockfallSkies
         /// <summary>How many characters of the line are on screen: whole words appear one after another at speaking pace.</summary>
         public int Shown { get { if (!_current.HasValue) return 0; var l = _current.Value; if (_timed != l.Text) { _timed = l.Text; Words(l.Text, l.Duration, _words); } float t = l.Duration - _timer; int n = 0; foreach (var w in _words) if (t >= w.at) n = w.end; return n; } }
 
+        /// <summary>How strongly the radio is speaking: 1 as a word appears, a dip between words, 0 at a full stop or comma and once every word is up.</summary>
+        public float Speech
+        {
+            get
+            {
+                int n = Shown; if (n == 0) return 0f; int k = _words.FindIndex(w => w.end == n); var l = _current.Value; float t = l.Duration - _timer - _words[k].at; int from = k > 0 ? _words[k - 1].end + 1 : 0;
+                bool last = k == _words.Count - 1, stop = last || l.Text[n - 1] is '.' or '!' or '?' or ',' or ';' or ':'; float gap = last ? 1f : _words[k + 1].at - _words[k].at, say = stop ? Mathf.Min(gap * .55f, .11f + .016f * Mathf.Min(n - from, 10)) : gap * .7f;
+                return t < say ? 1f : stop ? 0f : .35f;
+            }
+        }
+
         /// <summary>When each word of a line appears. Longer words and full stops take longer, and the last word always leaves time to read.</summary>
         public static void Words(string text, float duration, List<(float at, int end)> into)
         {

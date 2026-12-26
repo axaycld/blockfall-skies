@@ -11,11 +11,11 @@ namespace BlockfallSkies
     /// </summary>
     public class Sfx : MonoBehaviour
     {
-        public enum Clip { Jet, Prop, Wind, Gun, Missile, Explosion, Lock, Warning, Radio, Hit, Kill, Click, Flare, FarBoom, Burner, Rain, Thunder, Splash, Crumble, Assemble, Energy, Whoosh, EnemyJet, Rotor, Shimmer }
+        public enum Clip { Jet, Prop, Wind, Gun, Missile, Explosion, Lock, Warning, Hit, Kill, Click, Flare, FarBoom, Burner, Rain, Thunder, Splash, Crumble, Assemble, Energy, Whoosh, EnemyJet, Rotor }
         public static Sfx I { get; private set; }
         private const int Rate = 32000;
         private readonly Dictionary<Clip, AudioClip[]> _clips = new(); private readonly List<(Clip c, bool stereo, Task<float[][]> t)> _work = new(); private readonly Dictionary<Clip, float> _last = new();
-        private AudioSource _engine, _burner, _wind, _rain, _alarm, _voice; private readonly List<AudioSource> _ui = new(); private readonly List<Shot> _pool = new(); private readonly List<Pass> _passes = new(); private int _nextUi; private Clip _engineKind; private float _burn;
+        private AudioSource _engine, _burner, _wind, _rain, _alarm; private readonly List<AudioSource> _ui = new(); private readonly List<Shot> _pool = new(); private readonly List<Pass> _passes = new(); private int _nextUi; private Clip _engineKind; private float _burn;
         private class Shot { public AudioSource S; public AudioLowPassFilter F; public float Until; }
         private class Pass { public AudioSource S; public Transform On; public EnemyCraft Craft; public float Dist = -1f, Quiet; }
 
@@ -30,7 +30,7 @@ namespace BlockfallSkies
         {
             I = this; MusicVolume = PlayerPrefs.GetFloat("bfs.vol.music", 1f); EffectsVolume = PlayerPrefs.GetFloat("bfs.vol.fx", 1f); RadioVolume = PlayerPrefs.GetFloat("bfs.vol.radio", 1f); Compose();
             AudioSource Src(bool loop, float spatial, float near = 90f) { var go = new GameObject("Audio"); go.transform.SetParent(transform); var s = go.AddComponent<AudioSource>(); s.loop = loop; s.playOnAwake = false; s.spatialBlend = spatial; s.dopplerLevel = 0f; s.minDistance = near; s.maxDistance = 6000f; s.rolloffMode = AudioRolloffMode.Logarithmic; s.volume = 0f; return s; }
-            _engine = Src(true, 0f); _burner = Src(true, 0f); _wind = Src(true, 0f); _rain = Src(true, 0f); _alarm = Src(true, 0f); _voice = Src(false, 0f); _voice.volume = 1f; _shimmer = Src(true, 0f); _engine.priority = _voice.priority = _alarm.priority = 0;
+            _engine = Src(true, 0f); _burner = Src(true, 0f); _wind = Src(true, 0f); _rain = Src(true, 0f); _alarm = Src(true, 0f); _chatter = Src(true, 0f); _chatter.clip = Resources.Load<AudioClip>("Audio/Chatter"); _engine.priority = _chatter.priority = _alarm.priority = 0;
             for (int i = 0; i < 12; i++) { var u = Src(false, 0f); u.volume = 1f; _ui.Add(u); } for (int i = 0; i < 18; i++) { var s = Src(false, 1f); _pool.Add(new Shot { S = s, F = s.gameObject.AddComponent<AudioLowPassFilter>() }); } for (int i = 0; i < 5; i++) _passes.Add(new Pass { S = Src(true, 1f, 38f) });
         }
 
@@ -71,8 +71,8 @@ namespace BlockfallSkies
         {
             for (int i = _work.Count - 1; i >= 0; i--) { var (c, stereo, t) = _work[i]; if (!t.IsCompleted) continue; _work.RemoveAt(i); if (t.IsFaulted) { Debug.LogException(t.Exception); continue; } var a = new AudioClip[t.Result.Length]; for (int k = 0; k < a.Length; k++) { var d = t.Result[k]; int ch = stereo ? 2 : 1; a[k] = AudioClip.Create($"{c} {k}", d.Length / ch, ch, Rate, false); a[k].SetData(d, 0); } _clips[c] = a; }
             var gm = GameLoopManager.Instance; if (gm == null || CameraRig.Instance == null) return; if (CameraRig.Instance.Cam.GetComponent<MixLimiter>() == null) CameraRig.Instance.Cam.gameObject.AddComponent<MixLimiter>();
-            var ds = DialogueSystem.Instance; bool voice = ds != null && ds.HasActiveLine && gm.State != LoopState.Briefing && _t < 1.5f; Duck = Mathf.MoveTowards(Duck, voice ? 0f : 1f, (voice ? 2.2f : 1f) * Time.unscaledDeltaTime); LockTone(gm);
-            Loop(_rain, Clip.Rain); _rain.volume = Mathf.MoveTowards(_rain.volume, Fx.Rain && gm.State != LoopState.Briefing ? .2f * EffectsVolume : 0f, .3f * Time.unscaledDeltaTime); Shimmer(ds); Passes(gm);
+            var ds = DialogueSystem.Instance; bool voice = gm.State != LoopState.Briefing && _hush < .5f; Duck = Mathf.MoveTowards(Duck, voice ? 0f : 1f, (voice ? 2.2f : 1f) * Time.unscaledDeltaTime); LockTone(gm);
+            Loop(_rain, Clip.Rain); _rain.volume = Mathf.MoveTowards(_rain.volume, Fx.Rain && gm.State != LoopState.Briefing ? .2f * EffectsVolume : 0f, .3f * Time.unscaledDeltaTime); Chatter(ds); Passes(gm);
         }
 
         private bool _locked; private float _lockQuiet, _lockSecond;
@@ -104,26 +104,22 @@ namespace BlockfallSkies
             if (best == null) return; p.On = best; p.Craft = craft; p.Dist = -1f; p.S.pitch = 1f; p.S.transform.position = best.position; Loop(p.S, craft != null && craft.Kind == CraftKind.Helicopter ? Clip.Rotor : Clip.EnemyJet);
         }
 
-        // -- Radio shimmer ---------------------------------------------------------------------------
-        private AudioSource _shimmer; private string _said; private float _t;
+        // -- Radio chatter ---------------------------------------------------------------------------
+        private AudioSource _chatter; private float _hush = 9f;
 
-        /// <summary>A small shift in pitch tells the characters apart.</summary>
-        private static float Tone(SpeakerId s) => s switch { SpeakerId.Noor or SpeakerId.Child => 1.16f, SpeakerId.Pip => 1.08f, SpeakerId.Drenn => 1.04f, SpeakerId.Varga => .96f, SpeakerId.Vale or SpeakerId.Teo or SpeakerId.Driver => .92f, SpeakerId.Anvil => .88f, SpeakerId.Lattice => .72f, _ => 1f };
-
-        /// <summary>A soft radio shimmer under every line: it swells as the line opens, settles while it is read and fades when it ends.</summary>
-        private void Shimmer(DialogueSystem ds)
+        /// <summary>Recorded radio chatter that speaks with the words: it runs as they appear, pauses at commas and full stops, and stops when the line is all up.</summary>
+        private void Chatter(DialogueSystem ds)
         {
-            bool live = ds != null && ds.HasActiveLine && Time.timeScale > 0f; string text = ds != null && ds.HasActiveLine ? ds.CurrentLine.Text : null;
-            if (text != _said) { _said = text; _t = 0f; if (text != null) { _shimmer.pitch = Tone(ds.CurrentLine.Speaker); if (Pick(Clip.Radio) is { } open) _voice.PlayOneShot(open, .12f * RadioVolume); } }
-            _t += Time.deltaTime; float want = live ? Mathf.Lerp(.3f, .15f, (_t - .5f) / 1.2f) * RadioVolume : 0f;
-            _shimmer.volume = Mathf.MoveTowards(_shimmer.volume, want, (live ? 1.2f : .6f) * Time.unscaledDeltaTime); if (_shimmer.volume > 0f) Loop(_shimmer, Clip.Shimmer); else if (_shimmer.isPlaying) _shimmer.Stop();
+            float say = ds != null && Time.timeScale > 0f ? ds.Speech : 0f; _hush = say > 0f ? 0f : _hush + Time.unscaledDeltaTime;
+            _chatter.volume = Mathf.MoveTowards(_chatter.volume, .6f * say * RadioVolume, 12f * Time.unscaledDeltaTime); if (_chatter.volume <= 0f) { if (_chatter.isPlaying) _chatter.Pause(); }
+            else if (!_chatter.isPlaying && _chatter.clip != null) _chatter.Play();
         }
 
         // -- Synthesis -------------------------------------------------------------------------------
         private class Syn
         {
             private readonly System.Random _r; private float _a, _b, _low, _band, _low2, _band2; public Syn(int seed) { _r = new System.Random(seed); }
-            public float N() => (float)_r.NextDouble() * 2f - 1f; public float R(float a, float b) => a + (float)_r.NextDouble() * (b - a); public int Pick(params int[] of) => of[_r.Next(of.Length)]; public static float T(float f, float t) => Mathf.Sin(6.28318f * f * t);
+            public float N() => (float)_r.NextDouble() * 2f - 1f; public float R(float a, float b) => a + (float)_r.NextDouble() * (b - a); public static float T(float f, float t) => Mathf.Sin(6.28318f * f * t);
             public float Lp(float x, float k) { _a += (x - _a) * k; return _a; } public float Lp2(float x, float k) { _b += (x - _b) * k; return _b; }
             private static float Svf(float x, float hz, float q, ref float low, ref float band) { float f = 2f * Mathf.Sin(3.14159f * Mathf.Min(hz, Rate / 7f) / Rate); low += f * band; band += f * (x - low - q * band); return band; }
             public float Bp(float x, float hz, float q) => Svf(x, hz, q, ref _low, ref _band); public float Bp2(float x, float hz, float q) => Svf(x, hz, q, ref _low2, ref _band2);
@@ -166,11 +162,8 @@ namespace BlockfallSkies
             One(Clip.Whoosh, 4, 1.5f, .95f, s => { float top = s.R(900f, 1500f); return t => { float x = (t - .32f) / (t < .32f ? .16f : .36f), e = Exp(-x * x); return (s.Bp(s.N(), 240f + top * e * (t < .32f ? 1f : .7f), .55f) + s.Lp(s.N(), .04f) * 2.2f) * e; }; });
             One(Clip.Hit, 5, .4f, .9f, s => { float f = s.R(140f, 210f), g = s.R(380f, 620f); return t => s.Lp(s.N(), .6f) * 1.1f * Exp(-t * 28f) + .7f * T(f, t) * Exp(-t * 15f) + .3f * T(g, t) * Exp(-t * 11f) + .15f * T(g * 2.7f, t) * Exp(-t * 18f); });
             One(Clip.Flare, 3, .7f, .85f, s => t => s.Lp(s.N(), .5f) * Exp(-t * 6f) + .7f * T(120f, t) * Exp(-t * 26f) + s.Bp(s.N(), 2600f, .5f) * .3f * Exp(-t * 4f));
-            One(Clip.Lock, 1, .1f, .4f, s => t => T(1450f, t) * Mathf.Min(1f, Mathf.Min(t * 400f, (.1f - t) * 60f))); One(Clip.Radio, 3, .13f, .4f, s => t => (s.Bp(s.N(), 1900f, .6f) + .2f * T(700f, t)) * Exp(-t * 20f));
+            One(Clip.Lock, 1, .1f, .4f, s => t => T(1450f, t) * Mathf.Min(1f, Mathf.Min(t * 400f, (.1f - t) * 60f)));
             One(Clip.Kill, 1, .5f, .4f, s => t => (T(t < .1f ? 660f : 990f, t) + .3f * T(t < .1f ? 1320f : 1980f, t)) * Exp(-t * 6f)); One(Clip.Click, 1, .05f, .4f, s => t => T(900f, t) * Exp(-t * 90f));
-
-            // Radio shimmer: airy static that wavers slowly, with faint high glints drifting in and out of it
-            Ring(Clip.Shimmer, 6f, .6f, true, s => { float g = 0f, f = 2400f, at = 0f, a = s.R(0f, 6f); return t => { if (t - at > .4f && s.R(0f, 1f) < .00012f) { g = s.R(.3f, 1f); f = 1200f * Mathf.Pow(2f, s.Pick(0, 2, 4, 7, 9, 12, 14) / 12f); at = t; } float x = t - at, wave = .62f + .25f * T(.9f, t + a) + .13f * T(2.3f, t + a); return s.Bp(s.N(), 1900f + 500f * T(.35f, t + a), .5f) * .5f * wave + .16f * g * T(f, x) * Mathf.Min(1f, x * 60f) * Exp(-x * 9f); }; });
         }
 
         private static float[] Level(float[] d, float peak) { float p = .0001f; foreach (float x in d) p = Mathf.Max(p, Mathf.Abs(x)); for (int i = 0; i < d.Length; i++) d[i] *= peak / p; return d; }
