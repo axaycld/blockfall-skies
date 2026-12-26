@@ -23,7 +23,7 @@ namespace BlockfallSkies
 
         public static AudioClip Find(SpeakerId who, string text)
         {
-            string k = Key(who, text); if (!Loaded.TryGetValue(k, out var c)) Loaded[k] = c = Resources.Load<AudioClip>("Voices/" + k); return c;
+            string k = Key(who, text); if (!Loaded.TryGetValue(k, out var c) || c == null) Loaded[k] = c = Resources.Load<AudioClip>("Voices/" + k); return c;
         }
 
         /// <summary>How long a line stays up: at least as asked, and never shorter than the voice.</summary>
