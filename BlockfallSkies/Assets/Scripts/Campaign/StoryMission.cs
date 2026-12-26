@@ -49,7 +49,7 @@ namespace BlockfallSkies
             Run(Beat, t);
         }
 
-        protected void Go(int beat, bool save = false) { _gen++; _cues.Clear(); _starts.Clear(); _fired = 0; Step = 0; Beat = beat; if (save) { Checkpoint(beat); Gm.PlayerPlane.Repair(7f); } Enter(beat); }
+        protected void Go(int beat, bool save = false) { Cam.Hold(); _gen++; _cues.Clear(); _starts.Clear(); _fired = 0; Step = 0; Beat = beat; if (save) { Checkpoint(beat); Gm.PlayerPlane.Repair(7f); } Enter(beat); }
         protected void Cut(string title = "") { Missile.ClearAll(); Seq.SetBeat(Beat, MissionMode.Cutscene, title); }
         protected void Fight(string objective) { Seq.SetBeat(Beat, MissionMode.Combat, objective); Cam.Chase(); }
         protected void Unarmed(string objective) { Seq.SetBeat(Beat, MissionMode.Play, objective); Cam.Chase(); }
@@ -75,7 +75,7 @@ namespace BlockfallSkies
 
         protected GameObject Prop(string model, Vector3 p, float yaw = 0f, Livery l = Livery.Civil, float scale = 1f)
         {
-            var g = new GameObject(model); g.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); Models.Spawn(model, g.transform, l).transform.localScale *= scale; Props.Add(g); return g;
+            var g = new GameObject(model); g.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); Models.Spawn(model, g.transform, l).transform.localScale *= scale; if (scale == 1f) LandingGear.Dress(g, model, l); Props.Add(g); return g;
         }
 
         protected GameObject Person(Vector3 p, float yaw, string coat, string hair = "#1C1614", string skin = "#8A5A3C", bool lamp = false) { var g = Figure.Spawn(p, yaw, coat, hair, skin, lamp); Props.Add(g); return g; }
@@ -105,9 +105,10 @@ namespace BlockfallSkies
 
         public static GameObject Spawn(Vector3 pos, float yaw, string coat, string hair, string skin, bool lamp)
         {
-            var g = new GameObject("Person"); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f)); void Part(string hex, Vector3 p, Vector3 s) => Models.AddMesh(g.transform, "Part", Cube, Flat(hex), p, s, true);
-            foreach (float s in new[] { -1f, 1f }) { Part("#2A2E36", new(s * .13f, .42f, 0f), new(.2f, .84f, .24f)); Part("#15171A", new(s * .13f, .07f, .05f), new(.22f, .14f, .36f)); Part(coat, new(s * .37f, 1.12f, .02f), new(.16f, .62f, .2f)); Part(skin, new(s * .37f, .76f, .02f), new(.14f, .12f, .16f)); }
-            Part(coat, new(0f, 1.16f, 0f), new(.56f, .66f, .34f)); Part("#D8D2C4", new(0f, 1.46f, .02f), new(.4f, .1f, .36f)); Part(skin, new(0f, 1.66f, 0f), new(.36f, .36f, .34f)); Part(hair, new(0f, 1.82f, -.01f), new(.4f, .14f, .42f)); foreach (float s in new[] { -.08f, .08f }) Part("#120E0C", new(s, 1.68f, .17f), new(.06f, .08f, .02f)); Part(hair, new(0f, 1.67f, -.17f), new(.38f, .3f, .08f));
+            var g = new GameObject("Person"); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f)); var who = g.AddComponent<Actor>(); Transform Joint(string n, Transform on, Vector3 p) { var j = new GameObject(n).transform; j.SetParent(on, false); j.position = g.transform.TransformPoint(p); return j; }
+            Transform body = who.Body = Joint("Body", g.transform, Vector3.zero), head = who.Head = Joint("Head", body, new(0f, 1.5f, 0f)); var at = body; Transform On(string hex, Vector3 p, Vector3 s) { var m = Models.AddMesh(at, "Part", Cube, Flat(hex), at.InverseTransformPoint(g.transform.TransformPoint(p)), s, true).transform; return m; } void Part(string hex, Vector3 p, Vector3 s) => On(hex, p, s);
+            for (int i = 0; i < 2; i++) { float s = i * 2 - 1; at = who.Leg[i] = Joint("Leg", g.transform, new(s * .13f, .84f, 0f)); Part("#2A2E36", new(s * .13f, .42f, 0f), new(.2f, .84f, .24f)); Part("#15171A", new(s * .13f, .07f, .05f), new(.22f, .14f, .36f)); at = who.Arm[i] = Joint("Arm", body, new(s * .37f, 1.4f, .02f)); Part(coat, new(s * .37f, 1.12f, .02f), new(.16f, .62f, .2f)); Part(skin, new(s * .37f, .76f, .02f), new(.14f, .12f, .16f)); } at = body;
+            Part(coat, new(0f, 1.16f, 0f), new(.56f, .66f, .34f)); Part("#D8D2C4", new(0f, 1.46f, .02f), new(.4f, .1f, .36f)); Part("#2A2620", new(0f, .87f, 0f), new(.57f, .07f, .35f)); at = head; Part(skin, new(0f, 1.66f, 0f), new(.36f, .36f, .34f)); Part(hair, new(0f, 1.82f, -.01f), new(.4f, .14f, .42f)); for (int i = 0; i < 2; i++) { float s = i * .16f - .08f; Part("#F1E9DC", new(s, 1.68f, .172f), new(.085f, .075f, .01f)); who.Eye[i] = On("#120E0C", new(s * .95f, 1.677f, .18f), new(.045f, .065f, .01f)); Part(hair, new(s, 1.74f, .175f), new(.095f, .022f, .012f)); } Part(skin, new(0f, 1.625f, .185f), new(.05f, .06f, .04f)); who.Mouth = On("#4A211B", new(0f, 1.555f, .174f), new(.12f, .024f, .01f)); Part(hair, new(0f, 1.67f, -.17f), new(.38f, .3f, .08f));
             if (lamp) { var l = Lantern(g.transform.TransformPoint(.46f, .3f, .22f)); l.transform.SetParent(g.transform, true); var glow = l.GetComponentInChildren<Light>(); glow.transform.position = g.transform.TransformPoint(.7f, 1.5f, 2.2f); glow.intensity = 9f; } return g;
         }
 
@@ -115,6 +116,29 @@ namespace BlockfallSkies
         {
             var g = new GameObject("Lantern"); g.transform.position = pos; Models.AddMesh(g.transform, "Base", Cube, Models.Mat("Dark"), new(0f, .06f, 0f), new(.34f, .12f, .34f), true); Models.AddMesh(g.transform, "Glass", Cube, Models.Mat("EmWarm"), new(0f, .3f, 0f), new(.24f, .36f, .24f)); Models.AddMesh(g.transform, "Cap", Cube, Models.Mat("Dark"), new(0f, .53f, 0f), new(.36f, .1f, .36f), true);
             var l = new GameObject("Glow").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new(0f, 4.2f, 0f); l.type = LightType.Point; l.range = 26f; l.intensity = 34f; l.color = new Color(1f, .72f, .38f); return g;
+        }
+    }
+
+    /// <summary>Moves a block person: breathing, blinking, looking about, talking in time with the radio, walking and holding someone.</summary>
+    public class Actor : MonoBehaviour
+    {
+        public Transform Body, Head, Mouth; public readonly Transform[] Arm = new Transform[2], Leg = new Transform[2], Eye = new Transform[2];
+        /// <summary>Whose lines move this mouth.</summary>
+        public SpeakerId? Voice; public Vector2 Gaze; public float Hold, Wave; private float _seed, _hold, _wave, _stride, _phase, _blink = 2f, _yaw, _pace; private Vector2 _gaze; private Vector3 _to; private bool _go, _turn;
+        private void Start() { _seed = Random.value * 50f; if (!_turn) _yaw = transform.eulerAngles.y; }
+        public void Walk(Vector3 to, float pace = 1.25f) { _to = to; _pace = pace; _go = true; Vector3 d = to - transform.position; d.y = 0f; if (d.sqrMagnitude > .01f) Face(Quaternion.LookRotation(d).eulerAngles.y); }
+        public void Face(float yaw) { _yaw = yaw; _turn = true; }
+        public Vector3 Eyes => transform.TransformPoint(0f, 1.66f, 0f);
+
+        private void Update()
+        {
+            float dt = Time.deltaTime, t = Time.time + _seed; if (dt <= 0f) return; transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.Euler(0f, _yaw, 0f), 150f * dt); float left = 0f; if (_go) { Vector3 d = _to - transform.position; left = d.magnitude; if (left < .02f) _go = false; else transform.position += d.normalized * Mathf.Min(left, _pace * Mathf.Clamp(left * 1.6f, .25f, 1f) * dt); }
+            _stride = Mathf.MoveTowards(_stride, _go ? Mathf.Clamp01(left * 1.4f) : 0f, 3f * dt); _phase += _pace * 4.6f * dt; _hold = Mathf.MoveTowards(_hold, Hold, 1.1f * dt); _wave = Mathf.MoveTowards(_wave, Wave, 2f * dt); float hold = Mathf.SmoothStep(0f, 1f, _hold), up = Mathf.SmoothStep(0f, 1f, _wave), step = Mathf.Sin(_phase) * _stride, sway = Mathf.Sin(t * .55f) * (1f - _stride);
+            Body.localPosition = new Vector3(0f, .012f * Mathf.Sin(t * 1.8f) + .03f * Mathf.Abs(Mathf.Cos(_phase)) * _stride, 0f); Body.localRotation = Quaternion.Euler(3f * _stride + 5f * hold, 0f, 1.1f * sway);
+            for (int i = 0; i < 2; i++) { float s = i * 2 - 1; Leg[i].localRotation = Quaternion.Euler(s * 30f * step, 0f, 0f); Arm[i].localRotation = Quaternion.Slerp(Quaternion.Euler(-s * 24f * step + 2f * Mathf.Sin(t * .9f + i), 0f, s * (3f + Mathf.Sin(t * .7f))), Quaternion.Euler(i == 0 ? -96f : -72f, -s * 34f, 0f), hold); if (i == 1 && up > 0f) Arm[i].localRotation = Quaternion.Slerp(Arm[i].localRotation, Quaternion.Euler(0f, 0f, 150f + 20f * Mathf.Sin(t * 8f)), up); }
+            _gaze = Vector2.Lerp(_gaze, Gaze, 1f - Mathf.Exp(-3f * dt)); bool speak = Voice.HasValue && DialogueSystem.Instance.HasActiveLine && DialogueSystem.Instance.CurrentLine.Speaker == Voice; float say = speak ? DialogueSystem.Instance.Speech : 0f;
+            Head.localRotation = Quaternion.Euler(_gaze.y + 2f * Mathf.Sin(t * .7f) + 3f * say * Mathf.Sin(t * 5f) + 10f * hold, _gaze.x + 4f * Mathf.Sin(t * .43f) * (1f - hold), 1.6f * Mathf.Sin(t * .9f) + 13f * hold); Mouth.localScale = new Vector3(.12f - .03f * say, .024f + .05f * say * (.6f + .4f * Mathf.Sin(t * 21f)), .01f);
+            if ((_blink -= dt) < -.12f) _blink = Random.Range(1.8f, 5f); float open = _blink < 0f ? .1f : 1f - .75f * hold; foreach (var e in Eye) e.localScale = new Vector3(.045f, .065f * open, .01f);
         }
     }
 
@@ -210,7 +234,8 @@ namespace BlockfallSkies
         public void Shatter()
         {
             Sfx.At(Sfx.Clip.Crumble, transform.position, .8f, 1.5f);
-            Vector3 v = GameLoopManager.Instance.Player.Velocity * .3f; int n = 0; foreach (var c in _cells) if (n++ % 4 == 0) Fx.Blocks(c.t.position, 7, 4f, v, new Color(.22f, .23f, .26f), 45f); Fx.Explosion(transform.TransformPoint(_gap), 26f); Fx.Energy(transform.position, 20f); GameLoopManager.Instance.Shake(.5f); Destroy(gameObject);
+            Vector3 v = GameLoopManager.Instance.Player.Velocity * .3f; int n = 0; foreach (var c in _cells) if (n++ % 4 == 0) Fx.Blocks(c.t.position, 7, 4f, v, new Color(.22f, .23f, .26f), 45f); bool near = (GameLoopManager.Instance.Player.transform.position - transform.position).sqrMagnitude < 160f * 160f;      // flying through it must not white out the screen
+            Fx.Explosion(transform.TransformPoint(_gap), near ? 9f : 26f, v, !near); if (!near) Fx.Energy(transform.position, 20f); GameLoopManager.Instance.Shake(.5f); Destroy(gameObject);
         }
     }
 }

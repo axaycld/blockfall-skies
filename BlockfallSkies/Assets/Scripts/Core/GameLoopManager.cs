@@ -93,7 +93,7 @@ namespace BlockfallSkies
             RadarDetectionPct = 0f;
             _missileTimer = 14f;
             EndSummaryText = "";
-            Destruction.Restore(); Score.Auto(); EnemyCraft.Ceiling = 1100f; Player.MissilesJammed = false; PlayerPlane.Guarded = false; foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetPower(1f);
+            Destruction.Restore(); Score.Auto(); EnemyCraft.Ceiling = 1100f; Player.MissilesJammed = false; PlayerPlane.Guarded = false; foreach (var c in WorldBuilder.Citadels) c.GetComponent<Citadel>().SetPower(1f); WorldBuilder.PutOut(0f);
         }
 
         public void ShowBriefing(int missionNum)
@@ -172,6 +172,8 @@ namespace BlockfallSkies
         }
 
         public void CompleteCampaignMission(string summary) { State = LoopState.Won; EndSummaryText = summary; Story.Finish(CurrentMissionNumber); SaveProgress(); }
+        /// <summary>Marks the last chapter done while the outro still plays.</summary>
+        public void FinishStory() { Story.Finish(Story.Chapters); SaveProgress(); }
         private void SaveProgress() { Story.SetNumber("salvage", SalvageBlocks); Story.SetNumber("hull", Mathf.RoundToInt(HullBonus / .15f)); Story.SetNumber("crates", CratesLost); }
         public void FailCampaignMission(string summary) { State = LoopState.Lost; EndSummaryText = summary; }
         public void EndRun(bool won, string summary) { State = won ? LoopState.Won : LoopState.Lost; EndSummaryText = summary; SaveProgress(); }
@@ -183,6 +185,7 @@ namespace BlockfallSkies
 
         public void SetPaused(bool on)
         {
+            if (on && Outro.Showing) return;
             IsPaused = on && State == LoopState.Playing;
             Time.timeScale = IsPaused ? 0f : 1f;
             AudioListener.pause = IsPaused;

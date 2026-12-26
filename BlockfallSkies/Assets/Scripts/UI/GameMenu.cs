@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace BlockfallSkies
 {
-    public enum MenuPage { None, Title, Chapters, Brief, Settings, Controls }
+    public enum MenuPage { None, Title, Chapters, Brief, Settings, Controls, Finished }
 
     /// <summary>Title screen, chapter select, briefings, settings and controls. Settings and controls also open over the pause screen.</summary>
     public class GameMenu : MonoBehaviour
@@ -21,15 +21,15 @@ namespace BlockfallSkies
         private static readonly string[] Names = { "NIGHT FREIGHT", "HIGHWAY RUNWAY", "CANDLE RUN", "IT GREW BACK", "CANYON SIGNAL", "GLASSWING", "FRIENDLY VOICES", "THE DEFECTOR", "EVERY WING", "HOLLOW SUN" };
         private static GameLoopManager Gm => GameLoopManager.Instance;
 
-        private readonly GameObject[] _pages = new GameObject[6]; private readonly GameObject[] _first = new GameObject[6]; private MenuPage _shown, _overlay, _from = MenuPage.Title; private float _in; private RectTransform _root; private HudLines _shade; private PixelText _hint; private bool _erase; private Vector2 _drawn; private float _streak;
+        private readonly GameObject[] _pages = new GameObject[7]; private readonly GameObject[] _first = new GameObject[7]; private MenuPage _shown, _overlay, _from = MenuPage.Title; private float _in; private RectTransform _root; private HudLines _shade; private PixelText _hint; private bool _erase; private Vector2 _drawn; private float _streak;
         private PixelText _play, _playSub, _name, _kicker, _hull, _resetLabel; private TextMeshProUGUI _body, _wallet; private PixelButton _hullButton; private RawImage _badge; private GameObject _reset; private Action _refresh;
         private readonly PixelPanel[] _cards = new PixelPanel[Story.Chapters]; private readonly PixelText[] _state = new PixelText[Story.Chapters];
         public bool Overlay => _overlay != MenuPage.None;
 
         public void Build(RectTransform root)
         {
-            _root = root; _shade = Ui.Group(root, "MenuShade").AddComponent<HudLines>(); _shade.raycastTarget = false; for (int i = 1; i < 6; i++) { _pages[i] = Ui.Group(root, ((MenuPage)i).ToString()); _pages[i].AddComponent<CanvasGroup>(); _pages[i].SetActive(false); }
-            BuildTitle(_pages[1].transform); BuildChapters(_pages[2].transform); BuildBrief(_pages[3].transform); BuildSettings(_pages[4].transform); BuildControls(_pages[5].transform);
+            _root = root; _shade = Ui.Group(root, "MenuShade").AddComponent<HudLines>(); _shade.raycastTarget = false; for (int i = 1; i < 7; i++) { _pages[i] = Ui.Group(root, ((MenuPage)i).ToString()); _pages[i].AddComponent<CanvasGroup>(); _pages[i].SetActive(false); }
+            BuildTitle(_pages[1].transform); BuildChapters(_pages[2].transform); BuildBrief(_pages[3].transform); BuildSettings(_pages[4].transform); BuildControls(_pages[5].transform); BuildFinished(_pages[6].transform);
             _hint = Ui.Pixel(root, "", new(60, 38), 3f, Ui.Soft, 0f, Vector2.zero);
         }
 
@@ -40,6 +40,14 @@ namespace BlockfallSkies
             float y = 96f; PixelButton Row(string s, Action go, float h = 62f, bool main = false) { var x = Ui.Btn(t, s, new(-620, y - h / 2f), new(480, h), go, main, main ? 4f : 3f); y -= h + 12f; return x; }
             var p = Row("PLAY", () => Gm.ShowBriefing(Story.Next), 100f, true); _play = p.Label; _playSub = Ui.Pixel(p.transform, "", new(0, -24), 3f, Ui.White); _first[1] = p.gameObject;
             Row("CHAPTERS", () => Go(MenuPage.Chapters)); Row("SALVAGE RUN", () => Gm.ShowBriefing(SalvageRun.Mode)); Row("SKIRMISH", () => Gm.ShowBriefing(0)); Row("SETTINGS", () => Go(MenuPage.Settings)); Row("CONTROLS", () => Go(MenuPage.Controls)); Row("QUIT", Application.Quit);
+        }
+
+        /// <summary>Shown over the menu once, after the outro.</summary>
+        private void BuildFinished(Transform t)
+        {
+            var p = Ui.Panel(t, "Card", Vector2.zero, new(1080, 620), null, null, true).transform; var head = Ui.Pixel(p, "STORY COMPLETE", new(0, 218), 8f, new Color(1f, .66f, .20f)); head.Top = new Color(1f, .84f, .42f); head.Depth = 3f;
+            var b = Ui.Text(p, new(0, 88), new(900, 150), 28, TextAlignmentOptions.Center); b.color = new Color(.88f, .92f, .96f); b.text = "You flew all ten chapters and brought Kite home.\nThe sky over Valmora is still yours. Pick a fight whenever you like.";
+            _first[6] = Ui.Btn(p, "SALVAGE RUN", new(-250, -62), new(460, 92), () => Gm.ShowBriefing(SalvageRun.Mode), true, 4f).gameObject; Ui.Btn(p, "SKIRMISH", new(250, -62), new(460, 92), () => Gm.ShowBriefing(0), true, 4f); Ui.Pixel(p, "WAVES, UPGRADES, ONE LIFE", new(-250, -132), 2f, Ui.Soft); Ui.Pixel(p, "ONE QUICK FIGHT", new(250, -132), 2f, Ui.Soft); Ui.Btn(p, "MAIN MENU", new(0, -218), new(460, 66), () => Go(MenuPage.Title));
         }
 
         private void BuildChapters(Transform t)

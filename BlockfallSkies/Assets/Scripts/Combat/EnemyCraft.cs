@@ -142,7 +142,7 @@ namespace BlockfallSkies
         {
             if (!IsAlive) return; if (Armoured) { Fx.Sparks(at ?? transform.position, 6, 30f); if (byPlayer) Sfx.Ui(Sfx.Clip.Hit, .15f, 1.8f); return; }
             if (Kind == CraftKind.Ace && dmg > 30f && Random.value < .5f) { for (int i = 0; i < 6; i++) Fx.Flares(transform.position, Velocity * .6f + Random.onUnitSphere * 40f); return; }
-            if (Kind == CraftKind.Contact && !Weaves) { Kind = CraftKind.Mimic; Hostile = true; }      // a copy drops the act once it is hit
+            if (Kind == CraftKind.Contact && !Weaves) Reveal();      // a copy drops the act once it is hit
             Chip(at ?? transform.position, dmg); if (byPlayer) GameLoopManager.Instance.NotifyHit(false);
             if (CoreExposed) { CoreHp -= dmg; if (CoreHp <= 0f) Kill(byPlayer); return; }
             Hp -= dmg; if (Hp > 0f) return; if (!Rebuilds) { Kill(byPlayer); return; }
@@ -163,6 +163,9 @@ namespace BlockfallSkies
             if (Random.value < 12f * dt) Fx.Glow(transform.position + Random.insideUnitSphere * 3f, 14f, .15f, new Color(1f, .3f, .2f));
             if (t >= 1f) { CoreExposed = false; Hp = _maxHp; _vox?.Heal(1f); Fx.Glow(transform.position, 70f, .4f, new Color(.4f, .8f, 1f)); }
         }
+
+        /// <summary>A copy stops pretending and starts to fight from wherever it is. The delay lets a formation peel apart one by one.</summary>
+        public void Reveal(float delay = 0f) { Kind = CraftKind.Mimic; Hostile = true; IsSide = false; _speed = 175f; _mode = 0; _phase = delay; _way = transform.position + transform.forward * 900f + Random.insideUnitSphere * 500f; }
 
         /// <summary>Leaves the fight without being shot down (a bomber that reached its target).</summary>
         public void Withdraw() { if (!IsAlive) return; IsAlive = false; SetAttacking(false); gameObject.SetActive(false); }

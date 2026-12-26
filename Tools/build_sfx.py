@@ -1,6 +1,6 @@
 """Builds the blast, weapon and rain sounds from real recordings.
 
-    blender -b --python Tools/build_sfx.py -- <folder with the recordings>
+    blender -b --python Tools/build_sfx.py -- <folder with the recordings> [sound names to rebuild, default all]
 
 The recordings are CC0, from https://bigsoundbank.com/UPLOAD/ogg/<number>.ogg (Joseph Sardin). Each game sound layers a few of
 them: a sharp crack, a body and a tail. Names are <Sfx.Clip>_<take>; Sfx.cs picks a take at random.
@@ -9,7 +9,7 @@ import os, sys, wave
 import aud, numpy as np
 
 R = 44100
-SRC = sys.argv[sys.argv.index("--") + 1]
+SRC, *ONLY = sys.argv[sys.argv.index("--") + 1:]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../BlockfallSkies/Assets/Resources/Audio/Sfx")
 rng = np.random.default_rng(5)
 _raw = {}
@@ -53,6 +53,8 @@ def mix(length, *parts):
 
 
 def write(name, d):
+    if ONLY and name.split("_")[0] not in ONLY:
+        return
     if name.startswith("Rain"):  # a loop must keep its exact length
         w = wave.open(os.path.join(OUT, name + ".wav"), "wb"); w.setnchannels(d.shape[1]); w.setsampwidth(2); w.setframerate(R); w.writeframes((d * 32767).astype("<i2").tobytes()); w.close()
     else:
@@ -107,6 +109,10 @@ def main():
     for i in range(3):
         clap, at = CLAPS[[4, 5, 3][i]]
         save(f"Crumble_{i}", mix(6.2, (0, 1, fade(rec(clap, at - .3, 6, .5), .35, .25)), (0, .4, debris(5.6, 16, .32, .7)), (.1, .4, fade(band(rec("0124", 1 + 5 * i, 5.8, .33), 90, 1800), .5, .5)), *[(rng.uniform(.3, 4), rng.uniform(.2, .5), fade(rec("1806", 0, .6, rng.uniform(.35, .6)), 6)) for _ in range(7)]), 2.2, out=2)
+    for i in range(3):  # power letting go: a heavy thud, a crackle of sparks and strained metal
+        save(f"Energy_{i}", mix(2.0, (0, 1, fade(band(rec("1806", 0, .9, [.42, .38, .47][i]), hi=700), 4)), (.02, .6, fade(band(rec("1278", 6 + 8 * i, 1.8, .9), 700, 7000), 3, .02)), (.04, .45, fade(rec("1776", .055, 1.6, [.3, .36, .27][i]), 3.4)), (.05, .3, fade(band(rec("0124", 3 + 4 * i, 1.8, .5), 200, 3000), 2.6, .03))), 1.8, .85, 35, .6)
+    for i in range(4):  # blocks locking together: loose metal, then a clank
+        save(f"Assemble_{i}", mix(1.5, *[(rng.uniform(0, .75), rng.uniform(.25, .7), fade(rec("1776", rng.choice([.03, .4, .9]), .5, rng.uniform(.38, .8)), 10)) for _ in range(6)], (.8, 1, fade(rec("1776", .055, .7, [.4, .34, .46, .37][i]), 6)), (.8, .6, fade(band(rec("1806", 0, .5, .5), hi=600), 9))), 1.6, .8, 45, .3)
     # Rain: steady rainfall with separate close drops on each side, joined into a loop
     n, f = 13 * R, R; w = np.linspace(0, 1, f); sides = []
     for a, b in ((1, 10), (13.5, 45)):

@@ -7,6 +7,8 @@ namespace BlockfallSkies
     /// <summary>Chapter 7: the lost squadron comes home. It is not the squadron.</summary>
     public class Mission7FriendlyVoices : StoryMission
     {
+        // The forty-one: these turn on the player at once, six hide among the harbour patrol, the rest go for the tug
+        private const int Wing = 41, Turned = 19, Hunting = 8; private readonly List<EnemyCraft> _leaving = new();
         private const int Waves = 3; private static readonly Vector3 Gather = new(500f, 640f, -1700f), Plant = new(1500f, 170f, 700f), Splash = new(900f, 0f, -300f), Quay = new(1300f, 0f, 420f);
         private readonly List<EnemyCraft> _wing = new(); private int _wave, _hits, _wrong, _home; private float _next, _boatHp, _tick, _waveAt; private int _told; private readonly Dictionary<EnemyCraft, float> _seen = new(); private GameObject _boat;
 
@@ -23,7 +25,7 @@ namespace BlockfallSkies
                     On(1, () => Cam.Ride(_wing[0].transform, new Vector3(60f, 14f, 90f), new Vector3(24f, 8f, 60f), _wing[2].transform, 8f, .6f, 50f, 42f)); On(4, () => Cam.Move(new Vector3(60f, 12f, -1560f), new Vector3(40f, 9f, -1530f), new Vector3(27f, 7f, -1500f), new Vector3(10f, 40f, -1400f), 7f)); On(5, () => Cam.Orbit(Ptf, new Vector3(150f, 36f, 6f), new Vector3(200f, 26f, 7f), 6f)); Cue(t, () => Go(1, true)); break;
                 }
                 case 1: Fly(new Vector3(850f, 560f, 2500f), 185f); Formation(); Unarmed("Fly out to meet Valkyrie Wing"); Score.Play(Mood.Home); Talk((Anvil, "Forty-one stubborn idiots. First round is on me. Every round is on me."), (Pip, "Valkyrie Lead, welcome home! Rock your wings so the harbour can see you!"), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home.")); break;
-                case 2: { ClearTargets(); _wing.Clear(); Fight(""); Pack(CraftKind.Mimic, "VALKYRIE", 7, Ahead(1100f, 0f, 60f), 260f, 34f, 800f); foreach (var e in Gm.Targets) e.Home = new Vector3(700f, 480f, -500f); TargetsReady(); Talk((Pip, "They're shooting! Why are they shooting?!"), (Valkyrie, "We're home. We're home. We're home."), (Anvil, "There is nobody in the cockpit. Kite, I looked right in. There is nobody in there."), (Varga, "It ate them. It ate my pilots, and it kept their voices.")); break; }
+                case 2: { if (_wing.Count == 0 || _wing[0] == null) Formation(); Fight(""); Turn(); Talk((Pip, "They're shooting! Why are they shooting?!"), (Pip, "Nineteen of them are turning on you! The rest are breaking away south!"), (Valkyrie, "We're home. We're home. We're home."), (Anvil, "There is nobody in the cockpit. Kite, I looked right in. There is nobody in there."), (Varga, "It ate them. It ate my pilots, and it kept their voices.")); break; }
                 case 3: ClearTargets(); _wave = _hits = _wrong = _home = _told = 0; _seen.Clear(); _next = 11f; Fight(""); Talk((Pip, "More coming for the generator ship! But some of these are real. The harbour patrol is up there too!"), (Noor, "Kite! The bad ones don't rock their wings! I'm watching from the roof! The real ones wobble when they see you!"), (Varga, "Look first, Kite. Put your nose on each one and watch the wings. You have time.")); break;
                 case 4:
                 {
@@ -49,9 +51,21 @@ namespace BlockfallSkies
         private GameObject _jet, _fake; private bool _down;
         private void Formation()
         {
-            ClearTargets(); _wing.Clear(); for (int i = 0; i < 13; i++) { int row = (i + 1) / 2; var e = Add(CraftKind.Contact, $"VALKYRIE {i + 1}", Gather + new Vector3((i % 2 == 0 ? 1f : -1f) * row * 42f, 0f, -row * 42f), 34f); e.Destination = e.transform.position + new Vector3(0f, 0f, 20000f); e.Cruise = .25f; e.transform.rotation = Quaternion.identity; e.IsSide = true; _wing.Add(e); }
+            ClearTargets(); _wing.Clear(); for (int i = 0; i < Wing; i++) { int row = (i + 1) / 2; var e = Add(CraftKind.Contact, $"VALKYRIE {i + 1}", Gather + new Vector3((i % 2 == 0 ? 1f : -1f) * row * 42f, 0f, -row * 42f), 34f); e.Destination = e.transform.position + new Vector3(0f, 0f, 20000f); e.Cruise = .25f; e.transform.rotation = Quaternion.identity; e.IsSide = true; _wing.Add(e); }
         }
-        private void Hunters() { Pack(CraftKind.Mimic, "VALKYRIE", 6, new Vector3(1000f, 380f, -500f), 700f, 34f, 500f); TargetsReady(); }
+        /// <summary>The formation the player flew out to meet breaks up in front of them: the front ranks attack, the others leave.</summary>
+        private void Turn()
+        {
+            _leaving.Clear(); for (int i = 0; i < _wing.Count; i++) { var e = _wing[i]; if (e == null || !e.IsAlive) continue; if (i < Turned) { e.Hp = 28f; e.Home = new Vector3(700f, 480f, -500f); e.Roam = 900f; e.Reveal(i * .35f); } else { Gm.Targets.Remove(e); Props.Add(e.gameObject); e.Cruise = 1.5f; _leaving.Add(e); } }
+            _wing.Clear(); TargetsReady();
+        }
+
+        private void Leave(float dt)
+        {
+            foreach (var e in _leaving) { if (e == null || !e.IsAlive) continue; Vector3 f = Vector3.RotateTowards(e.transform.forward, new Vector3(.25f, .05f, -1f).normalized, .6f * dt, 0f); e.Destination = e.transform.position + f * 1000f; if (Vector3.Distance(e.transform.position, Ptf.position) > 5500f) e.Withdraw(); }
+        }
+
+        private void Hunters() { Pack(CraftKind.Mimic, "VALKYRIE", Hunting, new Vector3(1000f, 380f, -500f), 700f, 34f, 500f); TargetsReady(); }
 
         private GameObject _chute;
         private void Chute()
@@ -69,7 +83,7 @@ namespace BlockfallSkies
             {
                 case 1:
                     if (_wing.Count == 0 || Vector3.Distance(Ptf.position, _wing[0].transform.position) > 1200f || Step > 0) break; Step = 1; Score.Play(Mood.Silence); float e = Talk((Pip, "Valkyrie Lead, rock your wings, please."), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home."), (Noor, "Kite? They're not rocking their wings.")); Cue(e, () => Go(2, true)); break;
-                case 2: Seq.SetObjective($"Destroy the copies   |   {left} left"); if (left == 0) Go(3, true); break;
+                case 2: Leave(dt); Seq.SetObjective($"Destroy the copies   |   {left} here   |   {left + Wing - Turned} of {Wing} still flying"); if (left == 0) Go(3, true); break;
                 case 3: Sort(dt); Scope(Beat == 3); break;
                 case 4:
                     if (_chute != null && _chute.transform.position.y > 3f) { _chute.transform.position += Vector3.down * (8.5f * dt); _chute.transform.rotation = Quaternion.Euler(6f * Mathf.Sin(Time.time), 20f, 5f * Mathf.Cos(Time.time * .8f)); }
@@ -77,9 +91,11 @@ namespace BlockfallSkies
                     _jet.transform.position += v * .7f + Vector3.down * (40f * dt); _jet.transform.Rotate(30f * dt, 0f, 160f * dt); Fx.Fire(_jet.transform.position, Vector3.zero, 6f, .5f); Fx.Smoke(_jet.transform.position, Vector3.up * 6f, 7f, 3f, new Color(.1f, .1f, .1f, .7f)); if (_jet.transform.position.y < 0f) { Fx.Splash(_jet.transform.position, 40f); Destroy(_jet); } break;
                 case 5:
                     Vector3 goal = _tick < 1f ? Splash : Quay, to = goal - _boat.transform.position; to.y = 0f; if (to.magnitude > 14f) { _boat.transform.position += to.normalized * (26f * dt); _boat.transform.rotation = Quaternion.Slerp(_boat.transform.rotation, Quaternion.LookRotation(to), dt); }
-                    else if (_tick < 1f) { _tick += dt / 4f; if (_tick >= 1f) { Hunters(); Talk((Pip, "They have him! He's aboard! Get them home!"), (Anvil, "Tell Kite... tell Kite that wasn't my brother."), (Anvil, "Tell Kite I know.")); } } else { _boat.SetActive(true); Go(6); break; }
-                    float threat = 0f; foreach (var x in Gm.Targets) if (x != null && x.IsAlive && Vector3.Distance(x.transform.position, _boat.transform.position) < 1300f) threat++; _boatHp -= threat * .32f * dt / (1f + .4f * Seq.Retries); if (threat > 0 && Random.value < .5f * dt) Fx.Splash(_boat.transform.position + new Vector3(Random.Range(-50f, 50f), 0f, Random.Range(-50f, 50f)), 14f);
-                    Seq.SetObjective($"Protect the tug Marigold   |   HULL {Mathf.Max(0f, _boatHp):0}%   |   {left} attackers"); if (_boatHp <= 0f) { Fx.Explosion(_boat.transform.position, 40f); Fail("THE MARIGOLD IS GONE\nShe went out in the dark for Anvil."); } break;
+                    else if (_tick < 1f) { _tick += dt / 4f; if (_tick >= 1f) { Hunters(); Talk((Pip, "They have him! He's aboard! Get them home!"), (Anvil, "Tell Kite... tell Kite that wasn't my brother."), (Anvil, "Tell Kite I know.")); } } else if (Step == 0) { Step = 1; if (left > 0) Radio.Say(Pip, "The Marigold is tied up! Anvil is safe! Finish the rest of them, Kite!", 3.6f); }
+                    if (Step == 1 && left == 0) { Step = 2; Score.Play(Mood.Silence); float end = Talk((Pip, "That's all of them. All forty-one."), (Varga, "Sky is clear. Come home, Kite. Slowly.")); Cue(end + 1f, () => Go(6)); }
+                    if (Step > 0) { Seq.SetObjective(Step == 1 ? $"Anvil is safe. Clear the sky   |   {left} left" : "The sky is clear"); break; }
+                    float threat = 0f; foreach (var x in Gm.Targets) if (x != null && x.IsAlive && Vector3.Distance(x.transform.position, _boat.transform.position) < 1300f) threat++; _boatHp -= threat * .2f * dt / (1f + .4f * Seq.Retries); if (threat > 0 && Random.value < .5f * dt) Fx.Splash(_boat.transform.position + new Vector3(Random.Range(-50f, 50f), 0f, Random.Range(-50f, 50f)), 14f);
+                    Seq.SetObjective($"Protect the tug Marigold   |   HULL {Mathf.Max(0f, _boatHp):0}%   |   {left + (_tick < 1f ? Hunting : 0)} attackers left"); if (_boatHp <= 0f) { Fx.Explosion(_boat.transform.position, 40f); Fail("THE MARIGOLD IS GONE\nShe went out in the dark for Anvil."); } break;
             }
         }
 
@@ -119,7 +135,12 @@ namespace BlockfallSkies
                 if (!e.IsAlive) continue; if (e.Kind == CraftKind.Contact && e.Destination.HasValue && Vector3.Distance(e.transform.position, e.Destination.Value) < 150f) { if (e.Weaves) { _home++; e.Label = "HOME"; e.Withdraw(); Radio.Say(Pip, "That one is real, and he is home. Thank you, thank you.", 2.6f); } else { _hits++; Fx.Explosion(e.transform.position, 40f); Destruction.Blast(e.transform.position, 30f, 60f); e.Withdraw(); Radio.ClearAndPlay(Varga, "One got through! The generator ship is burning!", 3f); if (_hits >= 4) { Fail("THE HARBOUR IS DARK\nToo many copies reached the generator ship."); return; } } continue; } if (!e.Weaves) live++; else flying++;
             }
             if (_wave > 0 && _wave < Waves && live == 0 && Time.time - _waveAt > 4f) _next = Mathf.Min(_next, 7f);
-            Seq.SetObjective($"Point at a contact, check the small screen: REAL PILOTS ROCK THEIR WINGS   |   wave {_wave}/{Waves}   |   leaks {_hits}/4"); if (_wave >= Waves && Time.time - _waveAt > 5f && live == 0) Go(4);
+            Seq.SetObjective($"Point at a contact, check the small screen: REAL PILOTS ROCK THEIR WINGS   |   wave {_wave}/{Waves}   |   leaks {_hits}/4"); if (_wave >= Waves && Time.time - _waveAt > 5f && live == 0 && Step == 0)
+            {
+                // The sky goes quiet first, so the next scene is not a cut out of a fight
+                Step = 1; Score.Play(Mood.Silence); float end = Talk((Pip, "That's the last one. Nothing else moving. You got them, Kite."), (Anvil, "Forming up on you. Let's go home."), (Pip, "Wait. There's one more. Right behind Anvil. It's... it's calling him.")); Cue(end + .4f, () => { Scope(false); Go(4); });
+            }
+            if (Step > 0) Seq.SetObjective("Form up with Anvil");
         }
 
         public override void CollectMarkers(List<Marker> m)

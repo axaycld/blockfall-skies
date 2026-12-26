@@ -24,7 +24,21 @@ namespace BlockfallSkies
             Solids.Clear();
             var root = new GameObject("World").transform;
             _facade = new Material(Shader.Find("BlockfallSkies/Facade"));
-            Terrain(root); FarIsles(root); Clouds.Build(root); Sea(root); Structures(root); City(root); Airbase(root); CoastRoad(root); Trees(root); Lattice(root);
+            Terrain(root); FarIsles(root); Clouds.Build(root); Sea(root); Structures(root); City(root); Airbase(root); CoastRoad(root); Trees(root); Grid(); Lattice(root);
+        }
+
+        private static readonly List<(MeshRenderer r, Material[] lit, Material[] dead)> Lit = new(); private static readonly List<Light> Bulbs = new(); private static int _off;
+        /// <summary>Everything that glows by itself: the stadium, cranes, ships, runway and lighthouse.</summary>
+        private static void Grid()
+        {
+            Lit.Clear(); Bulbs.Clear(); _off = 0; foreach (var r in Object.FindObjectsByType<MeshRenderer>())
+            { var m = r.sharedMaterials; bool em = false; var d = (Material[])m.Clone(); for (int i = 0; i < m.Length; i++) if (m[i] != null && m[i].name.StartsWith("Em")) { em = true; d[i] = Models.Mat("Dark"); } if (em) Lit.Add((r, m, d)); }
+            Lit.Sort((a, b) => b.r.bounds.center.z.CompareTo(a.r.bounds.center.z)); foreach (var l in Object.FindObjectsByType<Light>()) if (l.name == "Lamp") Bulbs.Add(l);
+        }
+        /// <summary>Puts out this share of the city's own lights, from the hills down to the airfield. 0 brings them all back.</summary>
+        public static void PutOut(float share)
+        {
+            int off = Mathf.RoundToInt(Mathf.Clamp01(share) * Lit.Count); if (off == _off) return; _off = off; for (int i = 0; i < Lit.Count; i++) if (Lit[i].r != null) Lit[i].r.sharedMaterials = i < off ? Lit[i].dead : Lit[i].lit; foreach (var l in Bulbs) if (l != null) l.enabled = share < .5f;
         }
 
         // -- Ground ---------------------------------------------------------------------------------

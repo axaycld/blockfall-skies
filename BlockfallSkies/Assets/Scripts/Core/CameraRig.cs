@@ -81,10 +81,14 @@ namespace BlockfallSkies
 
         // -- Transitions --------------------------------------------------------------------------------
         /// <summary>Keeps the last image of the outgoing shot on screen and fades it away over the new one.</summary>
+        private int _held = -1;
+        /// <summary>Takes the last picture of a scene now, before the next one starts moving people, aircraft and the sun about.</summary>
+        public void Hold() { if (_wipe < 1f || _held == Time.frameCount) return; Paper(); var req = new UniversalRenderPipeline.SingleCameraRequest { destination = _still }; if (!RenderPipeline.SupportsRenderRequest(Cam, req)) return; RenderPipeline.SubmitRenderRequest(Cam, req); _held = Time.frameCount; }
+        private void Paper() { int w = Mathf.Max(16, Screen.width), h = Mathf.Max(16, Screen.height); if (_still != null && _still.width == w && _still.height == h) return; if (_still != null) _still.Release(); _still = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
+
         private void Freeze(bool throughBlack, float seconds)
         {
-            int w = Mathf.Max(16, Screen.width), h = Mathf.Max(16, Screen.height); if (_still == null || _still.width != w || _still.height != h) { if (_still != null) _still.Release(); _still = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); }
-            if (_wipe >= 1f) { var req = new UniversalRenderPipeline.SingleCameraRequest { destination = _still }; if (RenderPipeline.SupportsRenderRequest(Cam, req)) RenderPipeline.SubmitRenderRequest(Cam, req); else throughBlack = true; }
+            Paper(); if (_wipe >= 1f && _held != Time.frameCount) { var req = new UniversalRenderPipeline.SingleCameraRequest { destination = _still }; if (RenderPipeline.SupportsRenderRequest(Cam, req)) RenderPipeline.SubmitRenderRequest(Cam, req); else throughBlack = true; }
             _stillImage.texture = _still; _wipe = 0f; _wipeTime = Mathf.Max(.05f, throughBlack ? seconds * 1.6f : seconds); _throughBlack = throughBlack; Fade(0f);
         }
 

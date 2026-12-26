@@ -72,6 +72,8 @@ namespace BlockfallSkies
             bool Has(int c, int y) => c >= 0 && c < g.Length && y is >= 0 and < 7 && (g[c] >> y & 1) == 1; float t = Size * .17f, top = y0 - r * Size, low = top - Size; Color hi = new(1f, 1f, 1f, .42f * color.a), dark = new(.25f, .05f, .05f, .20f * color.a);
             if (!Has(col, r + 1)) PixelPanel.Rect(vh, x, low, x + Size, low + t, dark); if (!Has(col + 1, r)) PixelPanel.Rect(vh, x + Size - t, low, x + Size, top, dark); if (!Has(col - 1, r)) PixelPanel.Rect(vh, x, low, x + t, top, new Color(1f, 1f, 1f, .14f * color.a)); if (!Has(col, r - 1)) PixelPanel.Rect(vh, x, top - t, x + Size, top, hi);
         }
+        /// <summary>Every filled square of a word, as column and row from the top left.</summary>
+        public static List<Vector2Int> Cells(string word, out int cols) { var l = new List<Vector2Int>(); cols = 0; foreach (char ch in word.ToUpperInvariant()) { var g = Glyph(ch); for (int x = 0; x < g.Length; x++) for (int y = 0; y < 7; y++) if ((g[x] >> y & 1) == 1) l.Add(new Vector2Int(cols + x, y)); cols += g.Length + 1; } cols--; return l; }
         private static byte[] Glyph(char c) => c is >= ' ' and <= 'Z' ? Glyphs[c - ' '] : Glyphs['-' - ' '];
         public float Width { get { int n = 0; foreach (char c in _text) n += Glyph(c).Length + 1; return Mathf.Max(0, n - 1) * Size; } }
 

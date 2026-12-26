@@ -17,6 +17,13 @@ namespace BlockfallSkies
             g._skin = null; g.Pose(parked ? 1f : 0f); return g;
         }
 
+        /// <summary>Gives a scenery aircraft its gear, and if it is on the ground stands it on its wheels at the right height.</summary>
+        public static void Dress(GameObject craft, string model, Livery livery)
+        {
+            bool cargo = model == "Freighter"; if (!cargo && model != "Squadron_Fighter" || craft.transform.childCount == 0) return; Transform t = craft.transform; float floor = World.Surface(t.position), agl = t.position.y - floor; bool parked = floor > 1f && agl < 4f;
+            if (parked) t.position = new Vector3(t.position.x, floor + (cargo ? 3.1f : 1.95f), t.position.z); Fit(t, t.GetChild(0), cargo, livery, false, parked);
+        }
+
         private void AddLeg(Livery livery, Vector3 at, float length, float wheel, float twin, float[] axles, Vector3 fold, float lift)
         {
             var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx"); Transform Box(Transform to, string mat, Vector3 p, Vector3 size) => Models.AddMesh(to, "Gear", cube, Models.Mat(mat, livery), p, size, true).transform;

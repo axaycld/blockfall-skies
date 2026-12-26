@@ -16,7 +16,7 @@ namespace BlockfallSkies
 
         private void BaseProps()
         {
-            void Prop(string model, Vector3 p, float yaw, Livery l = Livery.Civil) { var g = Models.Spawn(model, null, l); g.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); Props.Add(g); }
+            void Prop(string model, Vector3 p, float yaw, Livery l = Livery.Civil) { var g = new GameObject(model); g.transform.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f)); Models.Spawn(model, g.transform, l); LandingGear.Dress(g, model, l); Props.Add(g); }
             Prop("Fuel_Station", new Vector3(-75f, 6f, -2040f), 90f); Prop("Fuel_Truck", Truck, 0f); foreach (float x in new[] { -17f, 17f }) Prop("Squadron_Fighter", new Vector3(x, 7.6f, -2005f), 0f, Livery.Valmora);
         }
 

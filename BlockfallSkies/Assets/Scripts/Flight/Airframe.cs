@@ -125,7 +125,8 @@ namespace BlockfallSkies
         public void Animate(float throttle, float g, float agl)
         {
             if (_dead) return; float dt = Time.deltaTime; NightFill(); for (int i = 0; i < _props.Count; i++) _props[i].Rotate(0f, 0f, (i % 2 == 0 ? 1f : -1f) * 1900f * dt, Space.Self);
-            foreach (var f in _flames) { var s = f.localScale; s.z = Mathf.Lerp(s.z, .8f + throttle * throttle * 7f, 8f * dt) * (1f + .5f * dt * (Mathf.PerlinNoise(Time.time * 6f, 3f) - .5f) * 12f); f.localScale = s; } bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour || !_cargo && throttle > .93f && agl > 30f; Buffet(throttle, agl); float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
+            var fly = GameLoopManager.Instance.Player; bool idle = fly.Speed < 1f && transform.position.y - World.Surface(transform.position) < 3.6f;      // engines wind down once it has stopped
+            foreach (var f in _flames) { var s = f.localScale; f.gameObject.SetActive(!idle || s.z > .08f); s.z = Mathf.Lerp(s.z, idle ? 0f : .8f + throttle * throttle * 7f, (idle ? 1.6f : 8f) * dt) * (1f + .5f * dt * (Mathf.PerlinNoise(Time.time * 6f, 3f) - .5f) * 12f); f.localScale = s; } bool vapour = g > .55f; _tl.emitting = _tr.emitting = vapour || !_cargo && throttle > .93f && agl > 30f; Buffet(throttle, agl); float pull = GameLoopManager.Instance.Player.HighG; _tl.widthMultiplier = _tr.widthMultiplier = 1f + 2.5f * pull;
             Vapour(_cargo ? 0f : pull);
             float hurt = Mathf.Min(LeftWingRatio, Mathf.Min(RightWingRatio, Mathf.Min(EngineRatio, _body / _bodyMax))); if (hurt < .55f && agl > 4f && (_smoke -= dt) <= 0f)
             {
