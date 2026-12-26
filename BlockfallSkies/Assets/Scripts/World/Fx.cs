@@ -7,7 +7,7 @@ namespace BlockfallSkies
     public class Fx : MonoBehaviour
     {
         public static Fx I { get; private set; }
-        public static bool Rain; private ParticleSystem _smoke, _fire, _spark, _tracer, _glow, _debris, _rain, _ember, _ring, _ripple, _air, _mist, _vapour;
+        public static bool Rain; private ParticleSystem _smoke, _fire, _spark, _tracer, _glow, _debris, _ember, _ring, _ripple, _air, _mist, _vapour;
         private readonly List<Light> _lights = new(); private readonly List<float> _lightPower = new(); private int _nextLight;
         private class Flare { public Vector3 P, V; public float T, Life; public Vector3 Last; }
         private class Burn { public Transform On; public Vector3 P; public float T, Size, Next; }
@@ -29,7 +29,7 @@ namespace BlockfallSkies
             {
                 var dm = ps.main; dm.gravityModifier = pull; dm.startRotation3D = true; var rot = ps.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true; rot.x = rot.y = rot.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
             }
-            _rain = Make("Rain", Models.FxMat(2, false, new Color(.62f, .72f, .85f, .30f)), 1500, 1f, 1f, true, .035f);
+            gameObject.AddComponent<Rainfall>();
             _mist = Make("Spray", Models.FxMat(0, false, Color.white, true), 1800, .5f, 1.9f); var mm = _mist.main; mm.gravityModifier = 2.6f;
             _vapour = Make("Vapour", Models.FxMat(0, false, Color.white, true), 7000, .75f, 1.15f);
             _air = Make("Air", Models.FxMat(2, false, new Color(.93f, .97f, 1f, .6f)), 500, 1f, 1f, true, .3f);
@@ -129,7 +129,7 @@ namespace BlockfallSkies
         public static void Burning(Vector3 p, float size, float seconds, Transform on = null) => I?._burns.Add(new Burn { P = p, Size = size, T = seconds, On = on });
         /// <summary>Puts out fixed fires inside a volume, used when the building under them falls.</summary>
         public static void Quench(Bounds v) { v.Expand(6f); I?._burns.RemoveAll(b => b.On == null && v.Contains(b.P)); }
-        public static void ClearAll() { Wreckage.ClearAll(); if (I == null) return; I._flares.Clear(); I._burns.Clear(); I._chunks.Clear(); I._late.Clear(); foreach (var ps in new[] { I._smoke, I._fire, I._spark, I._tracer, I._glow, I._debris, I._rain, I._ember, I._ring, I._ripple }) ps.Clear(); }
+        public static void ClearAll() { Wreckage.ClearAll(); if (I == null) return; I._flares.Clear(); I._burns.Clear(); I._chunks.Clear(); I._late.Clear(); foreach (var ps in new[] { I._smoke, I._fire, I._spark, I._tracer, I._glow, I._debris, I._ember, I._ring, I._ripple }) ps.Clear(); }
 
         /// <summary>Nearest burning flare to a point, used to decoy missiles.</summary>
         public static bool NearestFlare(Vector3 p, float range, out Vector3 pos)
@@ -145,7 +145,6 @@ namespace BlockfallSkies
         private void Update()
         {
             float dt = Time.deltaTime; if (dt <= 0f) return;
-            if (Rain) { var pl = GameLoopManager.Instance.Player; Transform c = CameraRig.Instance.Cam.transform; Vector3 v = new(6f, -62f, 3f); for (int i = 0; i < 9; i++) _rain.Emit(new ParticleSystem.EmitParams { position = c.position + pl.Velocity * .35f + Random.insideUnitSphere * 75f + Vector3.up * 18f, velocity = v, startSize = .09f, startLifetime = .7f, startColor = Color.white }, 1); }
             for (int i = 0; i < _lights.Count; i++) if (_lights[i].enabled) { _lightPower[i] *= Mathf.Exp(-7f * dt); _lights[i].intensity = _lightPower[i]; if (_lightPower[i] < 30f) _lights[i].enabled = false; }
             for (int i = _late.Count - 1; i >= 0; i--) { var l = _late[i]; if ((l.T -= dt) > 0f) continue; _late.RemoveAt(i); if (l.Smoke) { float g = Random.Range(.3f, .58f); Smoke(l.P, l.V, l.Size, Random.Range(1.8f, 4.6f), new Color(g, g * .95f, g * .9f, .85f)); continue; } Glow(l.P, l.Size * 6f, .12f, new Color(1f, .7f, .35f)); Burst(l.P, l.Size, l.V, 6); Embers(l.P, 8, Mathf.Clamp(l.Size * .07f, .15f, .8f), l.V, l.Size * 5f, new Color(1f, .72f, .3f)); }
             for (int i = _chunks.Count - 1; i >= 0; i--)

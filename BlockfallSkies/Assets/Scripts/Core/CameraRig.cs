@@ -38,24 +38,39 @@ namespace BlockfallSkies
         /// <summary>Gameplay view. Swings around the aircraft when the camera is already close, otherwise dissolves and settles in from further back.</summary>
         public void Chase()
         {
-            var p = GameLoopManager.Instance.Player.transform; Vector3 d = Cam.transform.position - p.position; if (_shot == Shot.Chase && d.magnitude < 130f) { _blend = 1f; return; } bool near = d.magnitude < 130f; Set(Shot.Chase, near ? Wipe.Glide : Wipe.Dissolve, near ? 1.5f : .8f); if (!near) _pullback = 1f;
+            var p = GameLoopManager.Instance.Player.transform; Vector3 d = Cam.transform.position - p.position; if (_shot == Shot.Chase && d.magnitude < 130f) { _blend = 1f; return; } bool near = d.magnitude < 130f; Set(Shot.Chase, near ? Wipe.Glide : Wipe.Dissolve, near ? 2.2f : .8f); if (!near) _pullback = 1f;
             float yaw = Mathf.DeltaAngle(p.eulerAngles.y, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg); _polar = new Vector3(yaw < 0f ? yaw + 360f : yaw, new Vector2(d.x, d.z).magnitude, d.y);
         }
 
         /// <summary>Dolly or crane from one point to another while the aim drifts between two points.</summary>
-        public void Move(Vector3 from, Vector3 to, Vector3 lookFrom, Vector3 lookTo, float length, float fovFrom = 52f, float fovTo = 46f, Wipe wipe = Wipe.Dissolve, float seconds = .9f) { Set(Shot.Move, wipe, seconds); _p0 = from; _p1 = to; _l0 = lookFrom; _l1 = lookTo; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+        public void Move(Vector3 from, Vector3 to, Vector3 lookFrom, Vector3 lookTo, float length, float fovFrom = 52f, float fovTo = 46f, Wipe wipe = Wipe.Dissolve, float seconds = .9f) { Set(Shot.Move, wipe, seconds); _p0 = from; _p1 = to; _l0 = lookFrom; _l1 = lookTo; _length = length; _f0 = fovFrom; _f1 = fovTo; Calm(); }
 
         /// <summary>Flies with a subject while sliding between two offsets (right, up, ahead), aiming part way toward something else.</summary>
-        public void Ride(Transform subject, Vector3 from, Vector3 to, Transform look, float length, float mix = .55f, float fovFrom = 54f, float fovTo = 46f, Wipe wipe = Wipe.Dissolve, float seconds = .8f) { Set(Shot.Ride, wipe, seconds); _subject = subject; _p0 = from; _p1 = to; _look = look; _mix = mix; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+        public void Ride(Transform subject, Vector3 from, Vector3 to, Transform look, float length, float mix = .55f, float fovFrom = 54f, float fovTo = 46f, Wipe wipe = Wipe.Dissolve, float seconds = .8f) { Set(Shot.Ride, wipe, seconds); _subject = subject; _p0 = from; _p1 = to; _look = look; _mix = mix; _length = length; _f0 = fovFrom; _f1 = fovTo; Calm(); }
 
         /// <summary>Circles a subject. Angles are clockwise from its nose; points are (angle, radius, height).</summary>
-        public void Orbit(Transform subject, Vector3 from, Vector3 to, float length, float fovFrom = 50f, float fovTo = 44f, Wipe wipe = Wipe.Dissolve, float seconds = .9f) { Set(Shot.Orbit, wipe, seconds); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+        public void Orbit(Transform subject, Vector3 from, Vector3 to, float length, float fovFrom = 50f, float fovTo = 44f, Wipe wipe = Wipe.Dissolve, float seconds = .9f) { Set(Shot.Orbit, wipe, seconds); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = fovFrom; _f1 = fovTo; Calm(); }
 
         /// <summary>Fixed position that keeps looking at a moving subject.</summary>
-        public void Track(Vector3 pos, Transform subject, float length, float fovFrom = 48f, float fovTo = 30f, Wipe wipe = Wipe.Dissolve) { Set(Shot.Track, wipe, .8f); _p0 = pos; _subject = subject; _length = length; _f0 = fovFrom; _f1 = fovTo; }
+        public void Track(Vector3 pos, Transform subject, float length, float fovFrom = 48f, float fovTo = 30f, Wipe wipe = Wipe.Dissolve) { Set(Shot.Track, wipe, .8f); _p0 = pos; _subject = subject; _length = length; _f0 = fovFrom; _f1 = fovTo; Calm(); }
 
         /// <summary>From behind the player, framing a large distant subject. Points are (side, up, back).</summary>
-        public void Frame(Transform subject, Vector3 from, Vector3 to, float length) { Set(Shot.Frame, Wipe.Dissolve, .9f); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = 58f; _f1 = 50f; }
+        public void Frame(Transform subject, Vector3 from, Vector3 to, float length) { Set(Shot.Frame, Wipe.Dissolve, .9f); _subject = subject; _p0 = from; _p1 = to; _length = length; _f0 = 58f; _f1 = 50f; Calm(); }
+
+        /// <summary>Fastest a cutscene shot may travel, in degrees a second as seen from its subject.</summary>
+        private const float Pace = 2.4f;
+        /// <summary>Fastest the camera follows a turning subject round, in degrees a second. Beyond it the aircraft banks away in frame instead.</summary>
+        private const float Swing = 4f;
+
+        /// <summary>Keeps shots unhurried: one that would cover its path too fast flies only the middle part of it.</summary>
+        private void Calm()
+        {
+            float turn; if (_shot == Shot.Orbit) turn = Mathf.Abs(_p1.x - _p0.x) + new Vector2(_p1.y - _p0.y, _p1.z - _p0.z).magnitude / Mathf.Max(1f, (_p0.y + _p1.y) * .5f) * Mathf.Rad2Deg;
+            else if (_shot == Shot.Move) { float far = Mathf.Max(1f, (Vector3.Distance(_p0, _l0) + Vector3.Distance(_p1, _l1)) * .5f); turn = Mathf.Max((_p1 - _p0).magnitude / far * Mathf.Rad2Deg, Vector3.Angle(_l0 - _p0, _l1 - _p1)); }
+            else turn = (_p1 - _p0).magnitude / Mathf.Max(1f, (_p0.magnitude + _p1.magnitude) * .5f) * Mathf.Rad2Deg;
+            float keep = Mathf.Clamp(Pace * Mathf.Max(_length, .1f) / Mathf.Max(turn, .01f), .08f, 1f), cut = (1f - keep) * .5f, end = cut; if (_shot == Shot.Orbit && Mathf.Abs(Mathf.DeltaAngle(_p1.x, 180f)) < 40f) { cut = 1f - keep; end = 0f; }      // a shot that ends behind the aircraft hands over to the player there
+            (_p0, _p1) = (Vector3.Lerp(_p0, _p1, cut), Vector3.Lerp(_p0, _p1, 1f - end)); (_l0, _l1) = (Vector3.Lerp(_l0, _l1, cut), Vector3.Lerp(_l0, _l1, 1f - end)); float zoom = Mathf.Min(1f, 1.1f * _length / Mathf.Max(.01f, Mathf.Abs(_f1 - _f0))), z = (1f - zoom) * .5f; (_f0, _f1) = (Mathf.Lerp(_f0, _f1, z), Mathf.Lerp(_f0, _f1, 1f - z));
+        }
 
         public void Shake(float k) => _shake = !Options.Shake ? 0f : Mathf.Min(1f, Mathf.Max(_shake, k));
 
@@ -89,7 +104,7 @@ namespace BlockfallSkies
             if (_shot is Shot.Ride or Shot.Orbit or Shot.Frame or Shot.Track && _subject == null) Chase();
             // Shots are already moving when they appear and still drifting when they end, so nothing visibly starts or stops
             float k = _length > 0f ? _time / _length : 1f, e = k < 1f ? .5f * k + .5f * Mathf.SmoothStep(0f, 1f, k) : 1f + .1f * (1f - Mathf.Exp(-5f * (k - 1f))); Vector3 at = Vector3.LerpUnclamped(_p0, _p1, e); fov = Mathf.Lerp(_f0, _f1, e); bool cine = _shot != Shot.Chase;
-            if (cine && _subject != null) { Vector3 f = Vector3.ProjectOnPlane(_subject.forward, Vector3.up); if (f.sqrMagnitude > .01f) _head = _fresh ? Quaternion.LookRotation(f) : Quaternion.Slerp(_head, Quaternion.LookRotation(f), 1f - Mathf.Exp(-2.5f * dt)); }
+            if (cine && _subject != null) { Vector3 f = Vector3.ProjectOnPlane(_subject.forward, Vector3.up); if (f.sqrMagnitude > .01f) _head = _fresh ? Quaternion.LookRotation(f) : Quaternion.RotateTowards(_head, Quaternion.Slerp(_head, Quaternion.LookRotation(f), 1f - Mathf.Exp(-2.5f * dt)), Swing * dt); }
             switch (_shot)
             {
                 case Shot.Move: pos = at; rot = Quaternion.LookRotation(Vector3.LerpUnclamped(_l0, _l1, e) - pos); break;

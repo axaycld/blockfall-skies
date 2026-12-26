@@ -59,7 +59,7 @@ namespace BlockfallSkies
 
         private void Update()
         {
-            if (_parked) return; float dt = Time.deltaTime; if (dt <= 0f) return; Vector3 p = _root.position; float moved = (p - _last).magnitude; bool jumped = !_set || moved > 60f; _last = p; bool want = Wanted(p, jumped ? 0f : moved / dt);
+            if (_parked || _root == null) return; float dt = Time.deltaTime; if (dt <= 0f) return; Vector3 p = _root.position; float moved = (p - _last).magnitude; bool jumped = !_set || moved > 60f; _last = p; bool want = Wanted(p, jumped ? 0f : moved / dt);
             if (jumped) { _set = true; _down = want; Pose(want ? 1f : 0f); return; }
             if (want != _down) { _down = want; if (_player) Sfx.Ui(Sfx.Clip.Whoosh, .3f, .6f); }
             float to = _down ? 1f : 0f; if (_t == to) return; Pose(Mathf.MoveTowards(_t, to, dt / (_cargo ? 2.4f : 1.6f))); if (_t == to && _player) Sfx.Ui(Sfx.Clip.Hit, .22f, .55f);

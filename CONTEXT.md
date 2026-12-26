@@ -12,6 +12,7 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - Sab kuch blocky voxel, par asli size/scale mein. Realistic ya smooth art nahi. (Studio logo ka apna hand-drawn look rahega.)
 - Windows build sirf tab banao jab user bole.
 - Dhamake, goli, missile, hit, flare, splash, bijli, baarish: BigSoundBank ki asli CC0 recordings, `Tools/build_sfx.py` se layer hokar `Resources/Audio/Sfx`. Baaki awaazein (engine, UI) `Sfx.cs` mein code se.
+- Baarish: `Rainfall.cs` + `Rain.shader`, camera ke aas-paas 3 gehraiyon mein GPU boondein, camera ki speed ke hisaab se jhukti hain. Cutscene camera: `CameraRig` mein `Pace` (shot ki speed) aur `Swing` (mudte jahaaz ke peeche ghoomna) ki seema; user ko tez camera pasand nahi.
 - Music (`Score.cs`): udaan mein 5 layers ek saath chalti hain (hawa, pulse, drums, brass, alarm); `Danger()` paas ke dushman, boss, missile, hit aur hull se tay karta hai kitni sunai dein. 3 dhun, har chapter ki apni key. Kahani ke khaas scenes `Score.Play` se Home/Grief/Finale chunte hain. Splash screen bilkul silent.
 - HUD "AI generated" jaisa nahi lagna chahiye. Kirdaaron ki awaaz nahi: AI voices (Kokoro, Chatterbox) try kiye, user ko pasand nahi aaye, hata diye. Har dialogue par sirf user ki di hui radio chatter sound (`Resources/Audio/Chatter.wav`, `Sfx.Chatter`). Roshni aur flashes naram rakho (epilepsy).
 - Cutscenes mein smooth transitions aur chalta camera, abrupt cuts nahi.
