@@ -21,7 +21,7 @@ namespace BlockfallSkies
         public static void Build()
         {
             _rng = new System.Random(417);
-            Solids.Clear();
+            Solids.Clear(); Obstacles.ClearTrees(); Physics.simulationMode = SimulationMode.Script;
             var root = new GameObject("World").transform;
             _facade = new Material(Shader.Find("BlockfallSkies/Facade"));
             Terrain(root); FarIsles(root); Clouds.Build(root); Sea(root); Structures(root); City(root); Airbase(root); CoastRoad(root); Trees(root); Grid(); Lattice(root);
@@ -297,9 +297,9 @@ namespace BlockfallSkies
             // Suspension bridge from the airbase to downtown, with approach ramps
             const float bx = 520f;
             Models.Place("Bay_Bridge", new(bx, 0f, 480f), 0f, false);
-            Solids.Add(new Bounds(new(bx, 44f, 480f), new(30f, 6f, 1200f)));
-            foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { 140f, 820f }) Solids.Add(new Bounds(new(bx + s * 17f, 80f, z), new(8f, 172f, 11f)));
-            foreach (float z in new[] { 140f, 820f }) Solids.Add(new Bounds(new(bx, 144f, z), new(34f, 40f, 6f)));
+            Solids.Outline(new Bounds(new(bx, 44f, 480f), new(30f, 6f, 1200f)));
+            foreach (float s in new[] { -1f, 1f }) foreach (float z in new[] { 140f, 820f }) Solids.Outline(new Bounds(new(bx + s * 17f, 80f, z), new(8f, 172f, 11f)));
+            foreach (float z in new[] { 140f, 820f }) Solids.Outline(new Bounds(new(bx, 144f, z), new(34f, 40f, 6f)));
             Ramp(root, new(bx, 44.5f, 1078f), new(bx, 6.4f, 1560f)); Ramp(root, new(bx, 44.5f, -118f), new(bx, 6.4f, -420f));
             Reserved.Add(Rect.MinMaxRect(bx - 20f, 900f, bx + 20f, 1575f));
 
@@ -308,23 +308,23 @@ namespace BlockfallSkies
             {
                 Models.Place("Tower_Crane", p, 40f, false, 1.25f); Reserved.Add(Rect.MinMaxRect(p.x - 25f, p.z - 25f, p.x + 25f, p.z + 25f));
                 var w = new MeshWriter(); for (int k = 0; k < 11; k++) { w.Box(new(p.x + 20f, p.z), 26f, 34f, 6f + k * 4f, 6.5f + k * 4f, new Color(.4f, .39f, .37f), new Color(.35f, .34f, .33f), .2f, MeshWriter.Plain, 6f); foreach (float x in new[] { 9f, 20f, 31f }) foreach (float z in new[] { -15f, 0f, 15f }) w.Box(new(p.x + x, p.z + z), .8f, .8f, 6f + k * 4f, 10f + k * 4f, new Color(.4f, .39f, .37f), RoofGrey, .2f, MeshWriter.Plain, 6f); }
-                w.Build("BuildingFrame", _facade, root); Solids.Add(Vol(new(p.x + 20f, p.z), 26f, 34f, 50f)); Solids.Add(Vol(new(p.x, p.z), 4f, 4f, 118f));
+                w.Build("BuildingFrame", _facade, root); Solids.Add(Vol(new(p.x + 20f, p.z), 26f, 34f, 50f)); Solids.Outline(Vol(new(p.x, p.z), 4f, 4f, 118f));
             }
             Models.Place("Lighthouse", new(-1900f, World.Height(-1900f, -500f) - .5f, -500f)); Lamp(new(-1900f, World.Height(-1900f, -500f) + 36f, -500f), Palette.Hex("#FFE2A8"), 400f, 9000f);
             foreach (var (p, yaw) in new[] { (new Vector3(-700f, 0f, 260f), 90f), (new Vector3(1660f, 0f, 1250f), 0f), (new Vector3(1700f, 0f, 250f), 90f), (new Vector3(-2300f, 0f, -1300f), 90f) }) Models.Place("Container_Ship", p, yaw);
             for (int i = 0; i < 4; i++)
             {
                 float z = 980f + i * 110f, x = 1960f; while (x < 2300f && World.Height(x, z) < 1.5f) x += 6f;
-                Models.Place("Harbor_Crane", new(x + 16f, Mathf.Max(3f, World.Height(x + 16f, z)) - 1f, z), -90f, false); Solids.Add(new Bounds(new(x + 16f, 25f, z), new(30f, 56f, 22f)));
+                Models.Place("Harbor_Crane", new(x + 16f, Mathf.Max(3f, World.Height(x + 16f, z)) - 1f, z), -90f, false); Solids.Outline(new Bounds(new(x + 16f, 25f, z), new(30f, 56f, 22f)));
             }
         }
 
         private static void Ramp(Transform root, Vector3 a, Vector3 b)
         {
             Vector3 d = b - a; var go = Models.AddMesh(root, "BridgeRamp", Merge(new() { (Vector3.zero, Vector3.one) }), Models.Mat("Road"), (a + b) / 2f, new Vector3(28f, 1.4f, d.magnitude), true);
-            go.transform.rotation = Quaternion.LookRotation(d);
+            go.transform.rotation = Quaternion.LookRotation(d); Obstacles.Solid(go.gameObject);
             var piers = new List<(Vector3, Vector3)>(); for (float t = 0f; t < .85f; t += .12f) { var p = Vector3.Lerp(a, b, t); piers.Add((new(p.x, (p.y + 1f) / 2f, p.z), new(16f, p.y - 1.5f, 3f))); }
-            Models.AddMesh(root, "RampPiers", Merge(piers), Models.Mat("Concrete"), Vector3.zero, Vector3.one, true);
+            Obstacles.Solid(Models.AddMesh(root, "RampPiers", Merge(piers), Models.Mat("Concrete"), Vector3.zero, Vector3.one, true).gameObject);
         }
 
         private static void CoastRoad(Transform root)
@@ -341,7 +341,7 @@ namespace BlockfallSkies
             }
             var m = new Mesh(); m.SetVertices(v); m.SetNormals(n); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds();
             Models.AddMesh(root, "CoastRoad", m, Models.Mat("Road"), Vector3.zero, Vector3.one); dash.Build("RoadMarkings", _facade, root);
-            Models.Place("Truss_Bridge", World.Gorge, 0f, false); Solids.Add(new Bounds(World.Gorge, new(18f, 4f, 250f)));
+            Models.Place("Truss_Bridge", World.Gorge, 0f, false); Solids.Outline(new Bounds(World.Gorge, new(18f, 4f, 250f)));
 
             // St. Orsa's hospital
             var h = new MeshWriter(); float y = World.Hospital.y; var white = new Color(.62f, .62f, .58f);
@@ -355,7 +355,7 @@ namespace BlockfallSkies
         private static void Grounds(MeshWriter h, float y)
         {
             Vector2 At(float x, float z) => new(World.Hospital.x + x, World.Hospital.z + z); Color stone = new(.44f, .42f, .38f), cream = new(.58f, .55f, .47f), brick = new(.36f, .2f, .15f), white = new(.66f, .66f, .63f), slate = new(.13f, .14f, .17f), tile = new(.3f, .12f, .08f), red = new(.62f, .05f, .04f), tar = new(.07f, .072f, .078f), lamp = new(1f, .78f, .45f);
-            void Part(float x, float z, float w, float d, float lo, float hi, Color c, float style = MeshWriter.Plain, bool solid = false, Color? roof = null) { h.Box(At(x, z), w, d, y + lo, y + hi, c, roof ?? c, .37f + x * .013f, style, y); if (solid) { var p = At(x, z); Solids.Add(new Bounds(new(p.x, y + hi / 2f, p.y), new(w, hi, d))); } }
+            void Part(float x, float z, float w, float d, float lo, float hi, Color c, float style = MeshWriter.Plain, bool solid = false, Color? roof = null) { h.Box(At(x, z), w, d, y + lo, y + hi, c, roof ?? c, .37f + x * .013f, style, y); if (solid || hi > 2.5f) { var p = At(x, z); Solids.Add(new Bounds(new(p.x, y + hi / 2f, p.y), new(w, hi, d))); } }
             // Wards, laundry, generator house and a chapel with a bell tower
             Part(-84, 38, 28, 44, -6, 15, cream, 0, true, RoofGrey); Part(84, 34, 28, 52, -6, 18, brick, 0, true, RoofGrey); Part(0, 82, 70, 20, -6, 13, cream, 0, true, RoofGrey); Part(-60, 40, 22, 6, 5, 9, white, 2); Part(60, 40, 22, 6, 5, 9, white, 2); Part(88, -26, 22, 16, -6, 8, stone, MeshWriter.Warehouse, true, RoofGrey); foreach (float x in new[] { 82f, 88f, 94f }) Part(x, -26, 2.2f, 2.2f, 8, 13.5f, slate);
             Part(-88, -22, 15, 28, -6, 9, stone, MeshWriter.Punched, true); h.Gable(At(-88, -22), 15, 28, y + 9, 7, tile, stone, .3f, false); Part(-88, -40, 8, 8, -6, 21, stone, MeshWriter.Punched, true); for (int i = 0; i < 4; i++) Part(-88, -40, 8 - i * 2, 8 - i * 2, 21 + i * 2.2f, 23.2f + i * 2.2f, tile);
@@ -385,7 +385,7 @@ namespace BlockfallSkies
             int planted = 0; void Add(int kind, float x, float z, float h)
             {
                 var key = (kind + (planted++ % 3 == 0 ? 0 : 2), Mathf.FloorToInt(x / 1200f), Mathf.FloorToInt(z / 1200f)); if (!chunks.TryGetValue(key, out var l)) chunks[key] = l = new();
-                l.Add(Matrix4x4.TRS(new(x, h - .3f, z), Quaternion.Euler(0f, 90f * _rng.Next(4), 0f), Vector3.one * R(.8f, 1.7f)));
+                var q = Quaternion.Euler(0f, 90f * _rng.Next(4), 0f); float size = R(.8f, 1.7f); l.Add(Matrix4x4.TRS(new(x, h - .3f, z), q, Vector3.one * size)); Obstacles.Tree(kinds[kind], new(x, h - .3f, z), size, key.Item1 >= 2);
             }
             for (int i = 0; i < 9000; i++)
             {
@@ -405,7 +405,7 @@ namespace BlockfallSkies
         /// <summary>Two thirds of the trees are optional: they are only built when the graphics level asks for them, and given back when it drops.</summary>
         public static void MoreTrees(bool on)
         {
-            if (_groves == null || on == _more.Count > 0) return; if (on) { foreach (var (kind, at) in _spare) _more.Add(Plant(_groves, kind, at)); return; }
+            if (_groves == null || on == _more.Count > 0) return; Obstacles.SpareTrees = on; if (on) { foreach (var (kind, at) in _spare) _more.Add(Plant(_groves, kind, at)); return; }
             foreach (var g in _more) if (g != null) { Object.Destroy(g.GetComponent<MeshFilter>().sharedMesh); Object.Destroy(g); } _more.Clear();
         }
 
@@ -426,7 +426,7 @@ namespace BlockfallSkies
             for (int i = 0; i < Citadels.Length; i++)
             {
                 var p = CitadelSpots[i]; var go = Citadels[i] = Models.Place("Lattice_Citadel", p, i * 47f, false); go.name = $"Citadel_{i}"; go.transform.SetParent(root);
-                Solids.Add(new Bounds(p, new(440f, 40f, 440f))); Solids.Add(new Bounds(p + Vector3.up * 70f, new(110f, 110f, 110f)));
+                Solids.Outline(new Bounds(p, new(440f, 40f, 440f))); Solids.Outline(new Bounds(p + Vector3.up * 70f, new(110f, 110f, 110f)));
                 go.AddComponent<Citadel>().Index = i; Atmosphere.RegisterCitadel(i, p);
             }
         }

@@ -78,7 +78,7 @@ namespace BlockfallSkies
                 for (int i = 0; i < src.Length; i++) src[i] = Mat(src[i] != null ? src[i].name.Split('.', ' ')[0] : "Paint", livery);
                 r.sharedMaterials = src;
             }
-            return go;
+            Obstacles.Shape(go, model); return go;
         }
 
         public static GameObject Place(string model, Vector3 pos, float yaw = 0f, bool solid = true, float scale = 1f)
@@ -86,7 +86,7 @@ namespace BlockfallSkies
             var go = Spawn(model);
             go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
             go.transform.localScale *= scale;
-            if (solid) Solids.Add(BoundsOf(go));
+            if (solid) { if (Obstacles.IsShaped(model)) Solids.Outline(BoundsOf(go)); else Solids.Add(BoundsOf(go)); }
             return go;
         }
 

@@ -116,7 +116,7 @@ namespace BlockfallSkies
         public void ResetFlight(Vector3 pos, Quaternion rot, float speed = -1f)
         { AreaTimer = AreaTime; Landing = false;
             transform.SetPositionAndRotation(pos, rot); _speed = speed >= 0f ? speed : E.Cruise; OnGround = World.OnRunway(pos) && pos.y < World.Surface(pos) + E.Gear + 1f; _throttle = OnGround ? 0f : .5f; Velocity = transform.forward * _speed;
-            _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; HighG = _highGTime = 0f; _cutsceneTakeoff = false; _collisionCooldown = 1.5f; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
+            _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; HighG = _highGTime = 0f; _cutsceneTakeoff = false; _collisionCooldown = _grace = 1.5f; _into = null; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
         }
 
         /// <summary>Selects the next contact, preferring the one nearest the nose when nothing is selected.</summary>
@@ -182,8 +182,7 @@ namespace BlockfallSkies
             }
             float tip = Mathf.DeltaAngle(0f, transform.eulerAngles.z); if (tip > 17f) _rockL = Time.time; if (tip < -17f) _rockR = Time.time; RockedWings = !auto && !OnGround && _rockL > 0f && _rockR > 0f && Mathf.Abs(_rockL - _rockR) < 3f && Time.time - Mathf.Max(_rockL, _rockR) < .2f;
             LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise + HighG; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
-            KeepInAirspace(dt, auto); GroundContact(e, dt, auto); Velocity = (transform.position - before) / dt; if (Velocity.magnitude > 600f) Velocity = transform.forward * _speed;
-            if (!auto && _collisionCooldown <= 0f) HitStructures(e);
+            KeepInAirspace(dt, auto); if (auto) _grace = 1f; else if ((_grace -= dt) <= 0f) HitStructures(e, before); if (_plane.IsDestroyed) return; GroundContact(e, dt, auto); Velocity = (transform.position - before) / dt; if (Velocity.magnitude > 600f) Velocity = transform.forward * _speed;
             _plane.Animate(_throttle, LoadFactor, AltitudeAboveGround); Sfx.Engine(IsHeavy, .15f + .85f * Mathf.Max(_throttle * .8f, _speed / e.Max * .6f), _speed / Fighter.Max, IsHeavy || OnGround && _speed < 5f ? 0f : Mathf.InverseLerp(.6f, 1f, _throttle));
 
             if (guns) FireGuns(); if (missile) FireMissile(); if (flare) DeployFlares(); if (next && NextTarget(gm.Targets)) Sfx.Ui(Sfx.Clip.Click);
@@ -227,13 +226,46 @@ namespace BlockfallSkies
             _plane.DamageAtWorldPoint(p, dive > 22f ? 12f : 4f); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, sea ? "You just skipped off the water! Pull up!" : "Terrain! Pull up, pull up!", 2.2f);
         }
 
-        private void HitStructures(Envelope e)
+        private const float Fatal = 42f;      // speed into the surface, in m/s, that no hull survives
+        private float _grace; private string _into;
+        /// <summary>What ended the flight, when it ended by flying into something.</summary>
+        public string CrashedInto => _into;
+        /// <summary>The last thing touched without being lost, and how hard, for testing.</summary>
+        public string LastTouch { get; private set; }
+
+        /// <summary>Head-on is the end of the flight. A glancing touch scrapes, costs hull and pushes the aircraft back out; it can never pass through.</summary>
+        private void HitStructures(Envelope e, Vector3 before)
         {
-            Vector3 p = transform.position; foreach (var q in new[] { p, p + transform.forward * 7f, p - transform.right * e.Span, p + transform.right * e.Span })
+            if (Ram(before)) return; Vector3 v = transform.forward * _speed; float nose = IsHeavy ? 14f : 8f; bool strip = World.OnRunway(transform.position) && (OnGround || transform.up.y > .8f && transform.forward.y > -.25f);
+            if (Obstacles.Hit(before, transform, nose, e.Span, out var s) && !(strip && s.What == "the ground"))
             {
-                if (!Solids.Hit(q, 1.2f, out var at)) continue; _collisionCooldown = 1.4f; Fx.Explosion(at, 5f); Destruction.Blast(at, 7f, 14f); _plane.DamageAtWorldPoint(q, q == p ? 7f : 4.5f); if (_plane.IsDestroyed) return;
-                Vector3 away = Vector3.ProjectOnPlane(p - at, Vector3.up).normalized; Vector3 dir = (Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized + away * .8f + Vector3.up * .5f).normalized; transform.rotation = Quaternion.LookRotation(dir); transform.position += (away + Vector3.up) * 14f; DialogueSystem.Instance.Say(SpeakerId.Pip, "Hull strike! Pull up, watch the towers!", 2.4f); return;
+                float into = -Vector3.Dot(v, s.Normal); bool ground = s.What is "the ground" or "the sea" or "a hillside";
+                if (!ground && into <= Fatal && Obstacles.Ahead(before, transform.forward, nose + 14f, out var core)) into = Mathf.Max(into, -Vector3.Dot(v, core.Normal));
+                if (into > Fatal && Wreck(s.At, s.What)) return; if (ground && into <= Fatal) return;      // a shallow touch is a skid, handled by the ground contact
+                Vector3 dir = (Vector3.ProjectOnPlane(transform.forward, s.Normal).normalized + s.Normal * .3f + Vector3.up * .08f).normalized; transform.SetPositionAndRotation(before + s.Normal * 2.5f, Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, transform.up), .8f)); _speed = Mathf.Max(e.Min, _speed * .93f);
+                if (_collisionCooldown > 0f) return; _collisionCooldown = .6f; LastTouch = $"{s.What} {into:0} m/s at {s.At:0}"; Fx.Sparks(s.At, 30, 40f, v * .4f); Sfx.At(Sfx.Clip.Crumble, s.At, .7f, 1.2f); if (s.What == "a building") Destruction.Blast(s.At, 5f, 10f); _plane.DamageAtWorldPoint(s.At, Mathf.Lerp(2.5f, 9f, into / Fatal)); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, "You scraped it! Pull away!", 2.2f); return;
             }
+            if (_collisionCooldown <= 0f && (Obstacles.InTrees(transform.position, out var tree) || Obstacles.InTrees(transform.position + transform.forward * nose, out tree))) { _collisionCooldown = .5f; LastTouch = "a tree"; Fx.Blocks(tree, 26, .8f, v * .35f, new Color(.16f, .3f, .12f), 18f); Sfx.At(Sfx.Clip.Crumble, tree, .6f, 1.5f); _plane.DamageAtWorldPoint(transform.position + transform.forward * 5f, 3f); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, "Trees! You're in the trees! Climb!", 2.2f); }
+        }
+
+        private bool Wreck(Vector3 at, string what)
+        {
+            if (!_plane.Crash()) return false; _into = what; if (what == "the sea") Fx.Splash(at, 26f); else { Fx.Explosion(at, 20f); Destruction.Blast(at, 14f, 45f); } _speed = 0f; Velocity = Vector3.zero; return true;
+        }
+
+        /// <summary>Meeting another aircraft in the air. A small one is destroyed and the hull suffers; a big one is a wall.</summary>
+        private bool Ram(Vector3 before)
+        {
+            float dt = Time.deltaTime; Vector3 p = transform.position; foreach (var t in GameLoopManager.Instance.Targets)
+            {
+                if (t == null || !t.IsAlive || !t.gameObject.activeInHierarchy || t.Kind == CraftKind.ShipPart) continue; Vector3 q = t.transform.position, a = before - (q - t.Velocity * dt), d = p - q - a; if ((p - q).sqrMagnitude > 90000f) continue;
+                float k = d.sqrMagnitude < .01f ? 0f : Mathf.Clamp01(-Vector3.Dot(a, d) / d.sqrMagnitude), r = t.Kind == CraftKind.Node ? t.Radius * .75f + 2f : t.Radius * .5f + 2.5f; if ((a + d * k).sqrMagnitude > r * r) continue;
+                bool big = t.Kind is CraftKind.Bomber or CraftKind.Command or CraftKind.Rebuilder || t.Kind == CraftKind.Node && t.Radius > 40f; float hit = (transform.forward * _speed - t.Velocity).magnitude; Vector3 at = (p + q) * .5f;
+                if (big && hit > Fatal && Wreck(at, "an aircraft")) return true; if (_collisionCooldown > 0f) continue; _collisionCooldown = .8f; LastTouch = t.Label; if (t.Kind == CraftKind.Balloon) { t.TakeDamage(999f, true, at); continue; }
+                Fx.Explosion(at, 7f, Velocity * .5f); if (t.Hostile || t.Kind == CraftKind.Node) t.TakeDamage(60f, true, at); _plane.DamageAtWorldPoint(at, t.Kind == CraftKind.Node ? 5f : 9f); if (_plane.IsDestroyed) { _into = "another aircraft"; return true; }
+                transform.position += (p - q).normalized * 4f; DialogueSystem.Instance.Say(SpeakerId.Pip, "You hit it! With the plane! Don't hit them with the plane!", 2.6f); return false;
+            }
+            return false;
         }
 
         private bool HighGHeld()

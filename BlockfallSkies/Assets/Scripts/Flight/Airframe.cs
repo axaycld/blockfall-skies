@@ -24,7 +24,7 @@ namespace BlockfallSkies
         {
             if (_model != null) { _model.SetActive(false); Destroy(_model); } _props.Clear(); _flames.Clear(); _bolted.Clear(); foreach (var m in _mats) Destroy(m); _mats.Clear(); if (_tl != null) { Destroy(_tl.gameObject); Destroy(_tr.gameObject); } if (_gear != null) Destroy(_gear); _gear = null; _cargo = cargo; _dead = _lostL = _lostR = false;
             _model = Models.Spawn(cargo ? "Freighter" : "Patchwork_Fighter", transform, cargo ? Livery.Freighter : Livery.Patchwork);
-            _vox = new VoxelBody(_model, _model.name);
+            Obstacles.Clear(_model); _vox = new VoxelBody(_model, _model.name);
             foreach (var r in _model.GetComponentsInChildren<MeshRenderer>()) { var ms = r.materials; _mats.AddRange(ms); }        // own copies, so scorching only marks this aircraft
             if (cargo) foreach (float x in new[] { -10.2f, -5f, 5f, 10.2f }) { var p = Models.Spawn("Freighter_Prop", transform, Livery.Freighter).transform; p.SetParent(_model.transform, true); p.localPosition = new Vector3(x, 2.1f + (Mathf.Abs(x) - 5f) * .02f, 7.75f); _props.Add(p); }
             else { foreach (float x in new[] { -.74f, .74f }) _flames.Add(Models.AddFlame(_model.transform, new Vector3(x, 0f, -8.4f), .5f, 4f, new Color(1f, .42f, .1f))); }
@@ -93,6 +93,9 @@ namespace BlockfallSkies
         {
             float w = _cargo ? 9f : 3f; _vox.Cut(_lostL ? -w : -999f, _lostR ? w : 999f, _cargo ? -5f : -4.6f); foreach (var p in _props) p.gameObject.SetActive(!(p.localPosition.x < -w && _lostL) && !(p.localPosition.x > w && _lostR)); foreach (var (t, x) in _bolted) t.gameObject.SetActive(!(x < -w && _lostL) && !(x > w && _lostR)); _tl.gameObject.SetActive(!_lostL); _tr.gameObject.SetActive(!_lostR);
         }
+
+        /// <summary>Flew straight into something: nothing is left to repair.</summary>
+        public bool Crash() { var gm = GameLoopManager.Instance; if (_dead || Guarded || gm == null || gm.State != LoopState.Playing || !gm.Player.ControlAllowed) return false; _body = _left = _right = _engine = 0f; LastHitTime = Time.time; LastHitDir = transform.forward; gm.Shake(1f); Explode(); return true; }
 
         private void Explode() { _dead = true; Vector3 v = GameLoopManager.Instance.Player.Velocity; float half = _cargo ? 4f : 1.6f; _vox.Shed(-half, 999f, -999f, v); _vox.Shed(-999f, half, -999f, v); for (int i = 0; i < 4; i++) Fx.Blocks(transform.position, 22, _cargo ? .9f : .5f, v * .7f, Skin(), 30f); Fx.Explosion(transform.position, 16f, transform.forward * 60f); _model.SetActive(false); if (_gear != null) _gear.SetActive(false); _tl.emitting = _tr.emitting = false; }
 

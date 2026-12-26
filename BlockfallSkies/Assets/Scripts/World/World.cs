@@ -178,7 +178,17 @@ namespace BlockfallSkies
         private const float Cell = 200f;
         private static readonly Dictionary<Vector2Int, List<Bounds>> Grid = new();
 
-        public static void Clear() => Grid.Clear();
+        public static void Clear() { Grid.Clear(); Rough.Clear(); }
+        private static readonly HashSet<Bounds> Rough = new();
+        /// <summary>A rough outline that steers the autopilot and stops shots, for a model whose real shape does the colliding.</summary>
+        public static void Outline(Bounds b) { Rough.Add(b); Add(b); }
+        /// <summary>The first solid box within r of a point, leaving out rough outlines.</summary>
+        public static bool Struck(Vector3 p, float r, out Bounds box)
+        {
+            box = default; for (int x = Mathf.FloorToInt((p.x - r) / Cell); x <= Mathf.FloorToInt((p.x + r) / Cell); x++) for (int z = Mathf.FloorToInt((p.z - r) / Cell); z <= Mathf.FloorToInt((p.z + r) / Cell); z++)
+                if (Grid.TryGetValue(new Vector2Int(x, z), out var l)) foreach (var b in l) if (b.SqrDistance(p) <= r * r && !Rough.Contains(b)) { box = b; return true; }
+            return false;
+        }
 
         public static void Add(Bounds b)
         {

@@ -129,8 +129,11 @@ namespace BlockfallSkies
         public void NextChapter() { if (IsRun) ShowBriefing(SalvageRun.Mode); else if (CurrentMissionNumber is >= 1 and < Story.Chapters) ShowBriefing(CurrentMissionNumber + 1); else ShowTitle(); }
         public void ResetCampaignFromBeginning() { Story.Clear(); SalvageBlocks = 0; HullBonus = 0f; CratesLost = -1; ShowBriefing(1); }
 
+        /// <summary>Counts every start and every retry, so the HUD can announce the first task again.</summary>
+        public int Attempt { get; private set; }
         public void StartMission(int number)
         {
+            Attempt++;
             ClearField();
             CurrentMissionNumber = number;
             State = LoopState.Playing;
@@ -159,7 +162,7 @@ namespace BlockfallSkies
             if (!IsCampaignMode || !Sequencer.Checkpoint.Valid) { RestartMission(); return; }
             SetPaused(false);
             Missile.ClearAll(); Guns.Clear(); Fx.ClearAll(); DialogueSystem.Instance.ClearAll();
-            State = LoopState.Playing; EndSummaryText = ""; _missileTimer = 14f; Sequencer.Retries++;
+            State = LoopState.Playing; EndSummaryText = ""; _missileTimer = 14f; Sequencer.Retries++; Attempt++;
             Player.SetCargoHandling(CurrentMissionNumber == 1);
             if (CurrentMissionNumber == 1) PlayerPlane.BuildFreighter(); else PlayerPlane.BuildFighter();
             Mission.Restore(Sequencer.Checkpoint);
@@ -217,7 +220,7 @@ namespace BlockfallSkies
             MissionTimer += Time.deltaTime;
             if (CombatActive) LaunchMissiles();
             if (!PlayerPlane.IsDestroyed) return;
-            if (IsRun) Run.Finish(false); else { State = LoopState.Lost; EndSummaryText = "AIRCRAFT LOST"; }
+            if (IsRun) Run.Finish(false); else { State = LoopState.Lost; EndSummaryText = Player.CrashedInto != null ? $"AIRCRAFT LOST\nYou flew into {Player.CrashedInto}." : "AIRCRAFT LOST"; }
             DialogueSystem.Instance.ClearAndPlay(SpeakerId.Varga, "Kite's down! Rescue boats, move!", 4f);
         }
 
