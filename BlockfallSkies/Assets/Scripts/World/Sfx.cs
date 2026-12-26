@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -28,13 +29,15 @@ namespace BlockfallSkies
 
         private void Awake()
         {
-            I = this; MusicVolume = PlayerPrefs.GetFloat("bfs.vol.music", 1f); EffectsVolume = PlayerPrefs.GetFloat("bfs.vol.fx", 1f); RadioVolume = PlayerPrefs.GetFloat("bfs.vol.radio", 1f); Compose();
+            I = this; MusicVolume = PlayerPrefs.GetFloat("bfs.vol.music", 1f); EffectsVolume = PlayerPrefs.GetFloat("bfs.vol.fx", 1f); RadioVolume = PlayerPrefs.GetFloat("bfs.vol.radio", 1f); Recorded(); Compose();
             AudioSource Src(bool loop, float spatial, float near = 90f) { var go = new GameObject("Audio"); go.transform.SetParent(transform); var s = go.AddComponent<AudioSource>(); s.loop = loop; s.playOnAwake = false; s.spatialBlend = spatial; s.dopplerLevel = 0f; s.minDistance = near; s.maxDistance = 6000f; s.rolloffMode = AudioRolloffMode.Logarithmic; s.volume = 0f; return s; }
             _engine = Src(true, 0f); _burner = Src(true, 0f); _wind = Src(true, 0f); _rain = Src(true, 0f); _alarm = Src(true, 0f); _chatter = Src(true, 0f); _chatter.clip = Resources.Load<AudioClip>("Audio/Chatter"); _engine.priority = _chatter.priority = _alarm.priority = 0;
             for (int i = 0; i < 12; i++) { var u = Src(false, 0f); u.volume = 1f; _ui.Add(u); } for (int i = 0; i < 18; i++) { var s = Src(false, 1f); _pool.Add(new Shot { S = s, F = s.gameObject.AddComponent<AudioLowPassFilter>() }); } for (int i = 0; i < 5; i++) _passes.Add(new Pass { S = Src(true, 1f, 38f) });
         }
 
-        private static AudioClip Pick(Clip c) => I != null && I._clips.TryGetValue(c, out var a) ? a[UnityEngine.Random.Range(0, a.Length)] : null;
+        /// <summary>A random take, never the same one twice running.</summary>
+        private static AudioClip Pick(Clip c) { if (I == null || !I._clips.TryGetValue(c, out var a)) return null; int k = UnityEngine.Random.Range(0, a.Length); if (a.Length > 1 && I._take.TryGetValue(c, out int was) && was == k) k = (k + 1) % a.Length; I._take[c] = k; return a[k]; }
+        private readonly Dictionary<Clip, int> _take = new();
 
         /// <summary>A sound in the world. Distance dulls it and delays it; far explosions become a low rumble.</summary>
         public static void At(Clip c, Vector3 p, float vol = 1f, float pitch = 1f)
@@ -72,7 +75,7 @@ namespace BlockfallSkies
             for (int i = _work.Count - 1; i >= 0; i--) { var (c, stereo, t) = _work[i]; if (!t.IsCompleted) continue; _work.RemoveAt(i); if (t.IsFaulted) { Debug.LogException(t.Exception); continue; } var a = new AudioClip[t.Result.Length]; for (int k = 0; k < a.Length; k++) { var d = t.Result[k]; int ch = stereo ? 2 : 1; a[k] = AudioClip.Create($"{c} {k}", d.Length / ch, ch, Rate, false); a[k].SetData(d, 0); } _clips[c] = a; }
             var gm = GameLoopManager.Instance; if (gm == null || CameraRig.Instance == null) return; if (CameraRig.Instance.Cam.GetComponent<MixLimiter>() == null) CameraRig.Instance.Cam.gameObject.AddComponent<MixLimiter>();
             var ds = DialogueSystem.Instance; bool voice = gm.State != LoopState.Briefing && _hush < .5f; Duck = Mathf.MoveTowards(Duck, voice ? 0f : 1f, (voice ? 2.2f : 1f) * Time.unscaledDeltaTime); LockTone(gm);
-            Loop(_rain, Clip.Rain); _rain.volume = Mathf.MoveTowards(_rain.volume, Fx.Rain && gm.State != LoopState.Briefing ? .2f * EffectsVolume : 0f, .3f * Time.unscaledDeltaTime); Chatter(ds); Passes(gm);
+            Loop(_rain, Clip.Rain); _rain.volume = Mathf.MoveTowards(_rain.volume, Fx.Rain && gm.State != LoopState.Briefing ? .32f * EffectsVolume : 0f, .3f * Time.unscaledDeltaTime); Chatter(ds); Passes(gm);
         }
 
         private bool _locked; private float _lockQuiet, _lockSecond;
@@ -125,6 +128,9 @@ namespace BlockfallSkies
             public float Bp(float x, float hz, float q) => Svf(x, hz, q, ref _low, ref _band); public float Bp2(float x, float hz, float q) => Svf(x, hz, q, ref _low2, ref _band2);
         }
 
+        /// <summary>Blasts, weapons and rain are real recordings, layered by Tools/build_sfx.py. Files are named after their clip.</summary>
+        private void Recorded() { foreach (var g in Resources.LoadAll<AudioClip>("Audio/Sfx").GroupBy(a => a.name.Split('_')[0])) if (Enum.TryParse(g.Key, out Clip c)) _clips[c] = g.ToArray(); }
+
         private void Compose()
         {
             float T(float f, float t) => Syn.T(f, t); float Exp(float x) => Mathf.Exp(x);
@@ -138,30 +144,13 @@ namespace BlockfallSkies
             Ring(Clip.Burner, 4f, .85f, true, s => t => { float n = s.Lp(s.N(), .05f), g = .7f + .3f * T(23f, t) * T(7f, t); return n * 2.2f * g + s.Lp2(s.N(), .3f) * .12f + .16f * T(41f, t); });
             Ring(Clip.Prop, 2f, .75f, false, s => t => { float n = s.Lp(s.N(), .06f), b = Mathf.Repeat(t * 68f, 1f); return .42f * (Exp(-b * 5f) - .2f) + .22f * T(68f, t) + .12f * T(136f, t) + n * .7f; });
             Ring(Clip.Wind, 5f, .7f, true, s => t => s.Lp(s.N(), .05f) * (1f + .3f * T(.4f, t)));
-            Ring(Clip.Rain, 5f, .6f, true, s => { float drop = 0f, tone = 0f; return t => { if (s.R(0f, 1f) < .0012f) { drop = s.R(.2f, 1f); tone = s.R(1500f, 4200f); } drop *= .994f; float n = s.N(); return (n - s.Lp(n, .25f)) * .16f + s.Lp2(n, .03f) * .5f + drop * .22f * T(tone, t); }; });
             Ring(Clip.EnemyJet, 3f, .85f, false, s => t => s.Bp(s.N(), 620f, .7f) * .8f + s.Lp(s.N(), .05f) * 1.6f + .06f * T(910f, t) + .04f * T(1373f, t));
             Ring(Clip.Rotor, 2f, .85f, false, s => t => { float b = Mathf.Repeat(t * 11f, 1f); return s.Lp(s.N(), .1f) * (1.6f * Exp(-b * 7f) + .15f) + .8f * T(74f, t) * Exp(-b * 9f) + .08f * T(310f, t); });
             Ring(Clip.Warning, .24f, .5f, false, s => t => t < .13f ? (T(980f, t) + .33f * T(2940f, t)) * Mathf.Min(1f, Mathf.Min(t, .13f - t) * 400f) : 0f);
 
-            One(Clip.Gun, 5, .22f, .9f, s => { float f = s.R(80f, 112f), k = s.R(.45f, .75f); return t => s.Lp(s.N(), k) * 1.3f * Exp(-t * 42f) + s.N() * .7f * Exp(-t * 190f) + T(f, t) * Exp(-t * 26f) + s.Bp(s.N(), 1700f, .3f) * .16f * Exp(-t * 16f); });
-            One(Clip.Missile, 3, 2.2f, .9f, s => { float k = s.R(.28f, .4f); return t => (s.Lp(s.N(), k) * 1.4f + s.Bp(s.N(), 900f + 700f * Exp(-t * 2f), .5f) * .5f) * Mathf.Min(1f, t * 30f) * Exp(-t * 1.9f) + s.N() * Exp(-t * 60f) * .8f + .5f * T(70f, t) * Exp(-t * 8f); });
-            One(Clip.Explosion, 6, 3.6f, .95f, s =>
-            {
-                float bass = s.R(38f, 56f), open = s.R(.28f, .5f), tail = s.R(1.3f, 2.1f), second = s.R(.09f, .3f), pop = 0f; return t =>
-                {
-                    if (s.R(0f, 1f) < .0016f * Exp(-t * .9f)) pop = s.R(.3f, 1f); pop *= .985f; float n = s.N(), body = s.Lp(n, Mathf.Lerp(open, .018f, Mathf.Clamp01(Mathf.Sqrt(t * .8f)))) * 3.2f; float hit = Exp(-t * tail) + (t > second ? .6f * Exp(-(t - second) * 4f) : 0f);
-                    return (float)Math.Tanh((body * hit + n * 1.2f * Exp(-t * 70f) + 1.3f * T(bass, t + .035f * (1f - Exp(-t * 14f))) * Exp(-t * 2.6f)) * 1.5f) + pop * s.N() * .3f;
-                };
-            });
-            One(Clip.FarBoom, 4, 4.6f, .95f, s => { float f = s.R(30f, 42f), r = s.R(1.7f, 3.1f); return t => (s.Lp2(s.Lp(s.N(), .02f), .05f) * 9f * (1f + .5f * T(r, t)) + .5f * T(f, t) * Exp(-t * 1.6f)) * Mathf.Min(1f, t * 16f) * Exp(-t * 1.05f); });
-            One(Clip.Thunder, 4, 6f, .95f, s => { float a = s.R(.12f, .5f), b = s.R(.7f, 1.4f), c = s.R(1.8f, 2.8f); return t => { float roll = Exp(-t * 1.6f) + (t > a ? .8f * Exp(-(t - a) * 2.4f) : 0f) + (t > b ? .7f * Exp(-(t - b) * 1.8f) : 0f) + (t > c ? .5f * Exp(-(t - c) * 1.3f) : 0f); return s.Lp2(s.Lp(s.N(), .035f), .09f) * 6f * roll + s.Bp(s.N(), 1900f, .8f) * .5f * Exp(-t * 9f) * (.5f + .5f * T(31f, t)); }; });
-            One(Clip.Splash, 4, 1.9f, .85f, s => { float f = s.R(500f, 900f); return t => s.Bp(s.N(), f + 1500f * Exp(-t * 5f), .9f) * Mathf.Min(1f, t * 60f) * Exp(-t * 2.6f) + s.Lp(s.N(), .05f) * 2f * Exp(-t * 7f); });
-            One(Clip.Crumble, 3, 6f, .95f, s => { float g = 0f, f = 90f, at = 0f; return t => { if (s.R(0f, 1f) < .0011f) { g = s.R(.3f, 1f); f = s.R(55f, 240f); at = t; } g *= .9988f; float e = Mathf.Min(1f, t * 5f) * Exp(-t * .55f); return (s.Lp(s.N(), .03f) * 3.4f + s.Lp2(s.N(), .22f) * g * 1.1f + .6f * g * T(f, t - at)) * e; }; });
             One(Clip.Assemble, 4, 1.5f, .8f, s => { float g = 0f, f = 300f, at = 0f; return t => { if (s.R(0f, 1f) < .0007f + .0009f * t) { g = s.R(.4f, 1f); f = s.R(180f, 340f) * (1f + t * .7f); at = t; } g *= .9975f; return g * (T(f, t - at) + .5f * T(f * 2.76f, t - at) + .4f * s.N() * Exp(-(t - at) * 160f)) * .5f + .14f * T(90f + 60f * t, t) * Mathf.Min(1f, t * 3f) * Mathf.Min(1f, (1.5f - t) * 3f); }; });
             One(Clip.Energy, 4, 1.8f, .85f, s => { float f = s.R(420f, 700f), m = s.R(1.4f, 2.2f); return t => { float p = f / 4f * (1f - Exp(-t * 4f)) + 60f * t; return (Mathf.Sin(6.28318f * p + 3f * Exp(-t * 3f) * Mathf.Sin(6.28318f * p * m)) * .6f + s.Bp(s.N(), 3200f * Exp(-t * 1.6f) + 300f, .4f) * .35f) * Mathf.Min(1f, t * 200f) * Exp(-t * 2.7f) + .7f * T(48f, t) * Exp(-t * 4f); }; });
             One(Clip.Whoosh, 4, 1.5f, .95f, s => { float top = s.R(900f, 1500f); return t => { float x = (t - .32f) / (t < .32f ? .16f : .36f), e = Exp(-x * x); return (s.Bp(s.N(), 240f + top * e * (t < .32f ? 1f : .7f), .55f) + s.Lp(s.N(), .04f) * 2.2f) * e; }; });
-            One(Clip.Hit, 5, .4f, .9f, s => { float f = s.R(140f, 210f), g = s.R(380f, 620f); return t => s.Lp(s.N(), .6f) * 1.1f * Exp(-t * 28f) + .7f * T(f, t) * Exp(-t * 15f) + .3f * T(g, t) * Exp(-t * 11f) + .15f * T(g * 2.7f, t) * Exp(-t * 18f); });
-            One(Clip.Flare, 3, .7f, .85f, s => t => s.Lp(s.N(), .5f) * Exp(-t * 6f) + .7f * T(120f, t) * Exp(-t * 26f) + s.Bp(s.N(), 2600f, .5f) * .3f * Exp(-t * 4f));
             One(Clip.Lock, 1, .1f, .4f, s => t => T(1450f, t) * Mathf.Min(1f, Mathf.Min(t * 400f, (.1f - t) * 60f)));
             One(Clip.Kill, 1, .5f, .4f, s => t => (T(t < .1f ? 660f : 990f, t) + .3f * T(t < .1f ? 1320f : 1980f, t)) * Exp(-t * 6f)); One(Clip.Click, 1, .05f, .4f, s => t => T(900f, t) * Exp(-t * 90f));
         }
