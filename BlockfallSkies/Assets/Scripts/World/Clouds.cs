@@ -15,6 +15,35 @@ namespace BlockfallSkies
         /// <summary>Moves the storm deck up or down, for scenes where something comes through it.</summary>
         public static void Deck(float y) { if (_storm != null) { var p = _storm.position; p.y = y; _storm.position = p; } }
 
+        // -- Big ships in cutscenes ---------------------------------------------------------------------
+        private const int Max = 4; private sealed class Big { public Transform At; public Bounds Box; public float Clear; }
+        private static readonly List<Big> _big = new(); private static readonly Matrix4x4[] _show = new Matrix4x4[Max]; private static readonly int ShowId = Shader.PropertyToID("_CloudBox"), ClearId = Shader.PropertyToID("_CloudClear");
+
+        /// <summary>Keeps cloud from covering this object in cutscenes. Only what lies in front of its own outline goes; clouds beside and behind it, and all clouds in play, stay. The box is in the object's own space, measured from its meshes when left out.</summary>
+        public static void Reveal(Transform t, Bounds box = default) { _big.RemoveAll(b => b.At == null || b.At == t); _big.Add(new Big { At = t, Box = box, Clear = GameLoopManager.Instance != null && GameLoopManager.Instance.InCutscene ? 1f : 0f }); }
+
+        private static Bounds Measure(Transform t)
+        {
+            Bounds all = default; bool any = false; foreach (var f in t.GetComponentsInChildren<MeshFilter>())
+            {
+                if (f.sharedMesh == null || f.name is "Beam" or "Lamp") continue; var m = t.worldToLocalMatrix * f.transform.localToWorldMatrix; var b = f.sharedMesh.bounds;
+                for (int c = 0; c < 8; c++) { Vector3 p = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((c & 1) * 2 - 1, (c & 2) - 1, (c & 4) / 2 - 1))); if (!any) { all = new Bounds(p, Vector3.zero); any = true; } else all.Encapsulate(p); }
+            }
+            return all;
+        }
+
+        private void LateUpdate()
+        {
+            var gm = GameLoopManager.Instance; bool cut = gm != null && gm.State == LoopState.Playing && gm.InCutscene; Vector4 clear = Vector4.zero; int n = 0;
+            for (int i = _big.Count - 1; i >= 0; i--)
+            {
+                var b = _big[i]; if (b.At == null) { _big.RemoveAt(i); continue; } if (!b.At.gameObject.activeInHierarchy || n >= Max) continue; if (b.Box.size == Vector3.zero && (b.Box = Measure(b.At)).size == Vector3.zero) continue;
+                float want = cut ? 1f : 0f; b.At.TryGetComponent<Dread>(out var d); if (cut && d != null) want = Mathf.InverseLerp(d.Deck + 40f, d.Deck - 80f, b.At.position.y);      // one that comes down through the deck is uncovered as it leaves it
+                b.Clear = d != null ? want : Mathf.MoveTowards(b.Clear, want, Time.deltaTime / .8f); _show[n] = Matrix4x4.Scale(new Vector3(1f / b.Box.extents.x, 1f / b.Box.extents.y, 1f / b.Box.extents.z)) * Matrix4x4.Translate(-b.Box.center) * b.At.worldToLocalMatrix; clear[n++] = b.Clear;
+            }
+            Shader.SetGlobalMatrixArray(ShowId, _show); Shader.SetGlobalVector(ClearId, clear);
+        }
+
         private void Update() { if (_fair != null) { var d = new Vector3(9f, 0f, 4f) * Time.deltaTime; _fair.position += d; _storm.position += d * 2f; } }
 
         private static float Noise(float x, float z) { float s = 0f, a = .5f; for (int i = 0; i < 4; i++) { s += a * Mathf.PerlinNoise(x + 300f, z + 300f); x = x * 2.1f + 9.3f; z = z * 2.1f + 4.1f; a *= .5f; } return s / .9375f * 2f - 1f; }

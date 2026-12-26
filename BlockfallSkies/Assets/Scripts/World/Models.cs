@@ -71,7 +71,7 @@ namespace BlockfallSkies
             var prefab = Resources.Load<GameObject>("Models/" + model);
             if (prefab == null) { Debug.LogError($"Model '{model}' is missing. Run Tools/build_models.py."); return new GameObject(model); }
             var go = Object.Instantiate(prefab, parent, false);
-            go.name = model;
+            go.name = model; if (model is "Siege_Cruiser" or "Korrin_Carrier") Clouds.Reveal(go.transform);
             foreach (var r in go.GetComponentsInChildren<MeshRenderer>())
             {
                 var src = r.sharedMaterials;

@@ -156,7 +156,7 @@ namespace BlockfallSkies
         {
             if (!On) return; int runs = Story.Number("runs", 0) + 1, time = Mathf.RoundToInt(Gm.MissionTimer), best = Story.Number("runbest", 0), was = Threat; Story.SetNumber("runs", runs); Story.SetNumber("threat", Mathf.Clamp(was + (won ? 1 : -1), 0, MaxThreat)); bool record = won && (best == 0 || time < best); if (won) Story.SetNumber("runwins", Story.Number("runwins", 0) + 1); if (record) Story.SetNumber("runbest", time);
             string parts = Loadout.Fitted.Count == 0 ? "no parts yet" : string.Join(", ", Loadout.Fitted.ConvertAll(p => Loadout.About(p).name)), extra = runs == 1 ? "NEW PART UNLOCKED: REBUILDER CORE" : runs == 2 ? "NEW PART UNLOCKED: ACE FINS" : record ? "NEW BEST TIME" : $"THREAT {was} > {Threat}";
-            On = false; Gm.EndRun(won, $"{(won ? "The carrier is scrap." : $"Shot down in fight {Fight + 1} of {Fights}.")}\nJet: {parts}\n<color=#FFD36B>{extra}</color>");
+            On = false; Gm.EndRun(won, $"{(won ? "The carrier is scrap." : $"{(Gm.Player.CrashedInto != null ? $"You flew into {Gm.Player.CrashedInto}" : "Shot down")} in fight {Fight + 1} of {Fights}.")}\nJet: {parts}\n<color=#FFD36B>{extra}</color>");
         }
     }
 }

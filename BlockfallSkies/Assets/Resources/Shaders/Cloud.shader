@@ -13,7 +13,7 @@ Shader "BlockfallSkies/Cloud"
             #pragma fragment F
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Include/Atmos.hlsl"
-            float _Flash; float4 _Near;
+            float _Flash; float4 _Near, _CloudClear; float4x4 _CloudBox[4];
             struct O { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; float3 os : TEXCOORD1; float3 n : TEXCOORD2; };
             O V(float4 p : POSITION, float3 n : NORMAL) { O o; o.os = p.xyz; o.ws = TransformObjectToWorld(p.xyz); o.cs = TransformWorldToHClip(o.ws); o.n = n; return o; }
             half4 F(O i) : SV_Target
@@ -21,6 +21,13 @@ Shader "BlockfallSkies/Cloud"
                 float3 v = i.ws - _WorldSpaceCameraPos; float dist = length(v); float3 d = v / dist;
                 float3 sub = floor((i.os - i.n * .5) / _Near.z), near = TransformObjectToWorld((sub + .5) * _Near.z);
                 clip(smoothstep(_Near.x, _Near.y, distance(near, _WorldSpaceCameraPos)) - Hash21(sub.xz * 1.7 + sub.y * 5.3) * .98 - .01);      // break up block by block instead of slicing through the camera
+                float edge = 1.06 + .3 * Hash21(sub.zx * 2.3 + sub.y * 3.1), fade = Hash21(sub.xz * 3.7 + sub.y * 1.9) * .98 + .01;
+                [unroll] for (int k = 0; k < 4; k++)      // nothing between the camera and a big ship: a ray through this piece of cloud that goes on to meet the ship's box
+                {
+                    float3 o0 = mul(_CloudBox[k], float4(_WorldSpaceCameraPos, 1)).xyz, dd = mul((float3x3)_CloudBox[k], near - _WorldSpaceCameraPos); dd += 1e-6;
+                    float3 a0 = (-edge - o0) / dd, b0 = (edge - o0) / dd, lo = min(a0, b0), hi = max(a0, b0); float enter = max(lo.x, max(lo.y, lo.z)), leave = min(hi.x, min(hi.y, hi.z));
+                    clip(fade - _CloudClear[k] * step(enter, leave) * step(1, leave));
+                }
                 float night = _AtParams.w, storm = step(1, _AtParams.x); float3 L = night > .5 ? _AtMoonDir : _AtSunDir;
                 float3 cell = floor((i.os - i.n * min(1, _Near.w * .1)) / _Near.w); float r = Hash21(cell.xz * 1.7 + cell.y * 5.3);
                 float h = saturate(i.os.y * _Near.w / 18900 * (_Near.w < 45 ? 56 : 1) + .25), ndl = saturate(dot(i.n, L) * .65 + .35), s = saturate(dot(d, L));

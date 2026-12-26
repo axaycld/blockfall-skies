@@ -8,9 +8,8 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - **Abhi ka goal: itch.io par paid PC game.** Steam abhi nahi ($100 fee user ke liye mehengi hai). Mobile aur web baad mein.
 
 ## ABHI KA KAAM (yahin se shuru karo)
-1. **Takkar (colliders):** user ne bataya ki jet jahazon, chattanon, buildings waghera ke andar se bina damage ke nikal jata hai. Chahiye: tez speed mein seedha takraye to crash ho, kisi cheez ke aar-paar na ja sake.
-2. **Poore game ka ek QA round:** dason chapters, Skirmish, Salvage Run, menus.
-3. **Phir itch.io:** naya Windows build + test, zip, page text, cover, screenshots, trailer. Account, payout aur tax ki details user khud bharega. itch.io AI ke istemal ke baare mein poochta hai, sach batana hai.
+1. **itch.io:** naya Windows build + test, zip, page text, cover, screenshots, trailer. Build tabhi jab user bole. Account, payout aur tax ki details user khud bharega. itch.io AI ke istemal ke baare mein poochta hai, sach batana hai.
+2. User se poochna: asli controller par vibration kaisi lagi, aur nayi takkar mushkil to nahi.
 
 (Jo ho chuka hai woh `git log` mein dekho.)
 
@@ -40,7 +39,14 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - **Chapter 10:** poora dobara bana. Beats ka kram: 0 jahaz utarta hai, 1 copies, 10 shaft tak raasta, 2 locks, 11 heart dikhna, 3 anchors, 4 heart phatna, 5 bhaagna, 6 tootkar girna + andhera + candles, 7 wings hilana, 8 landing, 13 rukna, 9 epilogue, 14 outro.
 - **Outro:** `UI/Outro.cs`: jet, blocks se BRICKWING, ek-ek shabd, THE END, phir menu mein STORY COMPLETE.
 
+- **Takkar:** ab kuch bhi aar-paar nahi hota. Seedhi takkar crash hai, halka chhoona ragad aur damage.
+- **Naya objective:** upar wala text 2 s sunehra hokar flash karta hai (`GameHUD.NewOrder`). Popup banaya tha, user ne mana kiya.
+- **Controller:** `Core/Rumble.cs` vibration, Settings mein ON/OFF. Main menu par "BEST EXPERIENCED WITH A CONTROLLER".
+- **QA round:** scripted pilot ne dason chapters ending tak, Skirmish, aur Salvage Run boss tak khela.Saare jeete gaye, bina console error.
+
 ## Khaas cheezein jo dhyan rakhni hain
+- `World/Obstacles.cs`: har frame nose, body aur wing tips aage tak jaanchta hai (buildings ke boxes, bade models ke MeshCollider, zameen, ped). Satah ki taraf 42 m/s (`FlightController.Fatal`) se tez = crash. Autopilot aur cutscene par lagu nahi. Naya bada model `Shaped` list mein jodo. HUD par takkar se pehle "PULL UP" (Chapter 10 ke andar band).
+- `Clouds.Reveal(transform)`: cutscene mein bade jahaz ke saamne ka badal hat jata hai (`Dread` wale jahaz pehle badal se nikalte hain). Naye bade jahaz ke liye bhi yahi bulao.
 - `World/Breakup.cs`: kisi bhi model ko asli tukdon mein todta hai (Gravity, Trail, Burn).
 - `StoryMission.Figure` / `Actor`: log jointed hain (Walk, Face, Gaze, Wave, Hold = gale milna).
 - `LandingGear.Dress`: zameen ke 4 m ke andar rakhe jet ko apne aap pahiyon par khada karta hai.
@@ -71,10 +77,11 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 ## Test nahi hua / release se pehle zaroori
 - Asli gamepad, touch, doosre PC, poora chapter build mein. Awaazein Claude ne suni nahi hain.
 - Flashing test aur start par warning ("epilepsy safe" mat kehna), "Brickwing" ka trademark check, privacy policy (agar sign-in raha).
-- Editor mein user ki progress: Chapter 1-10 DONE, salvage 1198. Har test se pehle save aur baad mein wapas karo (`prefs.sh`: savep / loadp).
+- Editor mein user ki progress: Chapter 1-10 DONE, salvage 1782. Har test se pehle save aur baad mein wapas karo (`prefs.sh`: savep / loadp).
 
 ## Claude ke liye kaam ki baatein
 - `unity` CLI se khula hua editor chalta hai. Play mode ke dauraan `Assets` mein edit ya recompile mat karo. User ke Unity editors kabhi band mat karo.
 - Models: `Tools/build_models.py` (Blender 5.3). Font: `Tools/build_font.js`. Logo: `Tools/build_logo.js`.
 - Compile pehle, alag se: `. ./play.sh; build`. Scene ki tasveerein: `run.sh TAG CHAPTER COUNT GAP BEAT "x,y,z" SPEED "SETUP"` (`DELAY=sec` pehle), nateeja `TAG.jpg`. Saare chapters: `all.sh`.
+- QA pilot: `qa4.sh 6 3 <chapter>` ek chapter shuru se end tak khelta hai (landing bhi), haar ki wajah aur errors likhta hai, progress wapas rakhta hai. Ek baar mein ek chapter chalao. Salvage Run: `qa_c.sh`. **`sr2.sh` mat chalana, woh story progress mita deta hai.**
 - Test scripts (`play.sh`, `run.sh`, `shots.sh`, `prefs.sh`, `all.sh`, `r4.sh` scripted pilot, `perf.sh`) `C:/Users/aksha/AppData/Local/Temp/claude/s/707645030304/scratchpad` mein hain; temp folder hai, saaf ho sakta hai.
