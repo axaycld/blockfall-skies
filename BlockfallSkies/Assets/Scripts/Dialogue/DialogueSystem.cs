@@ -21,12 +21,14 @@ namespace BlockfallSkies
         public string Text;
         public float Duration;
         public bool IsSpoof;
+        public AudioClip Voice;
 
         public DialogueLine(SpeakerId speaker, string text, float duration = 3.5f, bool isSpoof = false)
         {
             Speaker = speaker;
             Text = text;
-            Duration = duration;
+            Voice = Voices.Find(speaker, text);
+            Duration = Voices.Hold(speaker, text, duration);
             IsSpoof = isSpoof;
         }
     }
@@ -45,10 +47,14 @@ namespace BlockfallSkies
 
         public bool HasActiveLine => _current.HasValue;
         public DialogueLine CurrentLine => _current ?? default;
+        /// <summary>Seconds since the current line opened.</summary>
+        public float LineTime => _current.HasValue ? _current.Value.Duration - _timer : 0f;
+        /// <summary>True while this character is the one on the radio.</summary>
+        public bool Talking(SpeakerId who) => _current.HasValue && _current.Value.Speaker == who;
 
         private string _timed; private readonly List<(float at, int end)> _words = new();
         /// <summary>How many characters of the line are on screen: whole words appear one after another at speaking pace.</summary>
-        public int Shown { get { if (!_current.HasValue) return 0; var l = _current.Value; if (_timed != l.Text) { _timed = l.Text; Words(l.Text, l.Duration, _words); } float t = l.Duration - _timer; int n = 0; foreach (var w in _words) if (t >= w.at) n = w.end; return n; } }
+        public int Shown { get { if (!_current.HasValue) return 0; var l = _current.Value; if (_timed != l.Text) { _timed = l.Text; Words(l.Text, l.Duration, _words); if (l.Voice != null && _words.Count > 1) { float fit = Mathf.Max(.1f, l.Voice.length - .5f) / Mathf.Max(.01f, _words[^1].at); for (int k = 0; k < _words.Count; k++) _words[k] = (_words[k].at * fit, _words[k].end); } } float t = l.Duration - _timer; int n = 0; foreach (var w in _words) if (t >= w.at) n = w.end; return n; } }
 
         /// <summary>When each word of a line appears. Longer words and full stops take longer, and the last word always leaves time to read.</summary>
         public static void Words(string text, float duration, List<(float at, int end)> into)
@@ -75,7 +81,9 @@ namespace BlockfallSkies
         public void ClearAndPlay(SpeakerId speaker, string text, float duration = 3.5f, bool isSpoof = false)
         {
             _queue.Clear();
-            _current = null;
+            // A voice that is nearly done finishes its sentence first, so nobody is cut off mid-word
+            float left = _current is { Voice: not null } c ? c.Voice.length - LineTime : 0f;
+            if (left <= 0f || left > 2.2f) _current = null;
             Enqueue(speaker, text, duration, isSpoof);
         }
 

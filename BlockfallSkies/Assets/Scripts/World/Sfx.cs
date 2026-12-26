@@ -15,7 +15,7 @@ namespace BlockfallSkies
         public static Sfx I { get; private set; }
         private const int Rate = 32000;
         private readonly Dictionary<Clip, AudioClip[]> _clips = new(); private readonly List<(Clip c, bool stereo, Task<float[][]> t)> _work = new(); private readonly Dictionary<Clip, float> _last = new();
-        private AudioSource _engine, _burner, _wind, _rain, _alarm, _voice; private readonly List<AudioSource> _ui = new(); private readonly List<Shot> _pool = new(); private readonly List<Pass> _passes = new(); private int _nextUi; private Clip _engineKind; private float _burn;
+        private AudioSource _engine, _burner, _wind, _rain, _alarm, _voice, _speech; private readonly List<AudioSource> _ui = new(); private readonly List<Shot> _pool = new(); private readonly List<Pass> _passes = new(); private int _nextUi; private Clip _engineKind; private float _burn;
         private class Shot { public AudioSource S; public AudioLowPassFilter F; public float Until; }
         private class Pass { public AudioSource S; public Transform On; public EnemyCraft Craft; public float Dist = -1f, Quiet; }
 
@@ -30,7 +30,7 @@ namespace BlockfallSkies
         {
             I = this; MusicVolume = PlayerPrefs.GetFloat("bfs.vol.music", 1f); EffectsVolume = PlayerPrefs.GetFloat("bfs.vol.fx", 1f); RadioVolume = PlayerPrefs.GetFloat("bfs.vol.radio", 1f); Compose();
             AudioSource Src(bool loop, float spatial, float near = 90f) { var go = new GameObject("Audio"); go.transform.SetParent(transform); var s = go.AddComponent<AudioSource>(); s.loop = loop; s.playOnAwake = false; s.spatialBlend = spatial; s.dopplerLevel = 0f; s.minDistance = near; s.maxDistance = 6000f; s.rolloffMode = AudioRolloffMode.Logarithmic; s.volume = 0f; return s; }
-            _engine = Src(true, 0f); _burner = Src(true, 0f); _wind = Src(true, 0f); _rain = Src(true, 0f); _alarm = Src(true, 0f); _voice = Src(false, 0f); _voice.volume = 1f; _engine.priority = _voice.priority = _alarm.priority = 0;
+            _engine = Src(true, 0f); _burner = Src(true, 0f); _wind = Src(true, 0f); _rain = Src(true, 0f); _alarm = Src(true, 0f); _voice = Src(false, 0f); _voice.volume = 1f; _speech = Src(false, 0f); _speech.priority = 0; _engine.priority = _voice.priority = _alarm.priority = 0;
             for (int i = 0; i < 12; i++) { var u = Src(false, 0f); u.volume = 1f; _ui.Add(u); } for (int i = 0; i < 18; i++) { var s = Src(false, 1f); _pool.Add(new Shot { S = s, F = s.gameObject.AddComponent<AudioLowPassFilter>() }); } for (int i = 0; i < 5; i++) _passes.Add(new Pass { S = Src(true, 1f, 38f) });
         }
 
@@ -42,10 +42,10 @@ namespace BlockfallSkies
             if (I == null || CameraRig.Instance == null) return; float d = Vector3.Distance(CameraRig.Instance.Cam.transform.position, p), gap = c switch { Clip.Hit => .07f, Clip.Assemble or Clip.Energy or Clip.Splash => .12f, _ => .025f };
             if (I._last.TryGetValue(c, out float was) && Time.unscaledTime - was < gap) return; I._last[c] = Time.unscaledTime; if (c == Clip.Explosion && d > 2500f) { c = Clip.FarBoom; vol *= 1.5f; } var clip = Pick(c); if (clip == null) return;
             Shot best = null; foreach (var s in I._pool) if (best == null || s.Until < best.Until) best = s; float wait = Mathf.Min(d / 2000f, .6f); if (d < 60f) wait = 0f; best.Until = Time.unscaledTime + wait + clip.length / Mathf.Max(.2f, pitch);
-            var a = best.S; a.Stop(); a.transform.position = p; a.minDistance = c == Clip.Explosion ? 250f : c == Clip.FarBoom ? 600f : 90f; a.clip = clip; a.volume = Mathf.Min(1f, vol) * EffectsVolume; a.pitch = pitch * UnityEngine.Random.Range(.95f, 1.05f); best.F.cutoffFrequency = Mathf.Lerp(16000f, 700f, Mathf.Pow(Mathf.Clamp01(d / 3200f), .55f)); a.PlayDelayed(wait);
+            var a = best.S; a.Stop(); a.transform.position = p; a.minDistance = c == Clip.Explosion ? 250f : c == Clip.FarBoom ? 600f : 90f; a.clip = clip; a.volume = Mathf.Min(1f, vol) * EffectsVolume * Mathf.Lerp(.6f, 1f, Duck); a.pitch = pitch * UnityEngine.Random.Range(.95f, 1.05f); best.F.cutoffFrequency = Mathf.Lerp(16000f, 700f, Mathf.Pow(Mathf.Clamp01(d / 3200f), .55f)); a.PlayDelayed(wait);
         }
 
-        public static void Ui(Clip c, float vol = .5f, float pitch = 1f) { var clip = Pick(c); if (clip == null) return; int from = c == Clip.Gun ? 0 : 4, n = c == Clip.Gun ? 4 : I._ui.Count - 4; var s = I._ui[from + I._nextUi++ % n]; for (int i = 0; i < n && c != Clip.Gun && s.isPlaying; i++) s = I._ui[from + I._nextUi++ % n]; s.pitch = pitch; s.PlayOneShot(clip, vol * EffectsVolume); }
+        public static void Ui(Clip c, float vol = .5f, float pitch = 1f) { var clip = Pick(c); if (clip == null) return; int from = c == Clip.Gun ? 0 : 4, n = c == Clip.Gun ? 4 : I._ui.Count - 4; var s = I._ui[from + I._nextUi++ % n]; for (int i = 0; i < n && c != Clip.Gun && s.isPlaying; i++) s = I._ui[from + I._nextUi++ % n]; s.pitch = pitch; s.PlayOneShot(clip, vol * EffectsVolume * Mathf.Lerp(.6f, 1f, Duck)); }
 
         private void Loop(AudioSource s, Clip c) { var clip = Pick(c); if (clip != null && (s.clip != clip || !s.isPlaying)) { s.clip = clip; s.Play(); } }
 
@@ -60,7 +60,7 @@ namespace BlockfallSkies
         public static void Engine(bool prop, float power, float airspeed, float burn = 0f)
         {
             if (I == null) return; var kind = prop ? Clip.Prop : Clip.Jet; var e = I._engine; if (I._engineKind != kind) { I._engineKind = kind; e.Stop(); } I.Loop(e, kind); I.Loop(I._burner, Clip.Burner); I.Loop(I._wind, Clip.Wind); I._burn = Mathf.MoveTowards(I._burn, burn, 2.5f * Time.unscaledDeltaTime);
-            float k = 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime), v = EffectsVolume * Mathf.Lerp(.7f, 1f, Duck) * Away(); void To(AudioSource s, float vol) => s.volume = Mathf.Lerp(s.volume, vol * v, k);
+            float k = 1f - Mathf.Exp(-5f * Time.unscaledDeltaTime), v = EffectsVolume * Mathf.Lerp(.55f, 1f, Duck) * Away(); void To(AudioSource s, float vol) => s.volume = Mathf.Lerp(s.volume, vol * v, k);
             To(e, power <= 0f ? 0f : .14f + .18f * power); e.pitch = Mathf.Lerp(e.pitch, .75f + .55f * power, k); To(I._burner, power <= 0f ? 0f : .34f * I._burn); I._burner.pitch = .85f + .2f * I._burn; float gust = Mathf.PerlinNoise(Time.unscaledTime * .55f, 4f); To(I._wind, (.20f + .20f * gust) * airspeed); I._wind.pitch = .75f + .5f * airspeed + .16f * gust;
         }
 
@@ -71,7 +71,7 @@ namespace BlockfallSkies
         {
             for (int i = _work.Count - 1; i >= 0; i--) { var (c, stereo, t) = _work[i]; if (!t.IsCompleted) continue; _work.RemoveAt(i); if (t.IsFaulted) { Debug.LogException(t.Exception); continue; } var a = new AudioClip[t.Result.Length]; for (int k = 0; k < a.Length; k++) { var d = t.Result[k]; int ch = stereo ? 2 : 1; a[k] = AudioClip.Create($"{c} {k}", d.Length / ch, ch, Rate, false); a[k].SetData(d, 0); } _clips[c] = a; }
             var gm = GameLoopManager.Instance; if (gm == null || CameraRig.Instance == null) return; if (CameraRig.Instance.Cam.GetComponent<MixLimiter>() == null) CameraRig.Instance.Cam.gameObject.AddComponent<MixLimiter>();
-            var ds = DialogueSystem.Instance; bool voice = ds != null && ds.HasActiveLine && gm.State != LoopState.Briefing && _syl.Count > 0 && _t < _syl[^1].at + .5f; Duck = Mathf.MoveTowards(Duck, voice ? 0f : 1f, (voice ? 2.2f : 1f) * Time.unscaledDeltaTime); LockTone(gm);
+            var ds = DialogueSystem.Instance; bool voice = ds != null && ds.HasActiveLine && gm.State != LoopState.Briefing && (_speech.isPlaying || _syl.Count > 0 && _t < _syl[^1].at + .5f); Duck = Mathf.MoveTowards(Duck, voice ? 0f : 1f, (voice ? 2.2f : 1f) * Time.unscaledDeltaTime); LockTone(gm);
             Loop(_rain, Clip.Rain); _rain.volume = Mathf.MoveTowards(_rain.volume, Fx.Rain && gm.State != LoopState.Briefing ? .2f * EffectsVolume : 0f, .3f * Time.unscaledDeltaTime); Babble(ds); Passes(gm);
         }
 
@@ -113,7 +113,8 @@ namespace BlockfallSkies
         private void Babble(DialogueSystem ds)
         {
             bool live = ds != null && ds.HasActiveLine; string text = live ? ds.CurrentLine.Text : null;
-            if (text != _said) { _said = text; _syl.Clear(); _at = 0; _t = 0f; if (live) { Script(text, ds.CurrentLine.Speaker, ds.CurrentLine.Duration); if (Pick(Clip.Radio) is { } open) { _voice.pitch = 1f; _voice.PlayOneShot(open, .12f * RadioVolume); } } }
+            _speech.volume = Mathf.MoveTowards(_speech.volume, live ? RadioVolume : 0f, (live ? 60f : 8f) * Time.unscaledDeltaTime); if (!live && _speech.volume <= 0f && _speech.isPlaying) _speech.Stop();
+            if (text != _said) { _said = text; _syl.Clear(); _at = 0; _t = 0f; if (live) { var spoken = ds.CurrentLine.Voice; _speech.Stop(); if (spoken != null) { _speech.clip = spoken; _speech.volume = RadioVolume; _speech.Play(); } else Script(text, ds.CurrentLine.Speaker, ds.CurrentLine.Duration); if (Pick(Clip.Radio) is { } open) { _voice.pitch = 1f; _voice.PlayOneShot(open, .12f * RadioVolume); } } }
             _t += Time.deltaTime; if (!live) return; if (_at < _syl.Count) { if (_t < _syl[_at].at) return; var (_, bend, vowel) = _syl[_at++]; if (_clips.TryGetValue(Clip.Voice, out var v)) { _voice.pitch = _tone * bend; _voice.PlayOneShot(v[vowel % v.Length], .2f * RadioVolume); } }
         }
 

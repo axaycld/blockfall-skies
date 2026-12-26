@@ -64,7 +64,7 @@ namespace BlockfallSkies
         protected float Talk(params (SpeakerId who, string text)[] lines)
         {
             float t = Seq.BeatIndex == Beat ? Seq.BeatElapsed : 0f; _starts.Clear();
-            for (int i = 0; i < lines.Length; i++) { float d = Mathf.Max(2f, 1.1f + .052f * lines[i].text.Length); _starts.Add(t); t += d; if (i == 0) Radio.ClearAndPlay(lines[i].who, lines[i].text, d); else Radio.Enqueue(lines[i].who, lines[i].text, d); }
+            for (int i = 0; i < lines.Length; i++) { float d = Mathf.Max(2f, 1.1f + .052f * lines[i].text.Length); d = Voices.Hold(lines[i].who, lines[i].text, d); _starts.Add(t); t += d; if (i == 0) Radio.ClearAndPlay(lines[i].who, lines[i].text, d); else Radio.Enqueue(lines[i].who, lines[i].text, d); }
             return t;
         }
 
