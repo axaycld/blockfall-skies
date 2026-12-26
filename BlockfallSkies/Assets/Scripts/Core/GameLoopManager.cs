@@ -61,7 +61,7 @@ namespace BlockfallSkies
             gameObject.AddComponent<DialogueSystem>();
             gameObject.AddComponent<CameraRig>();
             Sequencer = gameObject.AddComponent<MissionSequencer>(); Run = gameObject.AddComponent<SalvageRun>();
-            gameObject.AddComponent<AirFeel>(); _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>(),
+            gameObject.AddComponent<AirFeel>(); gameObject.AddComponent<Rumble>(); _missions = new MissionBase[] { gameObject.AddComponent<Mission1NightFreight>(), gameObject.AddComponent<Mission2HighwayRunway>(), gameObject.AddComponent<Mission3CandleRun>(),
                 gameObject.AddComponent<Mission4ItGrewBack>(), gameObject.AddComponent<Mission5CanyonSignal>(), gameObject.AddComponent<Mission6Glasswing>(), gameObject.AddComponent<Mission7FriendlyVoices>(),
                 gameObject.AddComponent<Mission8TheDefector>(), gameObject.AddComponent<Mission9EveryWing>(), gameObject.AddComponent<Mission10HollowSun>() };
             WorldBuilder.Build();
@@ -184,7 +184,7 @@ namespace BlockfallSkies
         public void TriggerCheckpointToast() => Toast("CHECKPOINT REACHED");
         public void Toast(string text) { ToastText = text; CheckpointToastTimer = 2.6f; }
         public void Shake(float k) => CameraRig.Instance.Shake(k);
-        public void NotifyHit(bool kill) { if (kill) { LastKillTime = Time.time; Sfx.Ui(Sfx.Clip.Kill, .4f); } else LastHitTime = Time.time; }
+        public void NotifyHit(bool kill) { if (kill) { LastKillTime = Time.time; Sfx.Ui(Sfx.Clip.Kill, .4f); Rumble.Pulse(.45f, .3f, .22f); } else LastHitTime = Time.time; }
 
         public void SetPaused(bool on)
         {

@@ -243,7 +243,7 @@ namespace BlockfallSkies
                 if (!ground && into <= Fatal && Obstacles.Ahead(before, transform.forward, nose + 14f, out var core)) into = Mathf.Max(into, -Vector3.Dot(v, core.Normal));
                 if (into > Fatal && Wreck(s.At, s.What)) return; if (ground && into <= Fatal) return;      // a shallow touch is a skid, handled by the ground contact
                 Vector3 dir = (Vector3.ProjectOnPlane(transform.forward, s.Normal).normalized + s.Normal * .3f + Vector3.up * .08f).normalized; transform.SetPositionAndRotation(before + s.Normal * 2.5f, Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, transform.up), .8f)); _speed = Mathf.Max(e.Min, _speed * .93f);
-                if (_collisionCooldown > 0f) return; _collisionCooldown = .6f; LastTouch = $"{s.What} {into:0} m/s at {s.At:0}"; Fx.Sparks(s.At, 30, 40f, v * .4f); Sfx.At(Sfx.Clip.Crumble, s.At, .7f, 1.2f); if (s.What == "a building") Destruction.Blast(s.At, 5f, 10f); _plane.DamageAtWorldPoint(s.At, Mathf.Lerp(2.5f, 9f, into / Fatal)); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, "You scraped it! Pull away!", 2.2f); return;
+                if (_collisionCooldown > 0f) return; _collisionCooldown = .6f; Rumble.Pulse(.8f, .8f, .4f); LastTouch = $"{s.What} {into:0} m/s at {s.At:0}"; Fx.Sparks(s.At, 30, 40f, v * .4f); Sfx.At(Sfx.Clip.Crumble, s.At, .7f, 1.2f); if (s.What == "a building") Destruction.Blast(s.At, 5f, 10f); _plane.DamageAtWorldPoint(s.At, Mathf.Lerp(2.5f, 9f, into / Fatal)); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, "You scraped it! Pull away!", 2.2f); return;
             }
             if (_collisionCooldown <= 0f && (Obstacles.InTrees(transform.position, out var tree) || Obstacles.InTrees(transform.position + transform.forward * nose, out tree))) { _collisionCooldown = .5f; LastTouch = "a tree"; Fx.Blocks(tree, 26, .8f, v * .35f, new Color(.16f, .3f, .12f), 18f); Sfx.At(Sfx.Clip.Crumble, tree, .6f, 1.5f); _plane.DamageAtWorldPoint(transform.position + transform.forward * 5f, 3f); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, "Trees! You're in the trees! Climb!", 2.2f); }
         }
@@ -390,18 +390,18 @@ namespace BlockfallSkies
         {
             bool big = Loadout.Has(Part.Cannon); if (_gunTimer > 0f) return; _gunTimer = big ? .12f : .055f; Vector3 m = big ? transform.TransformPoint(0f, -1.3f, 7.4f) : transform.TransformPoint(.62f, .35f, 6.8f), dir = transform.forward;
             if (CurrentTarget != null && CurrentTarget.IsAlive) { Vector3 lead = (Guns.Lead(m, Velocity, CurrentTarget.transform.position, CurrentTarget.Velocity) - m).normalized; float a = Vector3.Angle(dir, lead); if (a < 3.2f) dir = Vector3.Slerp(dir, lead, .8f); }
-            Guns.Fire(m, (dir + UnityEngine.Random.insideUnitSphere * .0035f).normalized * Guns.Muzzle + Velocity, big ? 14f : 4.6f, false); Fx.Glow(m, big ? 5f : 3f, .04f, new Color(1f, .8f, .5f)); Sfx.Ui(Sfx.Clip.Gun, big ? .42f : .3f, UnityEngine.Random.Range(.92f, 1.08f) * (big ? .62f : 1f)); GameLoopManager.Instance.Shake(big ? .09f : .04f);
+            Guns.Fire(m, (dir + UnityEngine.Random.insideUnitSphere * .0035f).normalized * Guns.Muzzle + Velocity, big ? 14f : 4.6f, false); Fx.Glow(m, big ? 5f : 3f, .04f, new Color(1f, .8f, .5f)); Sfx.Ui(Sfx.Clip.Gun, big ? .42f : .3f, UnityEngine.Random.Range(.92f, 1.08f) * (big ? .62f : 1f)); GameLoopManager.Instance.Shake(big ? .09f : .04f); Rumble.Pulse(big ? .3f : .1f, big ? .4f : .28f, big ? .12f : .07f);
         }
 
         private void FireMissile()
         {
-            if (_missileTimer > 0f) return; if (MissilesJammed) { _missileTimer = 1f; Sfx.Ui(Sfx.Clip.Click, .5f, .6f); return; } if (!HasMissileLock) { _missileTimer = MissileCooldown; Missile.FireDumb(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed); return; }
+            if (_missileTimer > 0f) return; if (MissilesJammed) { _missileTimer = 1f; Sfx.Ui(Sfx.Clip.Click, .5f, .6f); return; } Rumble.Pulse(.55f, .35f, .28f); if (!HasMissileLock) { _missileTimer = MissileCooldown; Missile.FireDumb(transform.TransformPoint(UnityEngine.Random.value < .5f ? -4.4f : 4.4f, -.8f, 0f), transform.rotation, _speed); return; }
             _missileTimer = MissileCooldown; float side = UnityEngine.Random.value < .5f ? -4.4f : 4.4f; Missile.Fire(transform.TransformPoint(side, -.8f, 0f), transform.rotation, _speed, CurrentTarget); if (Loadout.Has(Part.Rack)) Missile.Fire(transform.TransformPoint(-side, -.8f, 0f), transform.rotation * Quaternion.Euler(0f, side > 0f ? -5f : 5f, 0f), _speed, CurrentTarget);
         }
 
         private void DeployFlares()
         {
-            if (_flareTimer > 0f) return; _flareTimer = FlareCooldown; Sfx.Ui(Sfx.Clip.Flare, .7f); int n = IsHeavy ? 11 : 6;
+            if (_flareTimer > 0f) return; _flareTimer = FlareCooldown; Sfx.Ui(Sfx.Clip.Flare, .7f); Rumble.Pulse(.12f, .35f, .3f); int n = IsHeavy ? 11 : 6;
             for (int s = -1; s <= 1; s += 2) for (int i = 0; i < n; i++) { float f = i / (n - 1f); Vector3 d = transform.right * (s * Mathf.Lerp(.4f, 1.3f, f)) + transform.up * Mathf.Lerp(.1f, -.6f, f) - transform.forward * .3f; Fx.Flares(transform.position + transform.right * s * 2f - transform.forward * 5f, d.normalized * Mathf.Lerp(28f, 52f, f) + Velocity * .75f); }
             OnFlareDeployed?.Invoke();
         }

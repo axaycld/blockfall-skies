@@ -49,6 +49,8 @@ namespace BlockfallSkies
         private static int _calm = -1;
         /// <summary>Reduce flashing: no lightning flash or white bursts, dimmer glow, and warnings that stay lit instead of blinking.</summary>
         public static bool Calm { get { if (_calm < 0) _calm = Story.Number("calm", 0); return _calm == 1; } set { _calm = value ? 1 : 0; Story.SetNumber("calm", _calm); } }
+        private static int _vibration = -1;
+        public static bool Vibration { get { if (_vibration < 0) _vibration = Story.Number("vibration", 1); return _vibration == 1; } set { _vibration = value ? 1 : 0; Story.SetNumber("vibration", _vibration); } }
         public static bool Shake { get => Story.Number("shake", 1) == 1; set => Story.SetNumber("shake", value ? 1 : 0); }
     }
 

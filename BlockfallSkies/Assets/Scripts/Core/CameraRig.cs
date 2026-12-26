@@ -77,7 +77,7 @@ namespace BlockfallSkies
         /// <summary>Call after starting a shot: keeps this point sharp and lets the rest go soft, as in a close-up. A longer lens blurs more.</summary>
         public void Focus(Func<Vector3> on, float lens = 60f) { _focusNew = _focusOn == null; _focusOn = on; _lens = lens; }
 
-        public void Shake(float k) => _shake = !Options.Shake ? 0f : Mathf.Min(1f, Mathf.Max(_shake, k));
+        public void Shake(float k) { Rumble.Follow(k); _shake = !Options.Shake ? 0f : Mathf.Min(1f, Mathf.Max(_shake, k)); }
 
         // -- Transitions --------------------------------------------------------------------------------
         /// <summary>Keeps the last image of the outgoing shot on screen and fades it away over the new one.</summary>
