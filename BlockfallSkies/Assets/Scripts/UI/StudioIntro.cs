@@ -5,14 +5,14 @@ using UnityEngine.UI;
 
 namespace BlockfallSkies
 {
-    /// <summary>Studio logo at launch: an ink drop lands, bursts, flows into the lettering, and floods the screen before the menu. Any key skips it.</summary>
+    /// <summary>Studio logo at launch: an ink drop lands, bursts, flows into the lettering, and floods the screen before the menu. It is silent. Any key skips it.</summary>
     public class StudioIntro : MonoBehaviour
     {
         /// <summary>True while the logo covers the screen; the music waits for it.</summary>
         public static bool Showing { get; private set; }
         public static float LoadSeconds { get; private set; }
         private const float Splat = .62f, Leave = 4.05f, Dark = 4.95f, End = 5.5f;
-        private Material _mat; private Vector3[] _home; private readonly Vector4[] _blobs = new Vector4[32]; private float _t = -1f; private int _beat; private EventSystem _events; private Texture2D _logo;
+        private Material _mat; private Vector3[] _home; private readonly Vector4[] _blobs = new Vector4[32]; private float _t = -1f; private EventSystem _events; private Texture2D _logo;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Showing = false;
 
@@ -46,8 +46,7 @@ namespace BlockfallSkies
         {
             if (_events == null && EventSystem.current != null) { _events = EventSystem.current; _events.enabled = false; }      // the menu below must not hear the key that skips
             if (_t < 0f) return; var gm = GameLoopManager.Instance; _t += Mathf.Min(Time.unscaledDeltaTime, .034f);
-            if (_t > .3f && _t < Leave && Pressed()) { _t = Leave; _beat = 3; }
-            if (_beat == 0 && _t > Splat) { _beat = 1; Sfx.Ui(Sfx.Clip.Splash, .55f, .7f); } if (_beat == 1 && _t > 1.55f) { _beat = 2; Sfx.Ui(Sfx.Clip.Whoosh, .22f, 1.3f); } if (_beat is 2 or 3 && _t > Leave) { _beat = 4; Sfx.Ui(Sfx.Clip.Whoosh, .45f, .55f); }
+            if (_t > .3f && _t < Leave && Pressed()) _t = Leave;
             if (_t >= End || gm != null && gm.State != LoopState.Briefing) { if (_events != null) _events.enabled = true; Showing = false; FindAnyObjectByType<GameMenu>()?.Refocus(); Destroy(gameObject); return; }
             Draw(Mathf.Clamp01(_t / .35f), Time.unscaledTime);
         }

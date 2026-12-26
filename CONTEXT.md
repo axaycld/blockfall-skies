@@ -11,6 +11,7 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - Jawab chhote, simple Hinglish mein, ek saaf agla kadam. Game ke andar ka text English.
 - Sab kuch blocky voxel, par asli size/scale mein. Realistic ya smooth art nahi. (Studio logo ka apna hand-drawn look rahega.)
 - Windows build sirf tab banao jab user bole.
+- Music (`Score.cs`): udaan mein 5 layers ek saath chalti hain (hawa, pulse, drums, brass, alarm); `Danger()` paas ke dushman, boss, missile, hit aur hull se tay karta hai kitni sunai dein. 3 dhun, har chapter ki apni key. Kahani ke khaas scenes `Score.Play` se Home/Grief/Finale chunte hain. Splash screen bilkul silent.
 - HUD "AI generated" jaisa nahi lagna chahiye. Kirdaaron ki awaaz nahi: AI voices (Kokoro, Chatterbox) try kiye, user ko pasand nahi aaye, hata diye. Har dialogue par sirf user ki di hui radio chatter sound (`Resources/Audio/Chatter.wav`, `Sfx.Chatter`). Roshni aur flashes naram rakho (epilepsy).
 - Cutscenes mein smooth transitions aur chalta camera, abrupt cuts nahi.
 
