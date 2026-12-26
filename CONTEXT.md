@@ -11,7 +11,7 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - Jawab chhote, simple Hinglish mein, ek saaf agla kadam. Game ke andar ka text English.
 - Sab kuch blocky voxel, par asli size/scale mein. Realistic ya smooth art nahi. (Studio logo ka apna hand-drawn look rahega.)
 - Windows build sirf tab banao jab user bole.
-- HUD "AI generated" jaisa nahi lagna chahiye. Radio blips halke rakho. Roshni aur flashes naram rakho (epilepsy).
+- HUD "AI generated" jaisa nahi lagna chahiye. Kirdaaron ki awaaz nahi: AI voices (Kokoro, Chatterbox) try kiye, user ko pasand nahi aaye, hata diye. Har dialogue par sirf halka radio shimmer (`Sfx.Shimmer`). Roshni aur flashes naram rakho (epilepsy).
 - Cutscenes mein smooth transitions aur chalta camera, abrupt cuts nahi.
 
 ## Ho chuka hai
@@ -21,7 +21,6 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 - Naya menu, block font, radar aur hull, Chapters page, studio ink intro.
 - Chapter 1 ke drones aur Chapter 2 aasaan kiye; EASY / NORMAL / HARD.
 - Settings: GRAPHICS LOW / MEDIUM / HIGH, REDUCE FLASHING.
-- Chapter 1 ki asli radio voices (47 lines, 6 characters, mood ke saath). Baaki chapters mein abhi halke blips.
 
 ## Performance (Unity editor, GTX 1650 Ti, 1080p se kam resolution)
 | | LOW | MEDIUM | HIGH |
@@ -53,6 +52,4 @@ Naye session mein sabse pehle yeh file padho. Rules `AGENTS.md` mein hain.
 ## Claude ke liye kaam ki baatein
 - `unity` CLI se khula hua editor chalta hai. Play mode ke dauraan `Assets` mein edit ya recompile mat karo. User ke Unity editors kabhi band mat karo.
 - Models: `Tools/build_models.py` (Blender 5.3). Font: `Tools/build_font.js`. Logo: `Tools/build_logo.js`.
-- Voices: `Tools/build_voices.py` (Blender ka Python, offline Kokoro + sherpa-onnx, Apache 2.0). Kaise chalana hai file ke upar likha hai. Awaaz `CAST` mein, mood `MOODS` mein, har line ka acting `DIRECTION` mein. Naya chapter: `CHAPTERS` mein file jodo. Line ka text badla to voice dobara banani hogi, warna blips bajenge.
-- Steam par AI se bani voices ka zikr karna zaroori hai.
 - Purane test scripts (`play.sh`, `r4.sh` scripted pilot, `perf.sh`) `C:/Users/aksha/AppData/Local/Temp/claude/s/707645030304/scratchpad` mein hain; temp folder hai, saaf ho sakta hai.
