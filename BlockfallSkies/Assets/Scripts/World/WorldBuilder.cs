@@ -334,7 +334,35 @@ namespace BlockfallSkies
             void B(float x, float z, float w, float d, float ht, float style) { var ctr = new Vector2(World.Hospital.x + x, World.Hospital.z + z); h.Box(ctr, w, d, y - 6f, y + ht, white, RoofGrey, .42f, style, y); Solids.Add(new Bounds(new(ctr.x, y + ht / 2f, ctr.y), new(w, ht, d))); }
             B(0, 40, 96, 22, 30, 0); B(-37, 8, 22, 46, 23, 0); B(37, 8, 22, 46, 23, 0); B(0, 24, 34, 14, 9, 2); B(0, 40, 24, 16, 41, 2);
             foreach (var (w0, h0) in new[] { (9f, 2.6f), (2.6f, 9f) }) h.Box(new(World.Hospital.x, World.Hospital.z + 31.8f), w0, .5f, y + 36f - h0 / 2f, y + 36f + h0 / 2f, new Color(1f, .05f, .03f), RoofGrey, .42f, MeshWriter.Light, y);
-            h.Build("Hospital", _facade, root);
+            Grounds(h, y); h.Build("Hospital", _facade, root);
+        }
+
+        /// <summary>Everything that makes St. Orsa's a place: more wards, a chapel, a walled forecourt with ambulances, tents and a helipad, and the village along the ridge.</summary>
+        private static void Grounds(MeshWriter h, float y)
+        {
+            Vector2 At(float x, float z) => new(World.Hospital.x + x, World.Hospital.z + z); Color stone = new(.44f, .42f, .38f), cream = new(.58f, .55f, .47f), brick = new(.36f, .2f, .15f), white = new(.66f, .66f, .63f), slate = new(.13f, .14f, .17f), tile = new(.3f, .12f, .08f), red = new(.62f, .05f, .04f), tar = new(.07f, .072f, .078f), lamp = new(1f, .78f, .45f);
+            void Part(float x, float z, float w, float d, float lo, float hi, Color c, float style = MeshWriter.Plain, bool solid = false, Color? roof = null) { h.Box(At(x, z), w, d, y + lo, y + hi, c, roof ?? c, .37f + x * .013f, style, y); if (solid) { var p = At(x, z); Solids.Add(new Bounds(new(p.x, y + hi / 2f, p.y), new(w, hi, d))); } }
+            // Wards, laundry, generator house and a chapel with a bell tower
+            Part(-84, 38, 28, 44, -6, 15, cream, 0, true, RoofGrey); Part(84, 34, 28, 52, -6, 18, brick, 0, true, RoofGrey); Part(0, 82, 70, 20, -6, 13, cream, 0, true, RoofGrey); Part(-60, 40, 22, 6, 5, 9, white, 2); Part(60, 40, 22, 6, 5, 9, white, 2); Part(88, -26, 22, 16, -6, 8, stone, MeshWriter.Warehouse, true, RoofGrey); foreach (float x in new[] { 82f, 88f, 94f }) Part(x, -26, 2.2f, 2.2f, 8, 13.5f, slate);
+            Part(-88, -22, 15, 28, -6, 9, stone, MeshWriter.Punched, true); h.Gable(At(-88, -22), 15, 28, y + 9, 7, tile, stone, .3f, false); Part(-88, -40, 8, 8, -6, 21, stone, MeshWriter.Punched, true); for (int i = 0; i < 4; i++) Part(-88, -40, 8 - i * 2, 8 - i * 2, 21 + i * 2.2f, 23.2f + i * 2.2f, tile);
+            foreach (var (x, z) in new[] { (-20f, 40f), (22f, 40f), (-37f, 0f), (37f, 14f) }) { float top = x is -20f or 22f ? 30f : 23f; Part(x, z, 7, 5, top, top + 2.6f, slate); Part(x + 6, z, 3, 3, top, top + 1.8f, stone); } Part(8, 40, .5f, .5f, 41, 52, slate); Part(8, 40, .9f, .9f, 52, 52.9f, red, MeshWriter.Light);
+            // Forecourt, drive, steps and the lit entrance
+            Part(2, -47, 116, 60, -2, .12f, tar); Part(0, 14.5f, 38, 5, -1, .5f, stone); Part(0, 11.5f, 38, 3, -1, .28f, stone); foreach (float x in new[] { -13f, 13f }) Part(x, 13, 1.2f, 1.2f, 0, 8, white); Part(0, 13, 32, 7, 8, 9, white); Part(0, 9.4f, 18, .3f, 8.15f, 8.85f, red, MeshWriter.Light); for (int i = -6; i <= 6; i++) Part(i * 8f, -31, .3f, 5, .12f, .17f, white);
+            // Wall and gate, open where the coast road comes in
+            void Wall(float x, float z, float w, float d) => Part(x, z, w, d, -8, 2.6f, stone, MeshWriter.Plain, true); Wall(-68, -92, 78, 1.6f); Wall(66, -92, 82, 1.6f); Wall(-107, 0, 1.6f, 186); Wall(107, 0, 1.6f, 186); foreach (float x in new[] { -28f, 24f }) { Part(x, -92, 4, 4, -8, 5.4f, stone, MeshWriter.Plain, true); Part(x, -92, 1.8f, 1.8f, 5.4f, 7, lamp, MeshWriter.Light); }
+            // Helipad
+            Part(74, -66, 30, 30, -3, .5f, new(.2f, .21f, .22f)); foreach (float x in new[] { -4f, 4f }) Part(74 + x, -66, 1.6f, 12, .5f, .58f, white); Part(74, -66, 8, 1.6f, .5f, .58f, white); foreach (float a in new[] { -14f, 14f }) foreach (float b in new[] { -14f, 14f }) Part(74 + a, -66 + b, .8f, .8f, .5f, 1.1f, lamp, MeshWriter.Light);
+            // Ambulances and the overflow tents
+            foreach (var (x, z) in new[] { (-46f, -33f), (-38f, -33f), (-30f, -33f), (42f, -33f), (50f, -33f) }) { Part(x, z, 2.5f, 4.6f, .75f, 3.1f, white); Part(x, z - 3.2f, 2.4f, 1.9f, .75f, 2.3f, white); Part(x, z - 3.55f, 2.2f, 1.3f, 1.5f, 2.2f, slate); Part(x, z, 2.56f, 4.62f, 1.5f, 1.85f, red); Part(x, z - 1.6f, 1.6f, .5f, 3.1f, 3.4f, red, MeshWriter.Light); foreach (float s in new[] { -1.05f, 1.05f }) foreach (float e in new[] { -2.9f, 1.4f }) Part(x + s, z + e, .5f, 1f, .12f, 1.05f, slate); }
+            for (int i = 0; i < 4; i++) { float x = -78 + i * 13f; Part(x, -72, 9, 14, -1, 2.6f, white, MeshWriter.Plain, true); h.Gable(At(x, -72), 9, 14, y + 2.6f, 2.6f, white, white, .5f, false); Part(x, -79.2f, 3, .3f, .1f, 2.2f, lamp, MeshWriter.Light); Part(x, -64.8f, 1.8f, .2f, 1.7f, 2.2f, red); Part(x, -64.8f, .5f, .2f, 1.05f, 2.85f, red); }
+            // Lamps, hedges and benches
+            foreach (var (x, z) in new[] { (-54f, -20f), (-54f, -56f), (-20f, -20f), (20f, -20f), (54f, -20f), (54f, -50f), (-14f, -76f), (30f, -76f), (-70f, 4f), (70f, 2f) }) { Part(x, z, .35f, .35f, 0, 6.4f, slate); Part(x, z, 1.1f, 1.1f, 6.4f, 7.1f, lamp, MeshWriter.Light); } foreach (float x in new[] { -44f, -29f, 29f, 44f }) { Part(x, -16.4f, 11, 1.8f, -1, 1.3f, new(.07f, .13f, .05f)); Part(x, -18.6f, 4, .9f, .4f, .7f, new(.24f, .15f, .08f)); }
+            // The village: houses along the last bends of the road and down the shoulder of the ridge
+            var rng = new System.Random(41); float R(float a, float b) => a + (float)rng.NextDouble() * (b - a); Color[] walls = { cream, stone, brick, new(.5f, .47f, .42f), new(.38f, .42f, .44f) };
+            for (float d = World.RoadLength - 980f; d < World.RoadLength - 170f; d += 34f) foreach (float s in new[] { -1f, 1f })
+            {
+                if (rng.NextDouble() < .2) continue; Vector3 p = World.RoadAt(d + R(-7f, 7f), out var f) + Vector3.Cross(Vector3.up, f) * (s * R(21f, 33f)); if (new Vector2(p.x - World.Hospital.x, p.z - World.Hospital.z).magnitude < 128f || World.Block(p.x, p.z, out _)) continue; float w = R(9f, 14f), l = R(9f, 15f), g = World.Height(p.x, p.z), t = R(4.5f, 8.5f); bool wide = rng.Next(2) == 0; Color c = walls[rng.Next(walls.Length)]; var at = new Vector2(p.x, p.z); h.Box(at, w, l, g - 9f, g + t, c, tile, R(0f, 1f), MeshWriter.Punched, g); h.Gable(at, w, l, g + t, R(3f, 4.6f), rng.Next(3) == 0 ? slate : tile, c, .4f, wide); h.Box(at + new Vector2(w * .28f, l * .22f), 1.3f, 1.3f, g + t, g + t + 5.6f, brick, brick, .4f, MeshWriter.Plain, g); Solids.Add(new Bounds(new(p.x, g + t * .5f + 1.5f, p.z), new(w, t + 3f, l)));
+            }
         }
 
         private static void Trees(Transform root)
@@ -354,6 +382,7 @@ namespace BlockfallSkies
                 if (nearRoad || (new Vector2(x, z) - new Vector2(World.Hospital.x, World.Hospital.z)).sqrMagnitude < 14000f) continue;
                 int kind = h > 60f || Chance(.3f) ? 0 : 1; for (int g = 0; g < 3; g++) { float gx = x + R(-16f, 16f), gz = z + R(-16f, 16f), gh = World.Height(gx, gz); if (gh > 4f) Add(kind, gx, gz, gh); }
             }
+            foreach (var (x, z) in new[] { (-98f, -84f), (-98f, 8f), (-98f, 70f), (-70f, 74f), (-52f, 78f), (52f, 78f), (70f, 74f), (98f, 72f), (98f, 4f), (98f, -46f), (98f, -84f), (48f, -84f), (36f, -84f), (-64f, -8f), (-72f, -48f), (62f, -8f), (-34f, -86f), (52f, -66f), (-20f, 104f), (24f, 106f), (-60f, 104f), (62f, 102f) }) Add(1, World.Hospital.x + x, World.Hospital.z + z, World.Height(World.Hospital.x + x, World.Hospital.z + z));
             for (int i = -21; i < 21; i++) for (int j = 6; j < 45; j++) for (int k = 0; k < 2; k++) { float x = i * PitchX + (i % 4 == 0 ? 15f : 9.5f), z = (j + R(.2f, .8f)) * PitchZ; if (World.Urban(x, z) > .95f) Add(1, x, z, World.CityY); }
             _groves = root; _spare = new(); foreach (var (key, list) in chunks) if (key.Item1 < 2) Plant(root, kinds[key.Item1], list); else _spare.Add((kinds[key.Item1 - 2], list)); _more.Clear();
         }

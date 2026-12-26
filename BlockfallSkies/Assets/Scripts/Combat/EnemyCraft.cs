@@ -77,7 +77,7 @@ namespace BlockfallSkies
                 case CraftKind.Node: _body.Rotate(0f, 22f * dt, 0f, Space.Self); _glass.sharedMaterial = Models.Mat(Armoured ? "EmRed" : !Options.Calm && Mathf.Repeat(Time.time, 1.2f) < .5f ? "EmWhite" : "EmCyan"); break;
                 case CraftKind.Lifeboat: case CraftKind.Contact:
                     if (Destination.HasValue) { Vector3 d = Destination.Value - transform.position; if (d.sqrMagnitude > 400f) transform.rotation = Quaternion.LookRotation(d); transform.position += transform.forward * (_speed * Cruise * dt); }
-                    if (Weaves && dist < 1500f) _body.localRotation = Quaternion.Euler(0f, 0f, 38f * Mathf.Sin(Time.time * 3.2f + Home.x)) * _bodyBase; break;
+                    if (Weaves && dist < 7000f) _body.localRotation = Quaternion.Euler(0f, 0f, 58f * Mathf.Sin(Time.time * 2.5f + Home.x)) * _bodyBase; break;
                 case CraftKind.Balloon: transform.position = Home + new Vector3(Mathf.Sin(Time.time * .3f + Home.x) * 6f, Mathf.Sin(Time.time * .45f + Home.z) * 4f, 0f); break;
                 case CraftKind.AaTurret: case CraftKind.ShipPart:
                     if (dist < 2600f) { var flat = Vector3.ProjectOnPlane(to, transform.parent != null ? transform.parent.up : Vector3.up); if (flat.sqrMagnitude > 1f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat), 60f * dt); }

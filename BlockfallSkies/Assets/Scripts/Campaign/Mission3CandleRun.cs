@@ -7,7 +7,7 @@ namespace BlockfallSkies
     public class Mission3CandleRun : MissionBase
     {
         private class Tanker { public GameObject Go; public float Dist; public int Hp = 4; public bool Ok => Hp > 0; }
-        private readonly List<Tanker> _trucks = new(); private GameObject _ship, _carrier; private int _flares, _boss; private float _attack; private int[] _savedHp; private float[] _savedDist;
+        private readonly List<Tanker> _trucks = new(); private GameObject _ship, _carrier; private Vector3 _out; private float _fall, _boom, _hit; private int _flares, _boss; private float _attack; private int[] _savedHp; private float[] _savedDist;
         private int Saved { get { int n = 0; foreach (var t in _trucks) if (t.Ok) n++; return n; } }
         private static Vector3 Up(float dist, float side, float up) { Vector3 p = World.RoadAt(dist, out var f) + Vector3.Cross(Vector3.up, f) * side; p.y = Mathf.Max(p.y, World.Surface(p)) + up; return p; }
         private static Vector3 Ground(float dist, float side) => Up(dist, side, -.3f);
@@ -23,7 +23,8 @@ namespace BlockfallSkies
 
         private void Convoy(int[] hp, float[] dist)
         {
-            foreach (var t in _trucks) if (t.Go != null) Destroy(t.Go); _trucks.Clear(); for (int i = 0; i < 4; i++) { var g = Models.Spawn("Fuel_Truck"); g.name = $"FuelTruck_{i + 1}"; var l = new GameObject("Headlights").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new Vector3(0f, 1.6f, 5.4f); l.transform.localRotation = Quaternion.Euler(6f, 0f, 0f); l.type = LightType.Spot; l.spotAngle = 60f; l.range = 70f; l.intensity = 1500f; l.color = new Color(1f, .85f, .6f); var t = new Tanker { Go = g, Hp = hp[i], Dist = dist[i] }; g.SetActive(t.Ok); _trucks.Add(t); } Drive(0f, 0f);
+            foreach (var t in _trucks) if (t.Go != null) Destroy(t.Go); _trucks.Clear(); for (int i = 0; i < 4; i++) { var g = Models.Spawn("Fuel_Truck"); g.name = $"FuelTruck_{i + 1}"; var l = new GameObject("Headlights").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new Vector3(0f, 1.3f, 5.6f); l.transform.localRotation = Quaternion.Euler(17f, 0f, 0f); l.type = LightType.Spot; l.spotAngle = 74f; l.innerSpotAngle = 8f; l.range = 24f; l.intensity = 70f; l.color = new Color(1f, .74f, .44f);      // headlights taped down to slits: just enough road to follow
+                var t = new Tanker { Go = g, Hp = hp[i], Dist = dist[i] }; g.SetActive(t.Ok); _trucks.Add(t); } Drive(0f, 0f);
         }
 
         private void Flare() { if (Active && Seq.BeatIndex == 1 && _flares < 6) { _flares++; } }
@@ -46,7 +47,7 @@ namespace BlockfallSkies
         protected override void Tick()
         {
             float t = Seq.BeatElapsed, len = World.RoadLength, bridge = World.BridgeStart; int b = Seq.BeatIndex, left = Alive();
-            if (b is >= 1 and <= 6) Drive(b == 1 ? (_flares >= 2 ? 9f : 0f) : 17f, b == 1 ? 520f : b == 2 ? bridge - 60f : b == 3 ? bridge - 25f : b == 4 ? len - 420f : b == 5 ? len - 160f : len - 20f);
+            if (b is >= 1 and <= 7) Drive(b == 1 ? (_flares >= 2 ? 9f : 0f) : 17f, b == 1 ? 520f : b == 2 ? bridge - 60f : b == 3 ? bridge - 25f : b == 4 ? len - 420f : b == 5 ? len - 160f : b == 7 ? len - 160f : len - 20f);
             if (b is >= 2 and <= 5 && left > 0 && (_attack -= Time.deltaTime) <= 0f) { _attack = 21f; HitTruck(); if (!Active) return; }
             switch (b)
             {
@@ -65,8 +66,13 @@ namespace BlockfallSkies
                     Seq.SetObjective($"Clear the ridge road {12 - left}/12   |   TRUCKS {Saved}/4"); if (left > 0) break; Gm.PlayerPlane.Repair(5f); Save(5); Boss(1); _attack = 30f; Seq.SetBeat(5, MissionMode.Combat, ""); Radio.ClearAndPlay(SpeakerId.Anvil, "Heavy Korrin siege gunship blocking the hospital! Strip its four turrets!", 4.4f); break;
                 case 5: BossFight(left); break;
                 case 6:
-                    if (Step == 0 && t >= 7.6f) { Step = 1; Carrier(); } if (_carrier != null) _carrier.transform.position += Vector3.up * (16f * Time.deltaTime);
-                    if (t >= 19f) Complete($"CHAPTER 3 COMPLETE: CANDLE RUN\nTrucks saved: {Saved}/4\nA colossal Korrin carrier awaits in Chapter 4."); break;
+                    if (Step == 0 && t >= 9.4f) { Step = 1; Carrier(); }
+                    if (Step == 1 && t >= 17.2f) { Step = 2; Vector3 h = World.Hospital; Cam.Move(h + new Vector3(-215f, 78f, 205f), h + new Vector3(-190f, 66f, 180f), h + new Vector3(90f, 400f, 560f), h + new Vector3(60f, 350f, 520f), 6.4f, 62f, 56f, Wipe.Dissolve, 1.2f); }
+                    if (Step == 2 && t >= 19f) { Step = 3; Atmosphere.Instance.SetBlackout(1f); Radio.ClearAndPlay(SpeakerId.Child, "Nurse Mara... the clicking stopped again.", 3.4f); }
+                    if (Step == 3 && t >= 23.4f) { Step = 4; Vector3 h = World.Hospital; Cam.Move(h + new Vector3(-215f, 66f, -600f), h + new Vector3(-190f, 58f, -560f), h + new Vector3(20f, 130f, 100f), h + new Vector3(20f, 150f, 100f), 8f, 38f, 35f, Wipe.Dissolve, 1.3f); }
+                    if (Step == 4 && t >= 25.6f) { Step = 5; Radio.ClearAndPlay(SpeakerId.Pip, "I do not have a name for that one.", 3.6f); }
+                    if (t >= 31f) Complete($"CHAPTER 3 COMPLETE: CANDLE RUN\nTrucks saved: {Saved}/4\nA colossal Korrin carrier awaits in Chapter 4."); break;
+                case 7: GunshipFalls(t); break;
             }
         }
 
@@ -103,13 +109,35 @@ namespace BlockfallSkies
         {
             float w = Time.time * .09f; _ship.transform.position = World.Hospital + new Vector3(Mathf.Cos(w) * 300f, 320f + Mathf.Sin(w * 3f) * 12f, Mathf.Sin(w) * 300f - 60f); _ship.transform.rotation = Quaternion.LookRotation(new Vector3(-Mathf.Sin(w), 0f, Mathf.Cos(w))); int total = _boss == 1 ? 4 : _boss == 2 ? 2 : 1; string what = _boss == 1 ? "turrets" : _boss == 2 ? "lift engines" : "exposed core"; Seq.SetObjective($"Siege gunship {_boss}/3: destroy the {what} {total - left}/{total}   |   TRUCKS {Saved}/4"); if (left > 0) return;
             if (_boss < 3) { Boss(_boss + 1); Radio.ClearAndPlay(SpeakerId.Pip, _boss == 2 ? "Turrets down! It is hanging on its lift engines. Knock them out!" : "Engines blown, core exposed! Destroy the gunship core before it rebuilds!", 4.2f); return; }
-            for (int i = 0; i < 7; i++) Fx.Explosion(_ship.transform.TransformPoint(0f, Random.Range(-10f, 14f), (i - 3) * 26f), Random.Range(20f, 36f), default, i % 3 == 0); Destroy(_ship); Gm.Shake(.8f); Missile.ClearAll(); Step = 0; for (int i = 0; i < 4; i++) _trucks[i].Dist = Mathf.Max(_trucks[i].Dist, World.RoadLength - 170f - i * 32f);
-            Atmosphere.Instance.SetBlackout(.27f); Cam.Move(World.Hospital + new Vector3(-250f, 85f, -270f), World.Hospital + new Vector3(-130f, 34f, -175f), World.Hospital + new Vector3(0f, 10f, 20f), World.Hospital + new Vector3(0f, 20f, 20f), 8f, 56f, 42f, Wipe.Black); Seq.SetBeat(6, MissionMode.Cutscene, "ST. ORSA'S SAVED"); Radio.ClearAndPlay(SpeakerId.Driver, "Trucks are inside the courtyard! Hospital power is back online!", 3.8f); Radio.Enqueue(SpeakerId.Child, "The clicking came back! Nurse Mara, why are you crying? It's GOOD!", 3.6f); Radio.Enqueue(SpeakerId.Pip, "Wait... Varga, that gunship's broken plates are pulling back together mid-air! And something colossal is rising behind the ridge!", 5.2f); Radio.Enqueue(SpeakerId.Pip, "I do not have a name for that one.", 3.6f);
+            // The core is gone: stay with her all the way down
+            Missile.ClearAll(); Step = 0; _fall = _boom = 0f; _hit = -1f; _out = Vector3.ProjectOnPlane(_ship.transform.position - World.Hospital, Vector3.up).normalized; Seq.SetBeat(7, MissionMode.Cutscene, ""); Score.Play(Mood.Silence); Gm.Shake(1f);
+            Vector3 c = _ship.transform.TransformPoint(0f, 13f, -21f); Fx.Energy(c, 70f); Fx.Explosion(c, 60f); for (int i = 0; i < 5; i++) Fx.Burning(_ship.transform.TransformPoint(Random.Range(-12f, 12f), 10f, (i - 2) * 38f), 15f, 60f, _ship.transform);
+            Cam.Orbit(_ship.transform, new Vector3(74f, 300f, -40f), new Vector3(52f, 250f, -10f), 6f, 50f, 44f); Radio.ClearAndPlay(SpeakerId.Pip, "Core is gone! She's breaking up! Kite, you broke her!", 3.6f); Radio.Enqueue(SpeakerId.Anvil, "Not on the hospital. Not on the hospital, you big ugly thing. Go left. Go LEFT!", 4.4f);
         }
 
+        private void GunshipFalls(float t)
+        {
+            float dt = Time.deltaTime; Transform s = _ship.transform;
+            if (_hit < 0f)
+            {
+                if ((_boom -= dt) <= 0f) { _boom = Random.Range(.14f, .38f); Vector3 p = s.TransformPoint(Random.Range(-20f, 20f), Random.Range(-14f, 34f), Random.Range(-95f, 95f)); Fx.Explosion(p, Random.Range(16f, 38f), Vector3.down * _fall * .6f); Fx.Blocks(p, 16, 3.4f, Vector3.down * _fall * .7f, Random.value < .3f ? new Color(.45f, .1f, .08f) : new Color(.2f, .21f, .24f), 46f); Gm.Shake(.25f); }
+                if (Random.value < 24f * dt) Fx.Smoke(s.TransformPoint(Random.Range(-14f, 14f), 20f, Random.Range(-80f, 80f)), Vector3.up * 14f, 30f, 4.5f, new Color(.07f, .07f, .08f, .8f));
+                if (t > 1.8f) _fall = Mathf.Min(95f, _fall + 17f * dt); s.position += (_out * Mathf.Min(64f, 10f + t * 13f) + Vector3.down * _fall) * dt; s.rotation = Quaternion.RotateTowards(s.rotation, Quaternion.Euler(24f, s.eulerAngles.y, 34f), Mathf.Min(7f, t * 1.4f) * dt);
+                if (Step == 0 && t >= 5.2f) { Step = 1; Cam.Ride(s, new Vector3(285f, 30f, 120f), new Vector3(330f, 95f, 70f), s, 9f, 1f, 56f, 50f, Wipe.Dissolve, 1f); }
+                if (s.position.y - 34f > World.Surface(s.position) && t < 14f) return;
+                _hit = t; Vector3 g = s.position; g.y = World.Surface(g); s.position = g + Vector3.down * 6f; Sfx.Ui(Sfx.Clip.Explosion, 1f, .5f); Sfx.Ui(Sfx.Clip.Crumble, 1f, .6f); Gm.Shake(1f); Fx.Energy(g + Vector3.up * 20f, 110f); Fx.Explosion(g + Vector3.up * 24f, 125f); for (int i = 0; i < 9; i++) { Vector3 p = s.TransformPoint(0f, 0f, (i - 4) * 26f); Fx.Explosion(p, Random.Range(45f, 80f), default, i % 3 == 0); Fx.Burning(p, 26f, 60f); Fx.Blocks(p, 40, 6f, Vector3.up * 40f, new Color(.2f, .21f, .24f), 85f); }
+                Radio.ClearAndPlay(SpeakerId.Anvil, "...Good girl. Right in the ditch.", 3f); return;
+            }
+            if (Random.value < 5f * dt) Fx.Explosion(s.TransformPoint(Random.Range(-20f, 20f), 10f, Random.Range(-90f, 90f)), Random.Range(14f, 34f)); if (t < _hit + 3.8f) return;
+            Step = 0; for (int i = 0; i < 4; i++) _trucks[i].Dist = Mathf.Max(_trucks[i].Dist, World.RoadLength - 170f - i * 32f); foreach (var (x, z, yaw, coat, lamp) in new[] { (-22f, -52f, 10f, "#D8D8D2", true), (-20.6f, -52.4f, 350f, "#8FB0C8", false), (-14f, -49f, 20f, "#D8D8D2", false), (-6f, -44f, 340f, "#D8D8D2", true), (-31f, -47f, 30f, "#6A4B2C", false) }) { var p = Figure.Spawn(World.Hospital + new Vector3(x, .1f, z), yaw, coat, "#2A1C14", "#C49A7C", lamp); if (coat == "#8FB0C8") p.transform.localScale *= .66f; Props.Add(p); }
+            Atmosphere.Instance.SetBlackout(.27f); Cam.Move(World.Hospital + new Vector3(-190f, 66f, -240f), World.Hospital + new Vector3(-120f, 34f, -170f), World.Hospital + new Vector3(0f, 10f, 0f), World.Hospital + new Vector3(0f, 18f, 10f), 9f, 54f, 44f, Wipe.Black); Seq.SetBeat(6, MissionMode.Cutscene, "ST. ORSA'S SAVED"); Score.Play(Mood.Home); Radio.ClearAndPlay(SpeakerId.Driver, "Trucks are inside the courtyard! Hospital power is back online!", 3.8f); Radio.Enqueue(SpeakerId.Child, "The clicking came back! Nurse Mara, why are you crying? It's GOOD!", 3.9f);
+        }
+
+        /// <summary>Something comes down through the cloud over the ridge, slowly, and keeps coming.</summary>
         private void Carrier()
         {
-            _carrier = Models.Spawn("Korrin_Carrier", null, Livery.Korrin); _carrier.transform.SetPositionAndRotation(World.Hospital + new Vector3(500f, 330f, 1150f), Quaternion.Euler(0f, 215f, 0f)); var l = new GameObject("CoreLight").AddComponent<Light>(); l.transform.SetParent(_carrier.transform, false); l.type = LightType.Point; l.color = new Color(.35f, .8f, 1f); l.range = 500f; l.intensity = 60000f; Cam.Move(World.Hospital + new Vector3(-240f, 40f, -330f), World.Hospital + new Vector3(-170f, 30f, -250f), World.Hospital + new Vector3(150f, 40f, 500f), World.Hospital + new Vector3(420f, 430f, 1100f), 9f, 46f, 56f, Wipe.Dissolve, 1.4f); Fx.Glow(_carrier.transform.position, 700f, 1.2f, new Color(.35f, .75f, 1f, .6f));
+            Vector3 h = World.Hospital; Atmosphere.Instance.SetStorm(true); Fx.Rain = false; Clouds.Deck(h.y + 540f); Score.Play(Mood.Silence); _carrier = Models.Spawn("Korrin_Carrier", null, Livery.Korrin); _carrier.transform.SetPositionAndRotation(h + new Vector3(250f, 680f, 780f), Quaternion.Euler(4f, 215f, 0f)); Dread.On(_carrier, h.y + 540f, new Vector3(-6f, -20f, -13f));
+            Cam.Move(h + new Vector3(-27f, 2.2f, -66f), h + new Vector3(-25f, 1.8f, -61f), h + new Vector3(10f, 60f, 60f), h + new Vector3(25f, 92f, 90f), 8f, 60f, 56f, Wipe.Black, 1.6f); Radio.ClearAndPlay(SpeakerId.Pip, "Commander, the cloud over the ridge is glowing. That is not weather.", 4.2f); Radio.Enqueue(SpeakerId.Varga, "...Everyone get inside.", 2.8f);
         }
 
         public override void CollectMarkers(List<Marker> m) { for (int i = 0; i < _trucks.Count; i++) if (_trucks[i].Ok) m.Add(new Marker(_trucks[i].Go.transform.position + Vector3.up * 4f, Palette.EngineGlow, i == 0 ? "CONVOY" : "")); if (Seq.BeatIndex >= 1) m.Add(new Marker(World.Hospital + Vector3.up * 40f, new Color(.6f, 1f, .7f), "ST. ORSA'S")); }

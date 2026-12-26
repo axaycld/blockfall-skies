@@ -34,6 +34,7 @@ namespace BlockfallSkies
             var tm = p.Add<Tonemapping>(true); tm.mode.value = TonemappingMode.ACES;
             _bloom = p.Add<Bloom>(true); _bloom.threshold.value = 1f; _bloom.scatter.value = .66f; _bloom.highQualityFiltering.value = false;
             _grade = p.Add<ColorAdjustments>(true);
+            _lens = p.Add<DepthOfField>(true); _lens.mode.value = DepthOfFieldMode.Off; _lens.aperture.value = 2.4f;
             var vg = p.Add<Vignette>(true); vg.intensity.value = .3f; vg.smoothness.value = .5f;
             var split = p.Add<SplitToning>(true); split.shadows.value = new Color(.45f, .50f, .56f); split.highlights.value = new Color(.55f, .51f, .45f); split.balance.value = 0f;      // cool shade, warm light
         }
@@ -79,6 +80,10 @@ namespace BlockfallSkies
         {
             _storm = on; Fx.Rain = on; Clouds.SetStorm(on); _nextBolt = 2f; Shader.SetGlobalVector("_AtParams", on ? new Vector4(1.15f, 0f, _params.z * 1.5f, _params.w) : _params);
         }
+
+        private DepthOfField _lens; private float _focus;
+        /// <summary>Close-up lens: sharp at this distance and soft beyond it. Zero keeps everything sharp.</summary>
+        public void Focus(float metres, float lens, bool cut) { if (metres <= 0f) { _lens.mode.value = DepthOfFieldMode.Off; return; } _focus = cut ? metres : Mathf.Lerp(_focus, metres, 1f - Mathf.Exp(-3f * Time.deltaTime)); _lens.mode.value = DepthOfFieldMode.Bokeh; _lens.focusDistance.value = _focus; _lens.focalLength.value = lens; }
 
         private float _glow = .3f;
         private void Lightning()

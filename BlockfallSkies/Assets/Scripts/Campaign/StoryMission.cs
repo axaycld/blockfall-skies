@@ -107,7 +107,7 @@ namespace BlockfallSkies
         {
             var g = new GameObject("Person"); g.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f)); void Part(string hex, Vector3 p, Vector3 s) => Models.AddMesh(g.transform, "Part", Cube, Flat(hex), p, s, true);
             foreach (float s in new[] { -1f, 1f }) { Part("#2A2E36", new(s * .13f, .42f, 0f), new(.2f, .84f, .24f)); Part("#15171A", new(s * .13f, .07f, .05f), new(.22f, .14f, .36f)); Part(coat, new(s * .37f, 1.12f, .02f), new(.16f, .62f, .2f)); Part(skin, new(s * .37f, .76f, .02f), new(.14f, .12f, .16f)); }
-            Part(coat, new(0f, 1.16f, 0f), new(.56f, .66f, .34f)); Part("#D8D2C4", new(0f, 1.46f, .02f), new(.4f, .1f, .36f)); Part(skin, new(0f, 1.66f, 0f), new(.36f, .36f, .34f)); Part(hair, new(0f, 1.82f, -.01f), new(.4f, .14f, .42f)); foreach (float s in new[] { -.08f, .08f }) Part("#120E0C", new(s, 1.68f, .17f), new(.06f, .08f, .02f)); Part(hair, new(0f, 1.68f, -.18f), new(.4f, .3f, .08f));
+            Part(coat, new(0f, 1.16f, 0f), new(.56f, .66f, .34f)); Part("#D8D2C4", new(0f, 1.46f, .02f), new(.4f, .1f, .36f)); Part(skin, new(0f, 1.66f, 0f), new(.36f, .36f, .34f)); Part(hair, new(0f, 1.82f, -.01f), new(.4f, .14f, .42f)); foreach (float s in new[] { -.08f, .08f }) Part("#120E0C", new(s, 1.68f, .17f), new(.06f, .08f, .02f)); Part(hair, new(0f, 1.67f, -.17f), new(.38f, .3f, .08f));
             if (lamp) { var l = Lantern(g.transform.TransformPoint(.46f, .3f, .22f)); l.transform.SetParent(g.transform, true); var glow = l.GetComponentInChildren<Light>(); glow.transform.position = g.transform.TransformPoint(.7f, 1.5f, 2.2f); glow.intensity = 9f; } return g;
         }
 
@@ -115,6 +115,40 @@ namespace BlockfallSkies
         {
             var g = new GameObject("Lantern"); g.transform.position = pos; Models.AddMesh(g.transform, "Base", Cube, Models.Mat("Dark"), new(0f, .06f, 0f), new(.34f, .12f, .34f), true); Models.AddMesh(g.transform, "Glass", Cube, Models.Mat("EmWarm"), new(0f, .3f, 0f), new(.24f, .36f, .24f)); Models.AddMesh(g.transform, "Cap", Cube, Models.Mat("Dark"), new(0f, .53f, 0f), new(.36f, .1f, .36f), true);
             var l = new GameObject("Glow").AddComponent<Light>(); l.transform.SetParent(g.transform, false); l.transform.localPosition = new(0f, 4.2f, 0f); l.type = LightType.Point; l.range = 26f; l.intensity = 34f; l.color = new Color(1f, .72f, .38f); return g;
+        }
+    }
+
+    /// <summary>Small signs of life for a figure: it breathes, shifts its weight, looks about, and can wave.</summary>
+    public class Life : MonoBehaviour
+    {
+        public Transform Head, Arm; public bool Wave; public Vector2 Gaze; private Vector3 _home; private float _seed, _wave; private Vector2 _gaze;
+        private void Start() { _home = transform.position; _seed = Random.value * 50f; }
+        private void Update()
+        {
+            float t = Time.time + _seed, dt = Time.deltaTime; _wave = Mathf.MoveTowards(_wave, Wave ? 1f : 0f, 2.4f * dt); float up = Mathf.SmoothStep(0f, 1f, _wave); transform.position = _home + Vector3.up * (up * .07f * Mathf.Abs(Mathf.Sin(t * 5.2f)) + .008f * Mathf.Sin(t * 1.9f));
+            _gaze = Vector2.Lerp(_gaze, Gaze, 1f - Mathf.Exp(-2f * dt)); if (Head != null) Head.localRotation = Quaternion.Euler(_gaze.y + 3f * Mathf.Sin(t * .7f), _gaze.x + 6f * Mathf.Sin(t * .43f), 2f * Mathf.Sin(t * .9f)); if (Arm != null) Arm.localRotation = Quaternion.Euler(0f, 0f, -up * (152f + 24f * Mathf.Sin(t * 10.4f)));
+        }
+    }
+
+    /// <summary>Makes a capital ship something to fear: red light under the hull, searchlights, a rumble, and cloud torn off it as it comes through the deck.</summary>
+    public class Dread : MonoBehaviour
+    {
+        public float Deck; public Vector3 Drift; private readonly List<Transform> _beams = new(); private float _rumble, _flash, _puff;
+        public static Dread On(GameObject ship, float deck, Vector3 drift)
+        {
+            var d = ship.AddComponent<Dread>(); d.Deck = deck; d.Drift = drift; foreach (float z in new[] { -230f, -80f, 80f, 230f }) { var l = new GameObject("Underlight").AddComponent<Light>(); l.transform.SetParent(ship.transform, false); l.transform.localPosition = new Vector3(0f, -95f, z); l.type = LightType.Point; l.color = new Color(1f, .16f, .07f); l.range = 330f; l.intensity = 26000f; }
+            foreach (var (x, z) in new[] { (-50f, 210f), (50f, 210f), (0f, 40f), (-50f, -150f), (50f, -150f) })
+            {
+                var p = new GameObject("Searchlight").transform; p.SetParent(ship.transform, false); p.localPosition = new Vector3(x, -38f, z); Models.AddMesh(p, "Beam", Models.Tube(true, 34f, 4f), Models.FxMat(5, true, new Color(1f, .42f, .26f, .5f)), new Vector3(0f, -520f, 0f), new Vector3(1f, 520f, 1f)); Models.AddMesh(p, "Lamp", Resources.GetBuiltinResource<Mesh>("Cube.fbx"), Models.Mat("EmRed"), Vector3.zero, new Vector3(11f, 6f, 11f)); d._beams.Add(p);
+            }
+            return d;
+        }
+        private void Update()
+        {
+            float dt = Time.deltaTime, t = Time.time; if (dt <= 0f) return; transform.position += Drift * dt; for (int i = 0; i < _beams.Count; i++) _beams[i].localRotation = Quaternion.Euler(20f * Mathf.Sin(t * .31f + i * 1.9f), 0f, 24f * Mathf.Sin(t * .24f + i * 2.7f));
+            if ((_rumble -= dt) <= 0f) { _rumble = Random.Range(2.2f, 3.4f); Sfx.Ui(Sfx.Clip.FarBoom, .55f, Random.Range(.42f, .55f)); GameLoopManager.Instance.Shake(.32f); } if (Deck <= 0f) return;
+            float keel = transform.position.y - 44f, top = transform.position.y + 170f; if (keel > Deck - 190f && (_flash -= dt) <= 0f) { _flash = Random.Range(.25f, .8f); Vector3 p = transform.TransformPoint(Random.Range(-90f, 90f), 0f, Random.Range(-280f, 280f)); p.y = Deck - 70f; Fx.Glow(p, Random.Range(280f, 460f), .9f, new Color(1f, .14f, .05f, .34f)); }
+            if (keel > Deck || top < Deck) return; for (_puff += 26f * dt; _puff >= 1f; _puff -= 1f) { float side = Random.value < .5f ? -1f : 1f; Vector3 o = transform.TransformDirection(new Vector3(side, 0f, 0f)), p = transform.TransformPoint(side * Random.Range(30f, 108f), 0f, Random.Range(-320f, 320f)); p.y = Deck - Random.Range(30f, 90f); Fx.Smoke(p, o * 14f + Vector3.down * 16f, Random.Range(50f, 95f), Random.Range(3f, 5f), new Color(.34f, .36f, .42f, .5f)); }
         }
     }
 

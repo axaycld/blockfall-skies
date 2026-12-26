@@ -7,8 +7,8 @@ namespace BlockfallSkies
     /// <summary>Chapter 7: the lost squadron comes home. It is not the squadron.</summary>
     public class Mission7FriendlyVoices : StoryMission
     {
-        private const int Waves = 4; private static readonly Vector3 Gather = new(500f, 640f, -1700f), Plant = new(1500f, 170f, 700f), Splash = new(900f, 0f, -300f), Quay = new(1300f, 0f, 420f);
-        private readonly List<EnemyCraft> _wing = new(); private int _wave, _hits, _wrong, _home; private float _next, _boatHp, _tick; private GameObject _boat;
+        private const int Waves = 3; private static readonly Vector3 Gather = new(500f, 640f, -1700f), Plant = new(1500f, 170f, 700f), Splash = new(900f, 0f, -300f), Quay = new(1300f, 0f, 420f);
+        private readonly List<EnemyCraft> _wing = new(); private int _wave, _hits, _wrong, _home; private float _next, _boatHp, _tick, _waveAt; private int _told; private readonly Dictionary<EnemyCraft, float> _seen = new(); private GameObject _boat;
 
         protected override void Dress() { Atmosphere.Instance.Set(TimeOfDay.Night); Atmosphere.Instance.SetBlackout(1f, true); Citadels(1f); _wing.Clear(); Fly(new Vector3(900f, 480f, 900f), 190f); AddWingmen(("Anvil", new Vector3(-48f, 6f, -40f))); }
 
@@ -22,9 +22,9 @@ namespace BlockfallSkies
                     float t = Talk((Pip, "Commander, contacts from the south. A lot of contacts. They are squawking Valmoran codes."), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home."), (Varga, "...Say again. Valkyrie Lead, say again."), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home."), (Varga, "Forty-one. It is all forty-one of them. Turn on every light we have. Turn on everything!"), (Pip, "Is she crying? Commander, are you crying?"), (Varga, "Kite, Anvil, go up and bring them in. Please."));
                     On(1, () => Cam.Ride(_wing[0].transform, new Vector3(60f, 14f, 90f), new Vector3(24f, 8f, 60f), _wing[2].transform, 8f, .6f, 50f, 42f)); On(4, () => Cam.Move(new Vector3(60f, 12f, -1560f), new Vector3(40f, 9f, -1530f), new Vector3(27f, 7f, -1500f), new Vector3(10f, 40f, -1400f), 7f)); On(5, () => Cam.Orbit(Ptf, new Vector3(150f, 36f, 6f), new Vector3(200f, 26f, 7f), 6f)); Cue(t, () => Go(1, true)); break;
                 }
-                case 1: Fly(new Vector3(700f, 480f, 1500f), 190f); Formation(); Unarmed("Fly out to meet Valkyrie Wing"); Score.Play(Mood.Home); Talk((Anvil, "Forty-one stubborn idiots. First round is on me. Every round is on me."), (Pip, "Valkyrie Lead, welcome home! Rock your wings so the harbour can see you!"), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home.")); break;
+                case 1: Fly(new Vector3(850f, 560f, 2500f), 185f); Formation(); Unarmed("Fly out to meet Valkyrie Wing"); Score.Play(Mood.Home); Talk((Anvil, "Forty-one stubborn idiots. First round is on me. Every round is on me."), (Pip, "Valkyrie Lead, welcome home! Rock your wings so the harbour can see you!"), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home.")); break;
                 case 2: { ClearTargets(); _wing.Clear(); Fight(""); Pack(CraftKind.Mimic, "VALKYRIE", 7, Ahead(1100f, 0f, 60f), 260f, 34f, 800f); foreach (var e in Gm.Targets) e.Home = new Vector3(700f, 480f, -500f); TargetsReady(); Talk((Pip, "They're shooting! Why are they shooting?!"), (Valkyrie, "We're home. We're home. We're home."), (Anvil, "There is nobody in the cockpit. Kite, I looked right in. There is nobody in there."), (Varga, "It ate them. It ate my pilots, and it kept their voices.")); break; }
-                case 3: ClearTargets(); _wave = _hits = _wrong = _home = 0; _next = 7f; Fight(""); Talk((Pip, "More coming for the generator ship! But some of these are real. The harbour patrol is up there too!"), (Noor, "Kite! The bad ones don't rock their wings! I'm watching from the roof! The real ones wobble when they see you!")); break;
+                case 3: ClearTargets(); _wave = _hits = _wrong = _home = _told = 0; _seen.Clear(); _next = 11f; Fight(""); Talk((Pip, "More coming for the generator ship! But some of these are real. The harbour patrol is up there too!"), (Noor, "Kite! The bad ones don't rock their wings! I'm watching from the roof! The real ones wobble when they see you!"), (Varga, "Look first, Kite. Put your nose on each one and watch the wings. You have time.")); break;
                 case 4:
                 {
                     Cut("ONE MORE VOICE"); ClearTargets(); var a = Mate("Anvil"); if (a != null) Destroy(a.gameObject); var jet = Prop("Squadron_Fighter", Ahead(130f, -30f, 5f), Ptf.eulerAngles.y, Livery.Valmora); var fake = Prop("Squadron_Fighter", Ahead(-170f, -30f, 22f), Ptf.eulerAngles.y, Livery.Valmora); _jet = jet; _fake = fake; KeyLight(jet.transform); KeyLight(fake.transform); Score.Play(Mood.Silence); Cam.Ride(jet.transform, new Vector3(-14f, 4f, 28f), new Vector3(-7f, 3f, 18f), jet.transform, 10f, 1f, 50f, 42f);
@@ -68,9 +68,9 @@ namespace BlockfallSkies
             switch (beat)
             {
                 case 1:
-                    if (_wing.Count == 0 || Vector3.Distance(Ptf.position, _wing[0].transform.position) > 900f || Step > 0) break; Step = 1; Score.Play(Mood.Silence); float e = Talk((Pip, "Valkyrie Lead, rock your wings, please."), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home."), (Noor, "Kite? They're not rocking their wings.")); Cue(e, () => Go(2, true)); break;
+                    if (_wing.Count == 0 || Vector3.Distance(Ptf.position, _wing[0].transform.position) > 1200f || Step > 0) break; Step = 1; Score.Play(Mood.Silence); float e = Talk((Pip, "Valkyrie Lead, rock your wings, please."), (Valkyrie, "Highway Nine, this is Valkyrie Lead. We're home."), (Noor, "Kite? They're not rocking their wings.")); Cue(e, () => Go(2, true)); break;
                 case 2: Seq.SetObjective($"Destroy the copies   |   {left} left"); if (left == 0) Go(3, true); break;
-                case 3: Sort(dt); break;
+                case 3: Sort(dt); Scope(Beat == 3); break;
                 case 4:
                     if (_chute != null && _chute.transform.position.y > 3f) { _chute.transform.position += Vector3.down * (8.5f * dt); _chute.transform.rotation = Quaternion.Euler(6f * Mathf.Sin(Time.time), 20f, 5f * Mathf.Cos(Time.time * .8f)); }
                     if (_jet == null || _fake == null) break; Vector3 v = Pl.Velocity * dt; _fake.transform.position += v + _jet.transform.TransformDirection(0f, -.5f, 14f) * dt; if (!_down) { _jet.transform.position += v; break; }
@@ -84,23 +84,47 @@ namespace BlockfallSkies
         }
 
         /// <summary>Copies fly dead straight. Real pilots rock their wings when they see you.</summary>
+        private Camera _scope;
+        protected override void OnCleanup() { base.OnCleanup(); Scope(false); }
+
+        /// <summary>A long lens on whoever is being checked, always from the front, so level or rocking wings read at any range.</summary>
+        private void Scope(bool on)
+        {
+            EnemyCraft e = on ? Pl.CurrentTarget as EnemyCraft : null; if (on && (e == null || !e.IsAlive || e.Kind != CraftKind.Contact)) { e = null; float best = 40f; foreach (var x in Gm.Targets) if (x != null && x.IsAlive && x.Kind == CraftKind.Contact) { float a = Vector3.Angle(Ptf.forward, x.transform.position - Ptf.position); if (a < best) { best = a; e = x; } } }
+            if (e == null) { if (_scope != null) Destroy(_scope.gameObject); _scope = null; return; }
+            if (_scope == null)
+            {
+                _scope = new GameObject("ScopeCam").AddComponent<Camera>(); _scope.rect = new Rect(.745f, .57f, .235f, .235f); _scope.fieldOfView = 23f; _scope.nearClipPlane = 1f; _scope.farClipPlane = 6000f; _scope.depth = Cam.Cam.depth + 1f; _scope.allowMSAA = false; UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(_scope).renderShadows = false;
+                var l = new GameObject("ScopeLight").AddComponent<Light>(); l.transform.SetParent(_scope.transform, false); l.transform.localPosition = new Vector3(6f, 7f, 8f); l.type = LightType.Point; l.range = 70f; l.intensity = 1500f; l.color = new Color(.85f, .92f, 1f); l.shadows = LightShadows.None;
+            }
+            Vector3 f = Vector3.ProjectOnPlane(e.transform.forward, Vector3.up).normalized; _scope.transform.position = e.transform.position + f * 31f + Vector3.up * 6f; _scope.transform.LookAt(e.transform.position);
+        }
+
         private void Sort(float dt)
         {
             _next -= dt; if (_wave < Waves && _next <= 0f)
             {
-                _wave++; _next = 26f; float a = (_wave - 2.5f) * 24f; int real = _wave % 2 == 0 ? 2 : 1, first = Random.Range(0, 4); for (int i = 0; i < 4; i++) { bool r = (i + 4 - first) % 4 < real; Vector3 from = Plant + Quaternion.Euler(0f, 180f + a + i * 7f, 0f) * Vector3.forward * (3100f + i * 160f) + Vector3.up * (260f + i * 40f); var e = Add(CraftKind.Contact, $"CONTACT {_wave}-{i + 1}", from, 30f); e.Weaves = r; e.Home = Plant + new Vector3(-500f, 330f, -500f); e.Destination = Plant + Vector3.up * (r ? 420f : 0f); e.Cruise = .95f; } TargetsReady();
+                _wave++; _next = 80f; _waveAt = Time.time; int n = _wave == 1 ? 3 : 4, real = _wave == 1 ? 1 : 2, first = Random.Range(0, n); float a = (_wave - 2f) * 32f; for (int i = 0; i < n; i++) { bool r = (i + n - first) % n < real; Vector3 from = Plant + Quaternion.Euler(0f, 180f + a + (i - 1.5f) * 9f, 0f) * Vector3.forward * (4300f + i * 260f) + Vector3.up * (300f + i * 55f); var e = Add(CraftKind.Contact, $"CONTACT {_wave}-{i + 1}: WHO?", from, 30f); e.Weaves = r; e.Home = Plant + new Vector3(-500f, 330f, -500f); e.Destination = Plant + Vector3.up * (r ? 420f : 0f); e.Cruise = .62f; } TargetsReady();
+                Radio.ClearAndPlay(Pip, _wave == 1 ? "Three contacts, four kilometres out and coming slow. Go and take a look at their wings." : _wave == 2 ? "Four more, from the south. Two of them are ours, I think. Check every one." : "Last four! Same again, Kite. Look first, then shoot.", 4.4f);
             }
-            int live = 0; foreach (var e in Gm.Targets.ToArray())
+            // Holding one in view close enough to see its wings settles who it is
+            foreach (var e in Gm.Targets)
+            {
+                if (e == null || !e.IsAlive || e.Kind != CraftKind.Contact) continue; Vector3 to = e.transform.position - Ptf.position; _seen.TryGetValue(e, out float w); if (w >= 1.6f) continue; if (to.magnitude < 1900f && Vector3.Angle(Ptf.forward, to) < 17f) _seen[e] = w += dt; if (w < 1.6f) continue;
+                e.Label = e.Weaves ? "REAL PILOT: LET HIM PASS" : "COPY: SHOOT"; e.IsSide = e.Weaves; int bit = e.Weaves ? 1 : 2; if ((_told & bit) == 0) { _told |= bit; Radio.Say(Pip, e.Weaves ? "He's rocking his wings! That one's real. Leave him be!" : "Dead straight. Not even a wobble. That's a copy, take it!", 3f); } else Sfx.Ui(Sfx.Clip.Click, .5f, e.Weaves ? 1.2f : .7f); if (e.Weaves && Pl.CurrentTarget == e) Pl.CycleTarget(Gm.Targets.FindAll(x => x != null && x.IsAlive && !x.IsSide));
+            }
+            int live = 0, flying = 0; foreach (var e in Gm.Targets.ToArray())
             {
                 if (e == null) continue; if (e.Weaves && !e.IsAlive && e.Label != "HOME") { e.Label = "HOME"; if (e.gameObject.activeSelf || e.Hp <= 0f) { _wrong++; Radio.ClearAndPlay(Pip, _wrong == 1 ? "No! That was one of ours! He was rocking his wings, Kite!" : "Stop! Stop, that was another real one!", 3.6f); if (_wrong >= 3) { Fail("FRIENDLY FIRE\nThree of our own. Real pilots rock their wings."); return; } } continue; }
-                if (!e.IsAlive) continue; if (e.Kind == CraftKind.Contact && e.Destination.HasValue && Vector3.Distance(e.transform.position, e.Destination.Value) < 150f) { if (e.Weaves) { _home++; e.Label = "HOME"; e.Withdraw(); Radio.Say(Pip, "That one is real, and he is home. Thank you, thank you.", 2.6f); } else { _hits++; Fx.Explosion(e.transform.position, 40f); Destruction.Blast(e.transform.position, 30f, 60f); e.Withdraw(); Radio.ClearAndPlay(Varga, "One got through! The generator ship is burning!", 3f); if (_hits >= 5) { Fail("THE HARBOUR IS DARK\nToo many copies reached the generator ship."); return; } } continue; } if (!e.Weaves) live++;
+                if (!e.IsAlive) continue; if (e.Kind == CraftKind.Contact && e.Destination.HasValue && Vector3.Distance(e.transform.position, e.Destination.Value) < 150f) { if (e.Weaves) { _home++; e.Label = "HOME"; e.Withdraw(); Radio.Say(Pip, "That one is real, and he is home. Thank you, thank you.", 2.6f); } else { _hits++; Fx.Explosion(e.transform.position, 40f); Destruction.Blast(e.transform.position, 30f, 60f); e.Withdraw(); Radio.ClearAndPlay(Varga, "One got through! The generator ship is burning!", 3f); if (_hits >= 4) { Fail("THE HARBOUR IS DARK\nToo many copies reached the generator ship."); return; } } continue; } if (!e.Weaves) live++; else flying++;
             }
-            Seq.SetObjective($"Shoot the copies. REAL PILOTS ROCK THEIR WINGS   |   wave {_wave}/{Waves}   |   leaks {_hits}/5"); if (_wave >= Waves && _next < 20f && live == 0) Go(4);
+            if (_wave > 0 && _wave < Waves && live == 0 && Time.time - _waveAt > 4f) _next = Mathf.Min(_next, 7f);
+            Seq.SetObjective($"Point at a contact, check the small screen: REAL PILOTS ROCK THEIR WINGS   |   wave {_wave}/{Waves}   |   leaks {_hits}/4"); if (_wave >= Waves && Time.time - _waveAt > 5f && live == 0) Go(4);
         }
 
         public override void CollectMarkers(List<Marker> m)
         {
-            if (Beat == 1 && _wing.Count > 0) m.Add(new Marker(_wing[0].transform.position, new Color(.6f, 1f, .7f), "VALKYRIE WING", true)); else if (Beat == 3) m.Add(new Marker(Plant, Palette.EngineGlow, "GENERATOR SHIP")); else if (Beat == 5 && _boat != null) { m.Add(new Marker(_boat.transform.position + Vector3.up * 12f, Palette.EngineGlow, "MARIGOLD")); if (_tick < 1f) m.Add(new Marker(Splash + Vector3.up * 5f, new Color(1f, .75f, .35f), "ANVIL")); }
+            if (Beat == 1 && _wing.Count > 0) m.Add(new Marker(_wing[0].transform.position, new Color(.6f, 1f, .7f), "VALKYRIE WING", true)); else if (Beat == 3) { m.Add(new Marker(Plant, Palette.EngineGlow, "GENERATOR SHIP")); foreach (var e in Gm.Targets) if (e != null && e.IsAlive && e.Kind == CraftKind.Contact && _seen.TryGetValue(e, out float w) && w >= 1.6f) m.Add(new Marker(e.transform.position + Vector3.up * 14f, e.Weaves ? new Color(.45f, 1f, .6f) : new Color(1f, .3f, .2f), e.Weaves ? "REAL" : "COPY")); } else if (Beat == 5 && _boat != null) { m.Add(new Marker(_boat.transform.position + Vector3.up * 12f, Palette.EngineGlow, "MARIGOLD")); if (_tick < 1f) m.Add(new Marker(Splash + Vector3.up * 5f, new Color(1f, .75f, .35f), "ANVIL")); }
         }
     }
 }

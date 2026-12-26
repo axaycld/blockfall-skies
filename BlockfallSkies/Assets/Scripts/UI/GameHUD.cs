@@ -214,7 +214,7 @@ namespace BlockfallSkies
             _objective.text = gm.IsCampaignMode ? gm.Sequencer.ObjectiveText : gm.IsRun ? gm.Run.Objective() : Skirmish(gm.Targets.FindAll(t => t != null && t.IsAlive).Count);
 
             Contacts(gm, pl, pos); Hull(gm, touch); Radar(gm, pl, touch);
-            bool missile = Missile.Inbound.Count > 0, blink = Options.Calm || Mathf.Repeat(Time.time, .8f) < .56f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";
+            bool missile = Missile.Inbound.Count > 0, blink = Options.Calm || Mathf.Repeat(Time.time, .8f) < .56f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && !pl.Landing && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";
             _alert.text = blink || !missile ? alert : ""; if (missile) foreach (var m in Missile.Inbound) if (m != null) { bool on = Project(m.transform.position, out var mp); if (on) { _g.Brackets(mp, 16f, Warn, 3f); Tag(mp + Vector2.down * 30f, Dist(Vector3.Distance(m.transform.position, pos)), Warn); } else Arrow(mp, Warn, "MISSILE"); }
             float since = Time.time - gm.PlayerPlane.LastHitTime; if (since < 1f) { Vector3 l = p.InverseTransformDirection(gm.PlayerPlane.LastHitDir); float a = Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg; var c = Warn; c.a = 1f - since; _g.Arc(Vector2.zero, 190f, a - 22f, a + 22f, c, 7f); }
             for (int i = _tagCount; i < _tags.Count; i++) if (_tags[i].gameObject.activeSelf) _tags[i].gameObject.SetActive(false); _g.End();

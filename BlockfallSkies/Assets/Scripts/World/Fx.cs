@@ -125,6 +125,21 @@ namespace BlockfallSkies
             Sfx.At(Sfx.Clip.Splash, p, Mathf.Clamp(size * .04f, .3f, 1f), size > 24f ? .75f : 1f);
         }
 
+        /// <summary>A tower of white water thrown up by something huge, about this many metres high, which hangs and then falls back.</summary>
+        public static void Column(Vector3 p, float height)
+        {
+            // Spray falls at 25 m/s2, so this launch speed carries the middle of the tower to the height asked for
+            if (I == null) return; float v = Mathf.Sqrt(51f * height), air = 2f * v / 25.5f; for (int i = 0; i < 46; i++) { float k = i / 45f; var q = Random.insideUnitCircle; Vector3 o = new(q.x, 0f, q.y); Mist(p + o * height * .12f, Vector3.up * v * Mathf.Lerp(.3f, 1.05f, k) + o * v * Mathf.Lerp(.5f, .16f, k), height * Mathf.Lerp(.3f, .13f, k) * Random.Range(.8f, 1.2f), Mathf.Max(1.6f, air * Mathf.Lerp(.55f, 1.05f, k)), new Color(.96f, .99f, 1f, 1f)); }
+            Blocks(p + Vector3.up * 4f, 30, height * .03f, Vector3.up * v * .55f, new Color(.8f, .9f, .97f), v * .4f);
+        }
+
+        /// <summary>A ring of white water racing outward over the sea.</summary>
+        public static void Surge(Vector3 p, float size)
+        {
+            if (I == null) return; p.y = 1f; for (int i = 0; i < 44; i++) { float a = (i + Random.value) / 44f * Mathf.PI * 2f; Vector3 o = new(Mathf.Cos(a), 0f, Mathf.Sin(a)); Smoke(p + o * size * .5f, o * size * Random.Range(.7f, 1.1f) + Vector3.up * size * Random.Range(.08f, .3f), size * Random.Range(.16f, .3f), Random.Range(2f, 3.6f), new Color(.86f, .93f, .97f, .6f)); }
+            for (int i = 0; i < 3; i++) Emit(I._ripple, new Vector3(p.x, .5f + i * .1f, p.z), Vector3.zero, size * (3f + i * 2f), 2.6f + i, new Color(.9f, .97f, 1f, .5f));
+        }
+
         public static void Flares(Vector3 p, Vector3 v) => I?._flares.Add(new Flare { P = p, Last = p, V = v, Life = Random.Range(2.6f, 3.6f) });
         public static void Burning(Vector3 p, float size, float seconds, Transform on = null) => I?._burns.Add(new Burn { P = p, Size = size, T = seconds, On = on });
         /// <summary>Puts out fixed fires inside a volume, used when the building under them falls.</summary>

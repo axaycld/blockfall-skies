@@ -90,6 +90,15 @@ namespace BlockfallSkies
             };
         }
 
+        /// <summary>The player is bringing a crippled jet down on Highway Nine: it slows by itself, is nudged onto the centreline, and rolls to a stop beside the lamp.</summary>
+        public bool Landing { get; set; }
+        private const float TouchZ = -560f, StopZ = -1512f; private bool OnFinal { get { Vector3 p = transform.position; return Landing && !OnGround && p.z < 3000f && p.z > World.RunwayZ0 + 500f && Mathf.Abs(p.x) < 200f + Mathf.Max(0f, p.z - TouchZ) * .35f && transform.forward.z < -.35f; } }
+        private void Glide(float dt)
+        {
+            Vector3 p = transform.position; float left = Mathf.Max(0f, p.z - TouchZ), ahead = Mathf.Lerp(220f, 620f, left / 2500f), y = World.RunwayY + Mathf.Max(0f, left - ahead) * .085f, near = Mathf.InverseLerp(3000f, 500f, left); Vector3 to = new Vector3(0f, Mathf.Min(y, p.y + 12f), p.z - ahead) - p; float hdg = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, slope = Mathf.Clamp(-Mathf.Asin(to.normalized.y) * Mathf.Rad2Deg, -4f, 11f); Vector3 a = transform.eulerAngles; float rate = Mathf.Lerp(3f, 15f, near) * dt;
+            transform.rotation = Quaternion.Euler(Mathf.MoveTowardsAngle(a.x, slope, rate), Mathf.MoveTowardsAngle(a.y, hdg, rate), Mathf.MoveTowardsAngle(a.z, 0f, rate * 1.6f));
+        }
+
         public void SetCutsceneTakeoff(bool active) => _cutsceneTakeoff = active;
         public void SetCargoHandling(bool cargo) => IsHeavy = cargo;
         public void SetMissionPermissions(bool control, bool weapons) { ControlAllowed = control; WeaponsAllowed = weapons; if (!control) _touchFire = _touchHighG = false; }
@@ -105,7 +114,7 @@ namespace BlockfallSkies
         private void Awake() { _plane = GetComponent<Airframe>(); _speed = Fighter.Cruise; }
 
         public void ResetFlight(Vector3 pos, Quaternion rot, float speed = -1f)
-        { AreaTimer = AreaTime;
+        { AreaTimer = AreaTime; Landing = false;
             transform.SetPositionAndRotation(pos, rot); _speed = speed >= 0f ? speed : E.Cruise; OnGround = World.OnRunway(pos) && pos.y < World.Surface(pos) + E.Gear + 1f; _throttle = OnGround ? 0f : .5f; Velocity = transform.forward * _speed;
             _gunTimer = _missileTimer = _flareTimer = _smoothPitch = _smoothRoll = _smoothYaw = 0f; HighG = _highGTime = 0f; _cutsceneTakeoff = false; _collisionCooldown = 1.5f; FreeLookAngles = Vector2.zero; Missile.ClearAll(); Guns.Clear();
         }
@@ -147,10 +156,12 @@ namespace BlockfallSkies
             bool haul = !auto && !IsHeavy && !OnGround && HighGHeld() && Mathf.Abs(pitch) > .35f; float was = HighG; HighG = Mathf.MoveTowards(HighG, haul ? Mathf.InverseLerp(e.Min, e.Min + 45f, _speed) : 0f, (haul ? 6f : 4f) * dt); _highGTime = haul && HighG > .3f ? _highGTime + dt : 0f;
             if (haul && was < .05f && HighG >= .05f) Sfx.Ui(Sfx.Clip.Whoosh, .55f, .7f); if (HighG > .2f) { thr = 0f; GameLoopManager.Instance.Shake(.2f * HighG); }
 
+            if (Landing && OnGround && !auto) thr = Mathf.Min(0f, thr); bool final = !auto && OnFinal;
             // Speed: throttle, gravity along the flight path, and a slow return to cruise
             _throttle = Mathf.MoveTowards(_throttle, thr > 0f ? 1f : thr < 0f ? 0f : .5f, 2.5f * dt);
             float max = Mathf.Lerp(e.Cruise, e.Max, _plane.EngineRatio), min = OnGround ? 0f : e.Min;
-            if (HighG > .2f) _speed -= 40f * HighG * dt; else if (Mathf.Abs(thr) > .05f) _speed += thr * e.Accel * dt; else if (!OnGround) _speed = Mathf.MoveTowards(_speed, e.Cruise, e.Accel * .3f * dt);
+            if (HighG > .2f) _speed -= 40f * HighG * dt; else if (Mathf.Abs(thr) > .05f) _speed += thr * e.Accel * dt; else if (!OnGround) _speed = Mathf.MoveTowards(_speed, final ? Mathf.Lerp(98f, 150f, Mathf.InverseLerp(TouchZ + 400f, 2600f, transform.position.z)) : e.Cruise, e.Accel * .3f * dt);
+            if (Landing && OnGround) { float room = Mathf.Max(20f, transform.position.z - StopZ); _speed = Mathf.MoveTowards(_speed, 0f, Mathf.Clamp(_speed * _speed / (2f * room), 4f, 30f) * dt); }
             if (!OnGround) _speed -= transform.forward.y * 9.8f * .9f * dt; _speed = Mathf.Clamp(_speed, min, max * (transform.forward.y < -.2f ? 1.12f : 1f));
 
             // Attitude: wing damage weakens control and pulls to the damaged side
@@ -158,16 +169,16 @@ namespace BlockfallSkies
             _smoothPitch = Mathf.Lerp(_smoothPitch, pitch, k); _smoothRoll = Mathf.Lerp(_smoothRoll, roll, k); _smoothYaw = Mathf.Lerp(_smoothYaw, yaw, k);
             if (OnGround)
             {
-                float hdg = transform.eulerAngles.y + (_smoothYaw + _smoothRoll * .5f) * 16f * Mathf.Clamp01(_speed / 15f) * dt, nose = _speed > e.Rotate && _smoothPitch < -.1f ? 9f * -_smoothPitch : 0f;
+                float hdg = transform.eulerAngles.y + (_smoothYaw + _smoothRoll * .5f) * 16f * Mathf.Clamp01(_speed / 15f) * dt, nose = !Landing && _speed > e.Rotate && _smoothPitch < -.1f ? 9f * -_smoothPitch : 0f;
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(-nose, hdg, 0f), 2.2f * dt);
             }
             else
             {
-                transform.Rotate(_smoothPitch * e.Pitch * health * Mathf.Lerp(agility, 2f, HighG) * dt, _smoothYaw * e.Rudder * dt, (-_smoothRoll * e.Roll * health + (auto ? 0f : (right - left) * -20f)) * dt, Space.Self);
+                transform.Rotate(_smoothPitch * e.Pitch * health * Mathf.Lerp(agility, 2f, HighG) * dt, _smoothYaw * e.Rudder * dt, (-_smoothRoll * e.Roll * health + (auto ? 0f : (right - left) * (final ? -4f : -20f))) * dt, Space.Self);
                 Vector3 a = transform.eulerAngles; float bank = Mathf.DeltaAngle(0f, a.z), pit = Mathf.DeltaAngle(0f, a.x); bool level = transform.up.y > 0f;
                 if (IsHeavy) { if (Mathf.Abs(roll) < .05f) bank = Mathf.Lerp(bank, 0f, .7f * dt); transform.rotation = Quaternion.Euler(Mathf.Clamp(pit, -32f, 32f), a.y, bank); }      // even the freighter can roll all the way round; let go and it rights itself
                 else if (level && Mathf.Abs(roll) < .05f && Mathf.Abs(pit) < 40f && Mathf.Abs(bank) < 25f) transform.rotation = Quaternion.Euler(a.x, a.y, Mathf.Lerp(bank, 0f, 1.2f * dt));
-                transform.Rotate(Vector3.up, -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad) * e.BankYaw * dt * Mathf.Clamp01(1f - Mathf.Abs(transform.forward.y)), Space.World);
+                transform.Rotate(Vector3.up, -Mathf.Sin(transform.eulerAngles.z * Mathf.Deg2Rad) * e.BankYaw * dt * Mathf.Clamp01(1f - Mathf.Abs(transform.forward.y)), Space.World); if (final) Glide(dt);
             }
             float tip = Mathf.DeltaAngle(0f, transform.eulerAngles.z); if (tip > 17f) _rockL = Time.time; if (tip < -17f) _rockR = Time.time; RockedWings = !auto && !OnGround && _rockL > 0f && _rockR > 0f && Mathf.Abs(_rockL - _rockR) < 3f && Time.time - Mathf.Max(_rockL, _rockR) < .2f;
             LoadFactor = Mathf.Abs(_smoothPitch) * _speed / e.Cruise + HighG; Vector3 before = transform.position; transform.position += transform.forward * (_speed * dt);
@@ -210,7 +221,7 @@ namespace BlockfallSkies
         {
             Vector3 p = transform.position; float floor = World.Surface(p) + e.Gear; bool runway = World.OnRunway(p);
             if (p.y > floor + .05f && !(OnGround && _speed < e.Rotate)) { OnGround = false; return; }
-            if (runway && (OnGround || (transform.up.y > .8f && transform.forward.y > -.25f))) { if (transform.forward.y > .05f && _speed > e.Rotate) { OnGround = false; p.y = Mathf.Max(p.y, floor + .06f); } else { OnGround = true; p.y = floor; } transform.position = p; return; }
+            if (runway && (OnGround || (transform.up.y > .8f && transform.forward.y > -.25f))) { if (!Landing && transform.forward.y > .05f && _speed > e.Rotate) { OnGround = false; p.y = Mathf.Max(p.y, floor + .06f); } else { OnGround = true; p.y = floor; } transform.position = p; return; }
             OnGround = false; if (p.y > floor + 2f) return; p.y = floor + 3f; transform.position = p; Vector3 a = transform.eulerAngles; float dive = Mathf.DeltaAngle(0f, a.x); transform.rotation = Quaternion.Euler(Mathf.Min(dive, -10f), a.y, Mathf.DeltaAngle(0f, a.z) * .5f);
             if (auto || _collisionCooldown > 0f) return; _collisionCooldown = 1.2f; bool sea = World.Height(p.x, p.z) < 0f; if (sea) Fx.Splash(p, 14f); else Fx.Smoke(p, Vector3.up * 8f, 14f, 2f, new Color(.4f, .36f, .3f, .7f));
             _plane.DamageAtWorldPoint(p, dive > 22f ? 12f : 4f); if (!_plane.IsDestroyed) DialogueSystem.Instance.Say(SpeakerId.Pip, sea ? "You just skipped off the water! Pull up!" : "Terrain! Pull up, pull up!", 2.2f);

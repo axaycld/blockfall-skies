@@ -80,11 +80,11 @@ namespace BlockfallSkies
 
         private bool _locked; private float _lockQuiet, _lockSecond;
 
-        /// <summary>Two soft notes when a missile lock is gained, never a steady tone.</summary>
+        /// <summary>Two low buzzes on one pitch, like a seeker head, when a missile lock is gained, never a steady tone.</summary>
         private void LockTone(GameLoopManager gm)
         {
             float dt = Time.deltaTime; _lockQuiet -= dt; bool on = gm.State == LoopState.Playing && !gm.InCutscene && gm.Player != null && gm.Player.WeaponsAllowed && gm.Player.HasMissileLock;
-            if (on && !_locked && _lockQuiet <= 0f) { _lockQuiet = 2f; _lockSecond = .13f; Ui(Clip.Lock, .16f); } _locked = on; if (_lockSecond > 0f && (_lockSecond -= dt) <= 0f) Ui(Clip.Lock, .16f, 1.25f);
+            if (on && !_locked && _lockQuiet <= 0f) { _lockQuiet = 2f; _lockSecond = .13f; Ui(Clip.Lock, .16f); } _locked = on; if (_lockSecond > 0f && (_lockSecond -= dt) <= 0f) Ui(Clip.Lock, .16f);
         }
 
         /// <summary>Engines of the nearest aircraft and missiles, bent in pitch as they close and leave, with a rush of air at the closest point.</summary>
@@ -151,8 +151,8 @@ namespace BlockfallSkies
             One(Clip.Assemble, 4, 1.5f, .8f, s => { float g = 0f, f = 300f, at = 0f; return t => { if (s.R(0f, 1f) < .0007f + .0009f * t) { g = s.R(.4f, 1f); f = s.R(180f, 340f) * (1f + t * .7f); at = t; } g *= .9975f; return g * (T(f, t - at) + .5f * T(f * 2.76f, t - at) + .4f * s.N() * Exp(-(t - at) * 160f)) * .5f + .14f * T(90f + 60f * t, t) * Mathf.Min(1f, t * 3f) * Mathf.Min(1f, (1.5f - t) * 3f); }; });
             One(Clip.Energy, 4, 1.8f, .85f, s => { float f = s.R(420f, 700f), m = s.R(1.4f, 2.2f); return t => { float p = f / 4f * (1f - Exp(-t * 4f)) + 60f * t; return (Mathf.Sin(6.28318f * p + 3f * Exp(-t * 3f) * Mathf.Sin(6.28318f * p * m)) * .6f + s.Bp(s.N(), 3200f * Exp(-t * 1.6f) + 300f, .4f) * .35f) * Mathf.Min(1f, t * 200f) * Exp(-t * 2.7f) + .7f * T(48f, t) * Exp(-t * 4f); }; });
             One(Clip.Whoosh, 4, 1.5f, .95f, s => { float top = s.R(900f, 1500f); return t => { float x = (t - .32f) / (t < .32f ? .16f : .36f), e = Exp(-x * x); return (s.Bp(s.N(), 240f + top * e * (t < .32f ? 1f : .7f), .55f) + s.Lp(s.N(), .04f) * 2.2f) * e; }; });
-            One(Clip.Lock, 1, .1f, .4f, s => t => T(1450f, t) * Mathf.Min(1f, Mathf.Min(t * 400f, (.1f - t) * 60f)));
-            One(Clip.Kill, 1, .5f, .4f, s => t => (T(t < .1f ? 660f : 990f, t) + .3f * T(t < .1f ? 1320f : 1980f, t)) * Exp(-t * 6f)); One(Clip.Click, 1, .05f, .4f, s => t => T(900f, t) * Exp(-t * 90f));
+            One(Clip.Lock, 1, .16f, .4f, s => t => (T(410f, t) * (.6f + .4f * Mathf.Sign(T(38f, t))) + s.Bp(s.N(), 900f, .6f) * .25f) * Mathf.Min(1f, Mathf.Min(t * 300f, (.16f - t) * 50f)));
+            One(Clip.Click, 1, .05f, .4f, s => t => T(900f, t) * Exp(-t * 90f));
         }
 
         private static float[] Level(float[] d, float peak) { float p = .0001f; foreach (float x in d) p = Mathf.Max(p, Mathf.Abs(x)); for (int i = 0; i < d.Length; i++) d[i] *= peak / p; return d; }

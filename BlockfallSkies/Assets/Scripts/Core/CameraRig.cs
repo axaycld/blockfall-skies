@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -32,7 +33,7 @@ namespace BlockfallSkies
         // -- Shots ------------------------------------------------------------------------------------
         private void Set(Shot s, Wipe wipe, float seconds)
         {
-            if (wipe != Wipe.Glide) Freeze(wipe == Wipe.Black, seconds); _shot = s; _blendTime = seconds; _blend = wipe == Wipe.Glide ? 0f : 1f; _fromPos = Cam.transform.position; _fromRot = Cam.transform.rotation; _time = _lift = _pullback = 0f; _fresh = true;
+            if (wipe != Wipe.Glide) Freeze(wipe == Wipe.Black, seconds); _shot = s; _blendTime = seconds; _blend = wipe == Wipe.Glide ? 0f : 1f; _fromPos = Cam.transform.position; _fromRot = Cam.transform.rotation; _time = _lift = _pullback = 0f; _fresh = true; _focusOn = null;
         }
 
         /// <summary>Gameplay view. Swings around the aircraft when the camera is already close, otherwise dissolves and settles in from further back.</summary>
@@ -71,6 +72,10 @@ namespace BlockfallSkies
             float keep = Mathf.Clamp(Pace * Mathf.Max(_length, .1f) / Mathf.Max(turn, .01f), .08f, 1f), cut = (1f - keep) * .5f, end = cut; if (_shot == Shot.Orbit && Mathf.Abs(Mathf.DeltaAngle(_p1.x, 180f)) < 40f) { cut = 1f - keep; end = 0f; }      // a shot that ends behind the aircraft hands over to the player there
             (_p0, _p1) = (Vector3.Lerp(_p0, _p1, cut), Vector3.Lerp(_p0, _p1, 1f - end)); (_l0, _l1) = (Vector3.Lerp(_l0, _l1, cut), Vector3.Lerp(_l0, _l1, 1f - end)); float zoom = Mathf.Min(1f, 1.1f * _length / Mathf.Max(.01f, Mathf.Abs(_f1 - _f0))), z = (1f - zoom) * .5f; (_f0, _f1) = (Mathf.Lerp(_f0, _f1, z), Mathf.Lerp(_f0, _f1, 1f - z));
         }
+
+        private Func<Vector3> _focusOn; private float _lens = 60f; private bool _focusNew;
+        /// <summary>Call after starting a shot: keeps this point sharp and lets the rest go soft, as in a close-up. A longer lens blurs more.</summary>
+        public void Focus(Func<Vector3> on, float lens = 60f) { _focusNew = _focusOn == null; _focusOn = on; _lens = lens; }
 
         public void Shake(float k) => _shake = !Options.Shake ? 0f : Mathf.Min(1f, Mathf.Max(_shake, k));
 
@@ -136,6 +141,7 @@ namespace BlockfallSkies
             }
             _shake = Mathf.MoveTowards(_shake, 0f, 1.6f * dt); float q = _shake * _shake; if (q > 0f) rot *= Quaternion.Euler((Mathf.PerlinNoise(Time.time * 27f, 0f) - .5f) * 5f * q, (Mathf.PerlinNoise(0f, Time.time * 27f) - .5f) * 5f * q, (Mathf.PerlinNoise(Time.time * 23f, 9f) - .5f) * 6f * q);
             c.SetPositionAndRotation(pos, rot); _fov = _fresh && _blend >= 1f ? fov : Mathf.Lerp(_fov, fov, 1f - Mathf.Exp(-4f * dt)); Cam.fieldOfView = _fov; _fresh = false;
+            Atmosphere.Instance.Focus(_focusOn != null && cine ? Mathf.Max(.5f, Vector3.Dot(_focusOn() - pos, c.forward)) : 0f, _lens, _focusNew); _focusNew = false;
         }
 
         private Quaternion _lag = Quaternion.identity, _toTarget = Quaternion.identity; private float _follow;

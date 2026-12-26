@@ -30,7 +30,8 @@ Shader "BlockfallSkies/Facade"
         float Rect(float2 f, float2 lo, float2 hi, float2 aa) { float2 e = smoothstep(lo - aa, lo + aa, f) * (1 - smoothstep(hi - aa, hi + aa, f)); return e.x * e.y; }
         void Wall(Varyings i, inout SurfaceData s, inout float3 N)
         {
-            float style = floor(i.uv.w + .5), seed = i.uv.z; float3 tint = i.col.rgb;
+            // The seed is snapped so that rounding in the rasteriser cannot give neighbouring pixels of one window different answers
+            float style = floor(i.uv.w + .5), seed = (floor(i.uv.z * 4096) + .5) / 4096; float3 tint = i.col.rgb;
             if (dot(N, _WorldSpaceCameraPos - i.ws) < 0)
             {
                 // Inside of a broken building: bare concrete, floor slabs and a few rooms still lit

@@ -11,7 +11,9 @@ namespace BlockfallSkies
         private static Transform _fair, _storm;
 
         public static void Build(Transform root) { var mat = new Material(Shader.Find("BlockfallSkies/Cloud")); _fair = Field(root, mat, "Clouds", 1750f, .06f, 900f); _storm = Field(root, mat, "StormDeck", 1150f, -.32f, 520f); _storm.gameObject.SetActive(false); }
-        public static void SetStorm(bool on) { if (_fair == null) return; _fair.gameObject.SetActive(!on); _storm.gameObject.SetActive(on); }
+        public static void SetStorm(bool on) { if (_fair == null) return; _fair.gameObject.SetActive(!on); _storm.gameObject.SetActive(on); Deck(1150f); }
+        /// <summary>Moves the storm deck up or down, for scenes where something comes through it.</summary>
+        public static void Deck(float y) { if (_storm != null) { var p = _storm.position; p.y = y; _storm.position = p; } }
 
         private void Update() { if (_fair != null) { var d = new Vector3(9f, 0f, 4f) * Time.deltaTime; _fair.position += d; _storm.position += d * 2f; } }
 

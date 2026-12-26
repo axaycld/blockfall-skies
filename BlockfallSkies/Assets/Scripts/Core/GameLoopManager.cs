@@ -192,7 +192,7 @@ namespace BlockfallSkies
         public void ReinforceHull()
         {
             if (SalvageBlocks < 15 || HullBonus >= .44f) return;
-            SalvageBlocks -= 15; HullBonus += .15f; SaveProgress(); Sfx.Ui(Sfx.Clip.Kill, .5f);
+            SalvageBlocks -= 15; HullBonus += .15f; SaveProgress(); Sfx.Ui(Sfx.Clip.Assemble, .5f, .8f);
         }
 
         private void HandleDestroyed(EnemyCraft target, int salvage)
