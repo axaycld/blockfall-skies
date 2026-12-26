@@ -37,12 +37,11 @@ namespace BlockfallSkies
             var lines = new GameObject("Lines", typeof(RectTransform)); lines.transform.SetParent(_flight.transform, false); _g = lines.AddComponent<HudLines>(); _g.raycastTarget = false; Stretch(_g.rectTransform);
             _speed = Ui.Pixel(_flight.transform, "", new(-300, 0), 4f, Ink, 1f); _alt = Ui.Pixel(_flight.transform, "", new(300, 0), 4f, Ink, 0f);
             _heading = Text(_flight.transform, new(0, 398), new(120, 34), 24, TextAlignmentOptions.Center);
-            _orderBack = Box(_flight.transform, "ObjectiveBack", new(0, 492), new(100, 50), Back); _objective = Text(_flight.transform, new(0, 492), new(1150, 64), 27, TextAlignmentOptions.Center); _objective.color = Color.white;
+            _objective = Text(_flight.transform, new(0, 492), new(1150, 64), 27, TextAlignmentOptions.Center); _objective.color = Color.white;
             _target = Text(_flight.transform, new(-44, -44), new(420, 110), 25, TextAlignmentOptions.TopRight, new(1, 1));
             _weapons = Text(_flight.transform, new(-44, 44), new(300, 150), 24, TextAlignmentOptions.BottomRight, new(1, 0));
             _alert = Text(_flight.transform, new(0, 235), new(900, 60), 36, TextAlignmentOptions.Center); _alert.color = Warn;
-            _order = Ui.Panel(_flight.transform, "NewObjective", new(0, OrderY), new(900, 128), new Color(.03f, .05f, .08f, .9f), Gold); _orderHead = Ui.Pixel(_order.transform, "NEW OBJECTIVE", new(0, 40), 3f, Gold); _orderText = Text(_order.transform, new(0, -16), new(1060, 84), 34, TextAlignmentOptions.Center); _orderText.color = Color.white; _order.gameObject.SetActive(false);
-            _toast = Text(_root, new(0, 345), new(600, 50), 32, TextAlignmentOptions.Center); _toast.color = Gold;
+            _toast = Text(_root, new(0, 320), new(600, 50), 32, TextAlignmentOptions.Center); _toast.color = Gold;
             _card = Text(_root, new(0, 300), new(1500, 260), 40, TextAlignmentOptions.Center);
             _barTop = Bar(1f); _barBot = Bar(0f);
 
@@ -140,8 +139,17 @@ namespace BlockfallSkies
             Area(fly && pl.OutOfArea, pl); Offer(gm); Panels(gm); if (fly) Flight(gm, pl, touch);
         }
 
+        private float _aheadCheck; private bool _ahead;
+        /// <summary>True when something solid is dead ahead and under two seconds away. Quiet inside the Hollow Sun, where walls are the whole point.</summary>
+        private bool Collision(GameLoopManager gm, FlightController pl)
+        {
+            if (pl.OnGround || pl.Landing || gm.CurrentMissionNumber == 10 && gm.Sequencer.BeatIndex is >= 2 and <= 5) return false; if (Time.time < _aheadCheck) return _ahead; _aheadCheck = Time.time + .1f;
+            var t = pl.transform; for (float s1 = .5f; s1 < 1.4f; s1 += .4f) { Vector3 q = t.position + t.forward * (pl.Speed * s1); if (q.y < World.Surface(q)) return _ahead = true; }
+            return _ahead = Obstacles.Ahead(t.position + t.forward * 9f, t.forward, pl.Speed * 1.9f, out var s) && -Vector3.Dot(t.forward, s.Normal) > .25f;
+        }
+
         // -- New objective ----------------------------------------------------------------------------
-        private const float OrderY = 262f, OrderTime = 4.6f; private Image _orderBack; private PixelPanel _order; private PixelText _orderHead; private TextMeshProUGUI _orderText; private string _told = ""; private float _orderT = 99f; private readonly HashSet<string> _toldAll = new(); private int _orderRun = -1;
+        private const float OrderTime = 2f; private string _told = ""; private float _orderT = 99f; private readonly HashSet<string> _toldAll = new(); private int _orderRun = -1;
 
         /// <summary>The part of an objective that says what to do, without the counters that tick along with it.</summary>
         private static string Task(string s)
@@ -149,15 +157,12 @@ namespace BlockfallSkies
             int bar = s.IndexOf('|'); if (bar >= 0) s = s[..bar]; var b = new System.Text.StringBuilder(); foreach (char c in s) if (!char.IsDigit(c) && c != '/' && c != '%') b.Append(c); return b.ToString().Trim();
         }
 
-        /// <summary>Puts a new task in the middle of the screen for a few seconds, then lets it rise into its place at the top. A task already shown in this attempt is not announced twice.</summary>
+        /// <summary>A new task turns golden and flashes for two seconds where it stands. With reduced flashing it only turns golden. A task already shown in this attempt does not flash again.</summary>
         private void NewOrder(GameLoopManager gm)
         {
-            float dt = Time.deltaTime; string all = _objective.text, task = Task(all); int run = gm.CurrentMissionNumber * 1000 + gm.Attempt; if (run != _orderRun) { _orderRun = run; _toldAll.Clear(); _told = ""; _orderT = 99f; }
+            string task = Task(_objective.text); int run = gm.CurrentMissionNumber * 1000 + gm.Attempt; if (run != _orderRun) { _orderRun = run; _toldAll.Clear(); _told = ""; _orderT = 99f; }
             if (task != "" && task != _told) { _told = task; if (_toldAll.Add(task)) { _orderT = 0f; Sfx.Ui(Sfx.Clip.Click, .6f, .75f); } }
-            _orderT += dt; bool on = _orderT < OrderTime && task != ""; if (_order.gameObject.activeSelf != on) _order.gameObject.SetActive(on); float glow = Mathf.Clamp01((OrderTime + 3f - _orderT) / 1.2f); _objective.color = Color.Lerp(Color.white, Gold, glow); _objective.alpha = on ? Mathf.InverseLerp(OrderTime - .35f, OrderTime, _orderT) : 1f;
-            var size = _objective.GetPreferredValues(all, 1150f, 64f); _orderBack.enabled = all != "" && !on; _orderBack.rectTransform.sizeDelta = new Vector2(Mathf.Min(1150f, size.x) + 36f, Mathf.Min(70f, size.y) + 14f); _alert.rectTransform.anchoredPosition = new Vector2(0f, on ? 160f : 235f); if (!on) return;
-            _orderHead.text = _toldAll.Count == 1 ? "OBJECTIVE" : "NEW OBJECTIVE"; _orderText.text = all.Replace("   |   ", "\n"); if (_orderText.text.Split('\n').Length > 2) _orderText.text = all; var want = _orderText.GetPreferredValues(_orderText.text, 1060f, 200f); float open = Mathf.SmoothStep(0f, 1f, _orderT / .3f), rise = Mathf.SmoothStep(0f, 1f, (_orderT - (OrderTime - .5f)) / .5f);
-            var r = _order.rectTransform; r.sizeDelta = new Vector2(Mathf.Clamp(want.x + 90f, 520f, 1150f), 62f + Mathf.Clamp(want.y, 42f, 92f)); ((RectTransform)_orderHead.transform).anchoredPosition = new Vector2(0f, r.sizeDelta.y * .5f - 22f); _orderText.rectTransform.anchoredPosition = new Vector2(0f, -16f); r.anchoredPosition = new Vector2(0f, Mathf.Lerp(OrderY, 492f, rise)); float k = open * Mathf.Lerp(1f, .7f, rise); r.localScale = new Vector3(k, k, 1f);
+            _orderT += Time.deltaTime; bool on = _orderT < OrderTime; _objective.color = on ? Gold : Color.white; _objective.alpha = on && !Options.Calm ? .6f + .4f * Mathf.Cos(_orderT * Mathf.PI * 4f) : 1f;      // two soft flashes a second
         }
 
         private GameObject _area; private PixelPanel _areaPanel; private PixelText _areaHead, _areaTime, _areaTurn; private HudLines _areaEdge;
@@ -236,7 +241,7 @@ namespace BlockfallSkies
 
             NewOrder(gm);
             Contacts(gm, pl, pos); Hull(gm, touch); Radar(gm, pl, touch);
-            bool missile = Missile.Inbound.Count > 0, blink = Options.Calm || Mathf.Repeat(Time.time, .8f) < .56f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && !pl.Landing && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f ? "PULL UP" : "";
+            bool missile = Missile.Inbound.Count > 0, blink = Options.Calm || Mathf.Repeat(Time.time, .8f) < .56f; string alert = missile ? "MISSILE" : gm.RadarDetectionPct > 1f ? $"RADAR DETECTION {gm.RadarDetectionPct:0}%" : !pl.OnGround && !pl.Landing && p.forward.y < -.15f && pl.AltitudeAboveGround < 260f || Collision(gm, pl) ? "PULL UP" : "";
             _alert.text = blink || !missile ? alert : ""; if (missile) foreach (var m in Missile.Inbound) if (m != null) { bool on = Project(m.transform.position, out var mp); if (on) { _g.Brackets(mp, 16f, Warn, 3f); Tag(mp + Vector2.down * 30f, Dist(Vector3.Distance(m.transform.position, pos)), Warn); } else Arrow(mp, Warn, "MISSILE"); }
             float since = Time.time - gm.PlayerPlane.LastHitTime; if (since < 1f) { Vector3 l = p.InverseTransformDirection(gm.PlayerPlane.LastHitDir); float a = Mathf.Atan2(l.x, l.z) * Mathf.Rad2Deg; var c = Warn; c.a = 1f - since; _g.Arc(Vector2.zero, 190f, a - 22f, a + 22f, c, 7f); }
             for (int i = _tagCount; i < _tags.Count; i++) if (_tags[i].gameObject.activeSelf) _tags[i].gameObject.SetActive(false); _g.End();
